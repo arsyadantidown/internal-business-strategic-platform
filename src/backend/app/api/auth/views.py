@@ -46,6 +46,8 @@ from app.core.security import (
 )
 from app.models.user_model import User
 from app.models.role_model import Role
+from app.models.permission_model import Permission
+from app.models.role_permission_model import RolePermission
 from app.settings import settings
 
 logger = logging.getLogger(__name__)
@@ -398,12 +400,28 @@ async def get_me(
     db: AsyncSession = Depends(get_db),
 ):
     role = None
+    permissions = []
 
     if current_user.role_id is not None:
         result = await db.execute(
             select(Role).where(Role.id == current_user.role_id)
         )
         role = result.scalar_one_or_none()
+
+        if role is not None:
+            permission_result = await db.execute(
+                select(Permission.code)
+                .join(
+                    RolePermission,
+                    RolePermission.permission_id == Permission.id,
+                )
+                .where(
+                    RolePermission.role_id == current_user.role_id,
+                )
+                .order_by(Permission.code)
+            )
+
+            permissions = permission_result.scalars().all()
 
     user_data = CurrentUserResponse(
         id=str(current_user.id),
@@ -413,6 +431,7 @@ async def get_me(
         role_name=role.name if role else None,
         role_code=role.code if role else None,
         is_active=current_user.is_active,
+        permissions=permissions,
     )
 
     return success_response(
