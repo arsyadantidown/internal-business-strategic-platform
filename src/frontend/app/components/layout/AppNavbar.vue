@@ -2,6 +2,15 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useAuthStore } from '~/modules/auth/stores/auth.store'
 
+interface BreadcrumbItem {
+  label: string
+  current?: boolean
+}
+
+defineProps<{
+  breadcrumb?: BreadcrumbItem[]
+}>()
+
 const authStore = useAuthStore()
 const isDropdownOpen = ref(false)
 const dropdownContainer = ref<HTMLElement | null>(null)
@@ -10,8 +19,8 @@ const dropdownContainer = ref<HTMLElement | null>(null)
 const currentUser = computed(() => {
   const u = authStore.user
   const fullName = u?.full_name || 'User'
-  const initials =
-    fullName
+  const initials
+    = fullName
       .split(' ')
       .filter(Boolean)
       .slice(0, 2)
@@ -61,8 +70,33 @@ onUnmounted(() => {
   <header
     class="flex h-16 w-full items-center justify-between border-b border-slate-200 bg-white px-6 shadow-xs"
   >
-    <!-- Sisi Kiri (Dibiarkan bersih tanpa search bar) -->
-    <div class="flex items-center" />
+    <!-- Sisi Kiri (Breadcrumb) -->
+    <nav
+      v-if="breadcrumb?.length"
+      class="flex min-w-0 items-center gap-2 text-xs font-medium text-slate-400"
+      aria-label="Breadcrumb"
+    >
+      <template
+        v-for="(item, index) in breadcrumb"
+        :key="item.label"
+      >
+        <UIcon
+          v-if="index > 0"
+          name="i-lucide-chevron-right"
+          class="h-3.5 w-3.5 shrink-0"
+        />
+        <span
+          class="truncate"
+          :class="item.current ? 'font-semibold text-slate-700' : ''"
+        >
+          {{ item.label }}
+        </span>
+      </template>
+    </nav>
+    <div
+      v-else
+      class="flex items-center"
+    />
 
     <!-- Sisi Kanan (Notifikasi & Profil User) -->
     <div class="flex items-center gap-5">
