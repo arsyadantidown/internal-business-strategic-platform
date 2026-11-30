@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { ref, computed, watchEffect } from 'vue'
+import { useRbac } from '~/composables/useRbac'
 
 interface SubMenuItem {
   label: string
   to: string
+  permission?: string
 }
 
 interface MenuItem {
@@ -12,6 +14,7 @@ interface MenuItem {
   icon: string
   to?: string
   badge?: string | number
+  permission?: string
   children?: SubMenuItem[]
 }
 
@@ -21,6 +24,17 @@ interface NavigationSection {
 }
 
 const route = useRoute()
+
+// Helper: Cek apakah sebuah single menu sedang aktif (termasuk sub-path/halaman di dalamnya)
+const isMenuActive = (targetTo?: string): boolean => {
+  if (!targetTo) return false
+  if (targetTo === '/dashboard') {
+    return route.path === '/dashboard'
+  }
+  return route.path === targetTo || route.path.startsWith(`${targetTo}/`)
+}
+
+const { can } = useRbac()
 
 // 1. Data Navigation Schema (Single Source of Truth)
 const navigationSections: NavigationSection[] = [
@@ -35,6 +49,7 @@ const navigationSections: NavigationSection[] = [
         key: 'portfolio',
         label: 'Portfolio',
         icon: 'i-lucide-briefcase',
+        permission: 'portfolio.view',
         children: [
           { label: 'Portfolio Directory', to: '/portofolio' },
           { label: 'My Projects', to: '/portofolio/my-projects' }
@@ -71,20 +86,35 @@ const navigationSections: NavigationSection[] = [
         label: 'Content Management',
         icon: 'i-lucide-file-text',
         children: [
-          { label: 'Portfolio Content', to: '/admin/content/portfolio' },
+          {
+            label: 'Portfolio Content',
+            to: '/admin/content/portfolio',
+            permission: 'portfolio.manage'
+          },
           { label: 'Partnership Content', to: '/admin/content/partnership' },
-          { label: 'Partnership Workflow', to: '/admin/content/workflow' }
+          { label: 'Partnership Workflow', to: '/admin/content/workflow' },
+          { label: 'Product', to: '/admin/content/product' },
+          { label: 'Master Data', to: '/admin/content/master-data' },
+          { label: 'Tech Stack', to: '/admin/content/tech-stack' },
+          { label: 'Partner', to: '/admin/content/partner' }
         ]
       },
       {
         label: 'User Management',
         icon: 'i-lucide-users',
-        to: '/admin/users'
+        to: '/admin/users',
+        permission: 'user.manage'
       },
       {
         label: 'Audit Log',
         icon: 'i-lucide-history',
         to: '/admin/audit-log'
+      },
+      {
+        label: 'Permission',
+        icon: 'i-lucide-shield-check',
+        to: '/admin/permission',
+        permission: 'role.manage'
       },
       {
         label: 'Settings',
@@ -94,6 +124,45 @@ const navigationSections: NavigationSection[] = [
     ]
   }
 ]
+// Filter dinamis berdasarkan permission user
+const filteredNavigationSections = computed<NavigationSection[]>(() => {
+  return navigationSections
+    .map((section) => {
+      const allowedItems = section.items
+        .filter((item) => {
+          // 1. Cek permission menu utama
+          if (item.permission && !can(item.permission)) return false
+
+          // 2. Jika menu punya dropdown children, cek apakah ada children yang boleh tampil
+          if (item.children) {
+            const visibleChildren = item.children.filter(
+              (child) => !child.permission || can(child.permission)
+            )
+            // Jika semua child tersembunyi, hide juga menu parent-nya
+            if (visibleChildren.length === 0) return false
+            return true
+          }
+
+          return true
+        })
+        .map((item) => {
+          // Saring anak-anak yang boleh tampil
+          if (item.children) {
+            return {
+              ...item,
+              children: item.children.filter((child) => !child.permission || can(child.permission))
+            }
+          }
+          return item
+        })
+
+      return {
+        ...section,
+        items: allowedItems
+      }
+    })
+    .filter((section) => section.items.length > 0) // Sembunyikan section jika semua itemnya kosong
+})
 
 // 2. Generic Helper: Cek apakah route saat ini adalah child dari sebuah menu
 const isChildActive = (children?: SubMenuItem[]): boolean => {
@@ -110,7 +179,7 @@ const toggleMenu = (key: string) => {
 
 // 4. Auto-sync State: Buka dropdown secara reaktif jika salah satu child aktif
 watchEffect(() => {
-  navigationSections.forEach((section) => {
+  filteredNavigationSections.value.forEach((section) => {
     section.items.forEach((item) => {
       if (item.key && item.children && isChildActive(item.children)) {
         openMenus.value[item.key] = true
@@ -136,7 +205,7 @@ watchEffect(() => {
 
     <!-- Navigation List (Scrollable Area) -->
     <div class="flex-1 overflow-y-auto px-3 py-4 space-y-6 custom-scrollbar">
-      <div v-for="(section, secIdx) in navigationSections" :key="secIdx" class="space-y-2">
+      <div v-for="(section, idx) in filteredNavigationSections" :key="idx" class="space-y-2">
         <!-- Section Header (Optional) -->
         <p
           v-if="section.title"
@@ -192,8 +261,12 @@ watchEffect(() => {
             <NuxtLink
               v-else
               :to="item.to!"
-              exact-active-class="bg-blue-600 text-white font-semibold shadow-xs"
-              class="flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium text-slate-400 transition-all duration-150 cursor-pointer hover:bg-slate-800/60 hover:text-white"
+              class="flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-150 cursor-pointer"
+              :class="[
+                isMenuActive(item.to)
+                  ? 'bg-blue-600 text-white font-semibold shadow-xs'
+                  : 'text-slate-400 hover:bg-slate-800/60 hover:text-white'
+              ]"
             >
               <div class="flex items-center gap-3">
                 <UIcon :name="item.icon" class="h-5 w-5 shrink-0" />
