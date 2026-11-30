@@ -23,7 +23,7 @@ export const useTechStackStore = defineStore('tech-stack', () => {
 
   // Pagination
   const currentPage = ref(1)
-  const pageSize = ref(10)
+  const pageSize = ref(8)
 
   // Computed: Cek apakah filter sedang aktif
   const isFilterDirty = computed(() => {
