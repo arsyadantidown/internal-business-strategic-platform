@@ -12,7 +12,7 @@ const masterDataStore = useMasterDataStore()
 
 // Panggil fetchAllMasterData saat komponen dimuat
 onMounted(() => {
-  masterDataStore.fetchAllMasterData()
+  masterDataStore.fetchAllMasterData(true)
 })
 
 const emit = defineEmits<{
