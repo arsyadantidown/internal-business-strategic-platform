@@ -19,6 +19,7 @@ def project_load_options():
     return (
         joinedload(Project.business_unit),
         joinedload(Project.project_status),
+        joinedload(Project.created_by_user),
         selectinload(Project.customer).options(
             joinedload(Customer.company_size),
             joinedload(Customer.customer_type),
