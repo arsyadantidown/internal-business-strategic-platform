@@ -12,6 +12,7 @@ from fastapi import (
     Response,
     status,
 )
+from fastapi.responses import RedirectResponse
 from fastapi.security import HTTPAuthorizationCredentials
 from redis.asyncio import Redis
 from sqlalchemy.exc import IntegrityError
@@ -34,14 +35,12 @@ from app.api.auth.usecase import (
     logout_user,
     request_password_reset,
     reset_password,
-    get_user_role_data,
 )
 from app.connections.redis import get_redis
 from app.connections.session import get_db
 from app.core.responses import success_response
 from app.core.security import (
     decode_access_token,
-    create_access_token,
     create_refresh_token,
     hash_refresh_token,
 )
@@ -228,23 +227,14 @@ async def google_callback(
 
         await db.commit()
 
-        set_refresh_cookie(response, raw_refresh_token)
-
-        access_token = create_access_token(
-            str(user.id),
-            user.token_version,
+        redirect_response = RedirectResponse(
+            url=f"{settings.FRONTEND_URL}/auth/google/success",
+            status_code=status.HTTP_302_FOUND,
         )
 
-        role_data = await get_user_role_data(db, user.role_id)
+        set_refresh_cookie(redirect_response, raw_refresh_token)
 
-        return success_response(
-            message="Login Google berhasil",
-            data={
-                "access_token": access_token,
-                "token_type": "bearer",
-                **role_data,
-            },
-        )
+        return redirect_response
 
     except HTTPException:
         await db.rollback()
