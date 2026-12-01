@@ -68,6 +68,7 @@ export const usePortfolioStore = defineStore('portfolio', () => {
       status: mapStatus(item.project_status?.name),
       year: item.year ? String(item.year) : undefined,
       cover_image_url: item.cover_image_url || null,
+      createdByName: (item as any).created_by_name || undefined,
       image: item.cover_image_url || defaultPlaceholder,
       updatedAt: formatRelativeTime(item.updated_at) // <-- Menggunakan dayjs .fromNow()
     }
