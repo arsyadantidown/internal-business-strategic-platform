@@ -157,7 +157,7 @@ export const usePortfolioStore = defineStore('portfolio', () => {
     const parseList = (text?: string): string[] => {
       if (!text) return []
       return text
-        .split('\n')
+        .split(/\s*\|\s*|\n/)
         .map((s) => s.trim())
         .filter(Boolean)
     }
