@@ -77,6 +77,7 @@ export const authApi = {
       full_name: string
       role_id: string | null
       is_active: boolean
+      permissions?: string[]
     }
   }> {
     const response = await apiClient.get(ENDPOINTS.AUTH.ME)
