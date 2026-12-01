@@ -269,6 +269,7 @@ class ProjectUseCase:
         page_size: int = 12,
         sort: str = "-updated_at",
         include_financial: bool = False,
+        storage: ObjectStorage | None = None,
     ) -> dict:
         if page < 1:
             raise HTTPException(422, "page minimal 1.")
@@ -316,14 +317,40 @@ class ProjectUseCase:
 
         today = calc.today_wib()
 
-        items = [
-            serialize_project_list_item(
-                project,
-                today,
-                include_financial=include_financial,
+        items = []
+
+        for project in projects:
+            cover_image_url = None
+
+            cover_image = next(
+                (
+                    item
+                    for item in sorted(
+                        project.files,
+                        key=lambda file: (file.sort_order, file.created_at),
+                    )
+                    if item.file_category == "image"
+                ),
+                None,
             )
-            for project in projects
-        ]
+
+            if cover_image is not None and storage is not None:
+                try:
+                    cover_image_url = await storage.preview_url(
+                        cover_image.storage_key,
+                        content_type=cover_image.mime_type,
+                    )
+                except StorageError as error:
+                    raise HTTPException(502, str(error))
+
+            items.append(
+                serialize_project_list_item(
+                    project,
+                    today,
+                    include_financial=include_financial,
+                    cover_image_url=cover_image_url,
+                )
+            )
 
         total_pages = (
             (total + page_size - 1) // page_size

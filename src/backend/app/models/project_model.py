@@ -76,6 +76,11 @@ class Project(Base):
 
     business_unit = relationship("BusinessUnit", lazy="raise")
     project_status = relationship("ProjectStatus", lazy="raise")
+    created_by_user = relationship(
+        "User",
+        foreign_keys=[created_by],
+        lazy="raise",
+    )
     customer = relationship(
         "Customer", back_populates="project", uselist=False, cascade="all, delete-orphan", lazy="raise"
     )

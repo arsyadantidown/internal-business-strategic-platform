@@ -174,6 +174,12 @@ def serialize_project_list_item(
 
     data = {
         "id": project.id,
+        "created_by": project.created_by,
+        "created_by_name": (
+            project.created_by_user.full_name
+            if project.created_by_user is not None
+            else None
+        ),
         "project_code": project.project_code,
         "project_name": project.project_name,
         "year": project.year,
