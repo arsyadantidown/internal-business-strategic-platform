@@ -1,9 +1,8 @@
-import csv
 import re
 
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
-from io import BytesIO, StringIO
+from io import BytesIO
 from typing import Any
 from zipfile import BadZipFile
 
@@ -182,23 +181,20 @@ def extract_customer_size_code(
         return f"TIER_{int(Decimal(text))}"
     return None
 
-
-def split_multi_value(
-    value: Any,
-) -> list[str]:
+def split_multi_value(value: Any) -> list[str]:
     """
-    Memisahkan cell multi-value berdasarkan koma.
+    Memisahkan cell multi-value berdasarkan pipe (|).
 
-    Tanda kutip digunakan agar koma di dalam nama item
-    tidak dianggap sebagai separator.
+    Koma di dalam nama item tidak dianggap separator.
 
     Contoh:
-    '"Vue.js (Vue, Vue2, Vue3)", Nuxt 3 (JavaScript)'
+    'Vue.js (Vue, Vue2, Vue3) | Nuxt 3 | Golang'
 
     menjadi:
     [
         "Vue.js (Vue, Vue2, Vue3)",
-        "Nuxt 3 (JavaScript)",
+        "Nuxt 3",
+        "Golang",
     ]
     """
     text = normalize_text(value)
@@ -206,19 +202,10 @@ def split_multi_value(
     if text is None:
         return []
 
-    reader = csv.reader(
-        StringIO(text),
-        skipinitialspace=True,
-    )
-
-    values = next(reader, [])
-
     return [
         normalized
-        for item in values
-        if (
-            normalized := normalize_text(item)
-        ) is not None
+        for item in text.split("|")
+        if (normalized := normalize_text(item)) is not None
     ]
 
 def split_pipe_value(
