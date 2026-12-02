@@ -64,6 +64,7 @@ async def list_projects(
         require_permission("portfolio.view")
     ),
     db: AsyncSession = Depends(get_db),
+    storage: ObjectStorage = Depends(get_storage),
     use_case: ProjectUseCase = Depends(get_project_use_case),
 ):
     include_financial = await can_see_financial(
@@ -88,6 +89,7 @@ async def list_projects(
         page_size=page_size,
         sort=sort,
         include_financial=include_financial,
+        storage=storage,
     )
 
     return success_response(

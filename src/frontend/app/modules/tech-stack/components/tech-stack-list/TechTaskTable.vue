@@ -8,12 +8,13 @@ interface Props {
   isLoading: boolean
   loadError: string
   total: number
+  togglingId?: string
 }
 
 defineProps<Props>()
 
 const emit = defineEmits<{
-  (e: 'edit' | 'delete', item: TechStackItem): void
+  (e: 'edit' | 'delete' | 'toggle-active', item: TechStackItem): void
   (e: 'retry'): void
 }>()
 
@@ -194,9 +195,9 @@ const getCategoryBadge = (category: TechStackCategory) => {
               <TechTaskStatusBadge :is-active="item.isActive" />
             </td>
 
-            <!-- 4. Actions: Edit (Pensil) & Delete (Tong Sampah) -->
+            <!-- 4. Actions: Edit (Pensil), Delete (Tong Sampah), & Activate/Deactivate -->
             <td class="px-4 py-3">
-              <div class="flex justify-end gap-1.5">
+              <div class="flex items-center justify-end gap-1.5">
                 <button
                   type="button"
                   class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-blue-50 hover:text-blue-600 cursor-pointer"
@@ -222,11 +223,37 @@ const getCategoryBadge = (category: TechStackCategory) => {
                     class="h-3.5 w-3.5"
                   />
                 </button>
+
+                <button
+                  type="button"
+                  :disabled="togglingId === item.id"
+                  class="inline-flex h-7 min-w-[78px] items-center justify-center rounded-lg border px-2.5 text-[11px] font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+                  :class="
+                    item.isActive
+                      ? 'border-rose-200 bg-rose-50/70 text-rose-600 hover:bg-rose-100/80'
+                      : 'border-emerald-200 bg-emerald-50/70 text-emerald-700 hover:bg-emerald-100/80'
+                  "
+                  @click="emit('toggle-active', item)"
+                >
+                  <UIcon
+                    v-if="togglingId === item.id"
+                    name="i-lucide-loader-2"
+                    class="h-3 w-3 animate-spin"
+                  />
+                  <span v-else>{{ item.isActive ? 'Deactivate' : 'Activate' }}</span>
+                </button>
               </div>
             </td>
           </tr>
         </tbody>
       </table>
+    </div>
+
+    <div
+      v-if="$slots.footer"
+      class="border-t border-slate-100 px-4 py-3"
+    >
+      <slot name="footer" />
     </div>
   </div>
 </template>

@@ -93,10 +93,14 @@ const navigationSections: NavigationSection[] = [
           },
           { label: 'Partnership Content', to: '/admin/content/partnership' },
           { label: 'Partnership Workflow', to: '/admin/content/workflow' },
-          { label: 'Product', to: '/admin/content/product' },
-          { label: 'Master Data', to: '/admin/content/master-data' },
-          { label: 'Tech Stack', to: '/admin/content/tech-stack' },
-          { label: 'Partner', to: '/admin/content/partner' }
+          { label: 'Product', to: '/admin/content/product', permission: 'portfolio.manage' },
+          {
+            label: 'Master Data',
+            to: '/admin/content/master-data',
+            permission: 'portfolio.manage'
+          },
+          { label: 'Tech Stack', to: '/admin/content/tech-stack', permission: 'portfolio.manage' },
+          { label: 'Partner', to: '/admin/content/partner', permission: 'portfolio.manage' }
         ]
       },
       {

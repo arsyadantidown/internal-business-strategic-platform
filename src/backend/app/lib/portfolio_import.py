@@ -1,9 +1,8 @@
-import csv
 import re
 
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
-from io import BytesIO, StringIO
+from io import BytesIO
 from typing import Any
 from zipfile import BadZipFile
 
@@ -52,6 +51,11 @@ PORTFOLIO_TEMPLATE_HEADERS = [
     "Total Days",
     "Remaining Days",
     "Project Objective",
+    "Project Description",
+    "Project Background",
+    "Project Challenges",
+    "Project Solution",
+    "Is Featured",
     "Revenue",
     "COGS",
     "Operational Costs",
@@ -61,6 +65,11 @@ PORTFOLIO_TEMPLATE_HEADERS = [
     "Backend",
     "Data & Storage",
     "Partner",
+    "Partner Role",
+    "Partner Contribution",
+    "Success Metric Value",
+    "Success Metric Label",
+    "Success Metric Sort Order",
 ]
 
 # Mapping header Excel ke nama field internal backend.
@@ -87,6 +96,16 @@ COLUMN_MAP = {
     "Start Date": "start_date",
     "End Date": "end_date",
     "Project Objective": "project_objective",
+    "Project Description": "project_description",
+    "Project Background": "project_background",
+    "Project Challenges": "project_challenges",
+    "Project Solution": "project_solution",
+    "Is Featured": "is_featured",
+    "Partner Role": "partner_roles",
+    "Partner Contribution": "partner_contributions",
+    "Success Metric Value": "success_metric_values",
+    "Success Metric Label": "success_metric_labels",
+    "Success Metric Sort Order": "success_metric_sort_orders",
     "COGS": "cogs",
     "Operational Costs": "operational_cost",
     "Product Use": "products",
@@ -162,23 +181,20 @@ def extract_customer_size_code(
         return f"TIER_{int(Decimal(text))}"
     return None
 
-
-def split_multi_value(
-    value: Any,
-) -> list[str]:
+def split_multi_value(value: Any) -> list[str]:
     """
-    Memisahkan cell multi-value berdasarkan koma.
+    Memisahkan cell multi-value berdasarkan pipe (|).
 
-    Tanda kutip digunakan agar koma di dalam nama item
-    tidak dianggap sebagai separator.
+    Koma di dalam nama item tidak dianggap separator.
 
     Contoh:
-    '"Vue.js (Vue, Vue2, Vue3)", Nuxt 3 (JavaScript)'
+    'Vue.js (Vue, Vue2, Vue3) | Nuxt 3 | Golang'
 
     menjadi:
     [
         "Vue.js (Vue, Vue2, Vue3)",
-        "Nuxt 3 (JavaScript)",
+        "Nuxt 3",
+        "Golang",
     ]
     """
     text = normalize_text(value)
@@ -186,80 +202,61 @@ def split_multi_value(
     if text is None:
         return []
 
-    reader = csv.reader(
-        StringIO(text),
-        skipinitialspace=True,
-    )
-
-    values = next(reader, [])
-
     return [
         normalized
-        for item in values
-        if (
-            normalized := normalize_text(item)
-        ) is not None
+        for item in text.split("|")
+        if (normalized := normalize_text(item)) is not None
     ]
 
-
-def parse_partner_cell(
+def split_pipe_value(
     value: Any,
-) -> list[dict[str, str]]:
-    """
-    Membaca cell Partner.
+    *,
+    keep_empty: bool = False,
+) -> list[str]:
+    text = normalize_text(value)
 
-    Contoh:
-    Principal: Zabbix SIA,
-    Vendor: PT Bangunindo Teknusa
-
-    menjadi list partner beserta role.
-    """
-    if value is None:
+    if text is None:
         return []
 
-    text = str(value).strip()
+    values = [item.strip() for item in text.split("|")]
 
-    if not text:
-        return []
+    if keep_empty:
+        return values
 
-    pattern = re.compile(
-        r"(?:^|[,\n])\s*(principal|vendor)\s*:\s*",
-        flags=re.IGNORECASE,
-    )
+    return [item for item in values if item]
 
-    matches = list(pattern.finditer(text))
+def parse_boolean(value: Any) -> bool | str:
+    if value is None or str(value).strip() == "":
+        return False
 
-    if not matches:
-        return []
+    if isinstance(value, bool):
+        return value
 
+    normalized = str(value).strip().lower()
+
+    if normalized in {"true", "1", "yes", "ya"}:
+        return True
+
+    if normalized in {"false", "0", "no", "tidak"}:
+        return False
+
+    return str(value).strip()
+
+def parse_integer_values(value: Any) -> list[int | str | None]:
+    values = split_pipe_value(value, keep_empty=True)
     result = []
 
-    for index, match in enumerate(matches):
-        start = match.end()
-
-        if index + 1 < len(matches):
-            end = matches[index + 1].start()
-        else:
-            end = len(text)
-
-        partner_name = normalize_text(
-            text[start:end].strip(" ,\n\r\t")
-        )
-
-        if partner_name is None:
+    for item in values:
+        if not item:
+            result.append(None)
             continue
 
-        result.append(
-            {
-                "partner_role": (
-                    match.group(1).lower()
-                ),
-                "partner_name": partner_name,
-            }
-        )
+        try:
+            result.append(int(item))
+        except ValueError:
+            result.append(item)
 
     return result
-
 
 def normalize_excel_date(
     value: Any,
@@ -373,6 +370,10 @@ def parse_portfolio_row(
         "project_manager",
         "account_manager",
         "project_objective",
+        "project_description",
+        "project_background",
+        "project_challenges",
+        "project_solution",
     }
 
     for field in text_fields:
@@ -428,9 +429,167 @@ def parse_portfolio_row(
         data.get("data_storage")
     )
 
-    data["partners"] = parse_partner_cell(
-        data.get("partners")
+    # Project fields
+    data["is_featured"] = parse_boolean(
+        data.get("is_featured")
     )
+
+    # Partner fields
+    partner_names = split_pipe_value(
+        data.get("partners"),
+        keep_empty=True,
+    )
+
+    partner_roles = split_pipe_value(
+        data.get("partner_roles"),
+        keep_empty=True,
+    )
+
+    partner_contributions = split_pipe_value(
+        data.get("partner_contributions"),
+        keep_empty=True,
+    )
+
+    data["partners"] = []
+
+    parse_errors = []
+
+    if partner_names:
+        if len(partner_names) != len(partner_roles):
+            parse_errors.append({
+                "field": "partner_role",
+                "code": "INVALID_PARTNER_COUNT",
+                "message": (
+                    "Jumlah Partner dan Partner Role harus sama."
+                ),
+            })
+
+        elif (
+            partner_contributions
+            and len(partner_names) != len(partner_contributions)
+        ):
+            parse_errors.append({
+                "field": "partner_contribution",
+                "code": "INVALID_PARTNER_COUNT",
+                "message": (
+                    "Jumlah Partner dan Partner Contribution harus sama."
+                ),
+            })
+
+        else:
+            for index, (name, role) in enumerate(
+                zip(partner_names, partner_roles)
+            ):
+                # Kedua kolom kosong: abaikan slot.
+                if not name and not role:
+                    continue
+
+                # Salah satu kosong: error.
+                if not name or not role:
+                    parse_errors.append({
+                        "field": "partners",
+                        "code": "EMPTY_PARTNER_VALUE",
+                        "message": (
+                            f"Partner dan Partner Role ke-{index + 1} "
+                            "harus diisi berpasangan."
+                        ),
+                    })
+                    continue
+
+                contribution = (
+                    partner_contributions[index] or None
+                    if partner_contributions
+                    else None
+                )
+
+                data["partners"].append({
+                    "partner_name": name,
+                    "partner_role": role.lower(),
+                    "partner_contribution": contribution,
+                })
+
+    elif partner_roles or partner_contributions:
+        parse_errors.append({
+            "field": "partners",
+            "code": "PARTNER_NAME_REQUIRED",
+            "message": (
+                "Partner wajib diisi jika Partner Role "
+                "atau Contribution diisi."
+            ),
+        })
+
+    # Success Metrics fields
+    metric_values = split_pipe_value(
+        data.get("success_metric_values"),
+        keep_empty=True,
+    )
+
+    metric_labels = split_pipe_value(
+        data.get("success_metric_labels"),
+        keep_empty=True,
+    )
+
+    metric_orders = parse_integer_values(
+        data.get("success_metric_sort_orders")
+    )
+
+    data["success_metrics"] = []
+    if len(metric_values) != len(metric_labels):
+        parse_errors.append({
+            "field": "success_metrics",
+            "code": "INVALID_SUCCESS_METRIC_COUNT",
+            "message": (
+                "Jumlah Success Metric Value dan Label harus sama."
+            ),
+        })
+
+    elif metric_orders and len(metric_orders) != len(metric_values):
+        parse_errors.append({
+            "field": "success_metric_sort_order",
+            "code": "INVALID_SUCCESS_METRIC_COUNT",
+            "message": (
+                "Jumlah Success Metric Sort Order harus sama "
+                "dengan jumlah Success Metric Value."
+            ),
+        })
+
+    else:
+        for index, (value, label) in enumerate(
+            zip(metric_values, metric_labels)
+        ):
+            if not value and not label:
+                continue
+
+            if not value or not label:
+                parse_errors.append({
+                    "field": "success_metrics",
+                    "code": "EMPTY_SUCCESS_METRIC",
+                    "message": (
+                        f"Success Metric Value dan Label "
+                        f"ke-{index + 1} harus diisi berpasangan."
+                    ),
+                })
+                continue
+
+            sort_order = (
+                metric_orders[index]
+                if metric_orders and metric_orders[index] is not None
+                else len(data["success_metrics"])
+            )
+
+            data["success_metrics"].append({
+                "success_metric_value": value,
+                "success_metric_label": label,
+                "sort_order": sort_order,
+            })
+
+        if len(data["success_metrics"]) > 20:
+            parse_errors.append({
+                "field": "success_metrics",
+                "code": "MAX_SUCCESS_METRICS",
+                "message": "Maksimal 20 success metrics per project.",
+            })
+    data["_parse_errors"] = parse_errors
 
     # Nomor baris Excel asli untuk error preview.
     data["source_row"] = row_number
@@ -446,7 +605,37 @@ def validate_portfolio_row(
 
     Belum melakukan query ke database.
     """
-    errors: list[dict[str, str]] = []
+    errors: list[dict[str, str]] = list(
+        data.get("_parse_errors", [])
+    )
+
+    for index, metric in enumerate(data.get("success_metrics", [])):
+        if len(metric["success_metric_value"]) > 50:
+            errors.append({
+                "field": "success_metric_value",
+                "code": "MAX_LENGTH",
+                "message": f"Success Metric Value ke-{index + 1} maksimal 50 karakter.",
+            })
+
+        if len(metric["success_metric_label"]) > 150:
+            errors.append({
+                "field": "success_metric_label",
+                "code": "MAX_LENGTH",
+                "message": f"Success Metric Label ke-{index + 1} maksimal 150 karakter.",
+            })
+
+    for index, partner in enumerate(data.get("partners", [])):
+        contribution = partner.get("partner_contribution")
+
+        if contribution and len(contribution) > 150:
+            errors.append({
+                "field": "partner_contribution",
+                "code": "MAX_LENGTH",
+                "message": (
+                    f"Partner Contribution ke-{index + 1} "
+                    "maksimal 150 karakter."
+                ),
+            })
 
     for field in REQUIRED_FIELDS:
         value = data.get(field)
@@ -484,18 +673,15 @@ def validate_portfolio_row(
     year = data.get("year")
 
     if (
-        year is not None
-        and not isinstance(year, int)
+        not isinstance(year, int)
+        or isinstance(year, bool)
+        or not 1900 <= year <= 2200
     ):
-        errors.append(
-            {
-                "field": "year",
-                "code": "INVALID_YEAR",
-                "message": (
-                    "year harus berupa angka tahun"
-                ),
-            }
-        )
+        errors.append({
+            "field": "year",
+            "code": "INVALID_YEAR",
+            "message": "Year harus berupa integer antara 1900 sampai 2200.",
+        })
 
     value_before_tax = data.get(
         "value_before_tax"
@@ -574,6 +760,44 @@ def validate_portfolio_row(
                 ),
             }
         )
+
+    # Validate is_featured
+    if data.get("is_featured") is not None:
+        if not isinstance(data["is_featured"], bool):
+            errors.append({
+                "field": "is_featured",
+                "code": "INVALID_BOOLEAN",
+                "message": "Is Featured harus bernilai TRUE atau FALSE.",
+            })
+
+    # Validate partner roles
+    for index, partner in enumerate(data.get("partners", [])):
+        if partner["partner_role"] not in {"principal", "vendor"}:
+            errors.append({
+                "field": "partner_role",
+                "code": "INVALID_PARTNER_ROLE",
+                "message": (
+                    f"Partner Role ke-{index + 1} harus principal atau vendor."
+                ),
+            })
+
+    # Validate success metric sort order
+    for index, metric in enumerate(data.get("success_metrics", [])):
+        order = metric["sort_order"]
+
+        if (
+            not isinstance(order, int)
+            or isinstance(order, bool)
+            or not 0 <= order <= 32767
+        ):
+            errors.append({
+                "field": "success_metric_sort_order",
+                "code": "INVALID_SORT_ORDER",
+                "message": (
+                    f"Success Metric Sort Order ke-{index + 1} "
+                    "harus berupa integer antara 0 sampai 32767."
+                ),
+            })
 
     return errors
 
@@ -790,14 +1014,17 @@ def build_portfolio_import_template() -> bytes:
 
     worksheet["A1"] = "Customer Perspective"
     worksheet["I1"] = "Project Perspective"
-    worksheet["AC1"] = "Financial Perspective"
-    worksheet["AG1"] = "Tech Stack"
-    worksheet["AK1"] = "Partner Perspective"
+    worksheet["AH1"] = "Financial Perspective"
+    worksheet["AL1"] = "Tech Stack"
+    worksheet["AP1"] = "Partner Perspective"
+    worksheet["AS1"] = "Success Metrics"
 
     worksheet.merge_cells("A1:H1")
-    worksheet.merge_cells("I1:AB1")
-    worksheet.merge_cells("AC1:AF1")
-    worksheet.merge_cells("AG1:AJ1")
+    worksheet.merge_cells("I1:AG1")
+    worksheet.merge_cells("AH1:AK1")
+    worksheet.merge_cells("AL1:AO1")
+    worksheet.merge_cells("AP1:AR1")
+    worksheet.merge_cells("AS1:AU1")
 
     for column_index, header in enumerate(
         PORTFOLIO_TEMPLATE_HEADERS,

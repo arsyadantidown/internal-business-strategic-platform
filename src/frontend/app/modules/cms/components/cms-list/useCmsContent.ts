@@ -37,7 +37,7 @@ const mapProjectToCmsPortfolio = (project: ProjectItem): CmsPortfolioContent => 
     title: project.title,
     summary: project.description,
     status: 'Published',
-    author: 'Admin',
+    author: project.createdByName || 'Admin',
     featured: false,
     publishedAt: project.updatedAt,
     scheduledAt: null,

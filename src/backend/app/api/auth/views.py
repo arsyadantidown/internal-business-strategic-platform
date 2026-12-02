@@ -12,6 +12,7 @@ from fastapi import (
     Response,
     status,
 )
+from fastapi.responses import RedirectResponse
 from fastapi.security import HTTPAuthorizationCredentials
 from redis.asyncio import Redis
 from sqlalchemy.exc import IntegrityError
@@ -34,19 +35,19 @@ from app.api.auth.usecase import (
     logout_user,
     request_password_reset,
     reset_password,
-    get_user_role_data,
 )
 from app.connections.redis import get_redis
 from app.connections.session import get_db
 from app.core.responses import success_response
 from app.core.security import (
     decode_access_token,
-    create_access_token,
     create_refresh_token,
     hash_refresh_token,
 )
 from app.models.user_model import User
 from app.models.role_model import Role
+from app.models.permission_model import Permission
+from app.models.role_permission_model import RolePermission
 from app.settings import settings
 
 logger = logging.getLogger(__name__)
@@ -228,23 +229,14 @@ async def google_callback(
 
         await db.commit()
 
-        set_refresh_cookie(response, raw_refresh_token)
-
-        access_token = create_access_token(
-            str(user.id),
-            user.token_version,
+        redirect_response = RedirectResponse(
+            url=f"{settings.FRONTEND_URL}/auth/google/success",
+            status_code=status.HTTP_302_FOUND,
         )
 
-        role_data = await get_user_role_data(db, user.role_id)
+        set_refresh_cookie(redirect_response, raw_refresh_token)
 
-        return success_response(
-            message="Login Google berhasil",
-            data={
-                "access_token": access_token,
-                "token_type": "bearer",
-                **role_data,
-            },
-        )
+        return redirect_response
 
     except HTTPException:
         await db.rollback()
@@ -408,12 +400,28 @@ async def get_me(
     db: AsyncSession = Depends(get_db),
 ):
     role = None
+    permissions = []
 
     if current_user.role_id is not None:
         result = await db.execute(
             select(Role).where(Role.id == current_user.role_id)
         )
         role = result.scalar_one_or_none()
+
+        if role is not None:
+            permission_result = await db.execute(
+                select(Permission.code)
+                .join(
+                    RolePermission,
+                    RolePermission.permission_id == Permission.id,
+                )
+                .where(
+                    RolePermission.role_id == current_user.role_id,
+                )
+                .order_by(Permission.code)
+            )
+
+            permissions = permission_result.scalars().all()
 
     user_data = CurrentUserResponse(
         id=str(current_user.id),
@@ -423,6 +431,7 @@ async def get_me(
         role_name=role.name if role else None,
         role_code=role.code if role else None,
         is_active=current_user.is_active,
+        permissions=permissions,
     )
 
     return success_response(
