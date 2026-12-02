@@ -8,6 +8,8 @@ export type NotificationFilterTab = 'all' | 'unread' | 'read'
 
 export type NotificationTypeFilter = 'all' | NotificationType
 
+export type NotificationTimeFilter = 'all' | '24h' | '7d' | '30d'
+
 export interface NotificationVerification {
   assignedTo: string
   assignedRole: string
@@ -40,4 +42,6 @@ export interface Notification {
 export interface NotificationFilters {
   tab: NotificationFilterTab
   type: NotificationTypeFilter
+  time: NotificationTimeFilter
+  search: string
 }

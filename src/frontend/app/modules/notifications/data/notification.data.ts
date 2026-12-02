@@ -16,7 +16,9 @@ const getPartner = (id: string) => {
 
 export const createNotificationFilters = (): NotificationFilters => ({
   tab: 'all',
-  type: 'all'
+  type: 'all',
+  time: 'all',
+  search: ''
 })
 
 export const createNotifications = (): Notification[] => {
