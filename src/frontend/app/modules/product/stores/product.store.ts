@@ -155,6 +155,7 @@ export const useProductStore = defineStore('product', () => {
 
   return {
     items,
+    allItems,
     statuses,
     isLoading,
     isSubmitting,
