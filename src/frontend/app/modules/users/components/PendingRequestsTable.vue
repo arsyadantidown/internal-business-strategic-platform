@@ -34,9 +34,11 @@ const getRoleBadgeClass = (role?: string) => {
 </script>
 
 <template>
-  <div class="rounded-xl border border-slate-200/90 bg-white p-5 shadow-xs space-y-4 font-sans">
+  <div
+    class="rounded-xl border border-slate-200/90 bg-white overflow-hidden shadow-xs space-y-4 font-sans"
+  >
     <!-- 1. Header Card & Controls -->
-    <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+    <div class="flex flex-col gap-3 px-6 pt-5 lg:flex-row lg:items-center lg:justify-between">
       <div>
         <h2 class="text-[15px] font-bold text-slate-900 tracking-tight">Pending Access Requests</h2>
         <p class="text-xs text-slate-500 mt-0.5">
@@ -74,20 +76,22 @@ const getRoleBadgeClass = (role?: string) => {
     <!-- 2. Table Data (6 Kolom: Name, Email, Division, Requested Role, Request Date, Status, Actions) -->
     <div class="overflow-x-auto">
       <table class="w-full text-left text-xs">
-        <thead class="border-b border-slate-100 text-xs font-semibold text-slate-900">
+        <thead
+          class="border-y border-[#E2E8F0]/70 bg-[#F8FAFC]/80 text-xs font-semibold text-slate-700"
+        >
           <tr>
-            <th class="py-3 pr-4 font-semibold">Name</th>
-            <th class="px-4 py-3 font-semibold">Email</th>
-            <th class="px-4 py-3 font-semibold">Division</th>
-            <th class="px-4 py-3 font-semibold">Requested Role</th>
-            <th class="px-4 py-3 font-semibold">
+            <th class="py-3.5 pl-14 pr-4 font-semibold">Name</th>
+            <th class="px-4 py-3.5 font-semibold">Email</th>
+            <th class="px-4 py-3.5 font-semibold">Division</th>
+            <th class="px-4 py-3.5 font-semibold">Requested Role</th>
+            <th class="px-4 py-3.5 font-semibold">
               <div class="inline-flex items-center gap-1.5 cursor-pointer">
                 <span>Request Date</span>
-                <UIcon name="i-lucide-chevrons-up-down" class="h-3.5 w-3.5 text-blue-600" />
+                <UIcon name="i-lucide-chevrons-up-down" class="h-3.5 w-3.5 text-slate-400" />
               </div>
             </th>
-            <th class="px-4 py-3 font-semibold">Status</th>
-            <th class="py-3 pl-4 font-semibold text-center">Actions</th>
+            <th class="px-4 py-3.5 font-semibold">Status</th>
+            <th class="py-3.5 pl-4 pr-12 font-semibold text-center">Actions</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100 text-xs">
@@ -149,8 +153,21 @@ const getRoleBadgeClass = (role?: string) => {
           </template>
 
           <tr v-else>
-            <td colspan="7" class="py-8 text-center text-xs text-slate-400">
-              No pending access requests found.
+            <td colspan="7" class="px-6 py-14 text-center">
+              <div class="mx-auto flex max-w-sm flex-col items-center">
+                <div
+                  class="flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-400"
+                >
+                  <UIcon name="i-lucide-clock" class="h-5 w-5" />
+                </div>
+                <p class="mt-3.5 text-sm font-semibold text-slate-800">
+                  No pending access requests
+                </p>
+                <p class="mt-1 text-xs leading-relaxed text-slate-400">
+                  All access and role assignment requests have been processed. New requests will
+                  appear here.
+                </p>
+              </div>
             </td>
           </tr>
         </tbody>
@@ -158,7 +175,9 @@ const getRoleBadgeClass = (role?: string) => {
     </div>
 
     <!-- 3. Bottom Pagination -->
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pt-2">
+    <div
+      class="flex flex-col gap-3 border-t border-[#E2E8F0]/70 bg-[#F8FAFC]/80 px-6 py-4 sm:flex-row sm:items-center sm:justify-between"
+    >
       <p class="text-xs text-slate-500">
         Showing
         <span class="font-medium">
@@ -176,7 +195,7 @@ const getRoleBadgeClass = (role?: string) => {
       <div class="flex items-center gap-1.5">
         <button
           type="button"
-          class="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+          class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] text-slate-500 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
           :disabled="pagination.page <= 1"
           @click="changePage(pagination.page - 1)"
         >
@@ -200,7 +219,7 @@ const getRoleBadgeClass = (role?: string) => {
 
         <button
           type="button"
-          class="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+          class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] text-slate-500 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
           :disabled="pagination.page >= pagination.total_pages"
           @click="changePage(pagination.page + 1)"
         >
