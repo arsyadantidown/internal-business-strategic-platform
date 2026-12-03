@@ -1,14 +1,16 @@
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
 import pytest_asyncio
 
+from app.api.projects.calculations import today_wib
 from tests.test_projects import project_payload
 
 
 URL = "/api/v1/dashboard"
 PROJECTS_URL = "/api/v1/projects"
-FINANCIAL_KEYS = {"total_value_before_tax", "total_revenue", "total_net_profit"}
+FINANCIAL_KEYS = {"total_value_before_tax", "total_revenue", "total_net_profit", "roi_percent"}
 GROUP_ENDPOINTS = ("projects-by-business-unit", "projects-by-industry")
 ENDPOINTS = ("summary", *GROUP_ENDPOINTS)
 
@@ -41,13 +43,17 @@ async def dashboard_projects(client, admin, refs):
         ("other", "ON_GOING", "CSD", "GOVERNMENT", 2026, "400.25", "50.10", "25.05"),
     ]
     projects = {}
+    today = today_wib()
     for key, status, unit, industry, year, value, cogs, cost in cases:
+        end = today if key == "other" else today - timedelta(days=1)
         payload = project_payload(
             refs,
             code=f"DASH_{key.upper()}",
             project_status_id=refs["status"][status],
             business_unit_id=refs["business_unit"][unit],
             year=year,
+            start_date=(today - timedelta(days=10)).isoformat(),
+            end_date=end.isoformat(),
             value_before_tax=value,
             financial={"cogs": cogs, "operational_cost": cost},
         )
@@ -68,6 +74,13 @@ async def test_summary_with_financial_permission(client, admin, refs, dashboard_
         value="3401.00",
         profit="2325.40",
     )
+    assert data["roi_percent"] == 216.2
+    assert data["overdue_projects"] == 1
+    assert data["completion_rate"] == 25.0
+    assert set(data) == {
+        "total_projects", "active_projects", "overdue_projects", "completion_rate",
+        "status_counts", *FINANCIAL_KEYS,
+    }
     for row in data["status_counts"]:
         assert row["id"] == refs["status"][row["code"]]
         assert row["name"]
@@ -192,6 +205,8 @@ async def test_filters_match_project_listing(
         value=value,
         profit=profit,
     )
+    assert data["overdue_projects"] == int("ongoing" in project_keys)
+    assert data["completion_rate"] == round(statuses.get("CLOSED", 0) / len(project_keys) * 100, 1)
     for endpoint, expected in zip(GROUP_ENDPOINTS, (units, industries)):
         rows = await dashboard_data(client, admin, endpoint, **params)
         assert len(rows) == len(expected)
@@ -218,6 +233,8 @@ async def test_soft_deleted_project_excluded(client, admin, dashboard_projects):
         value="1400.50",
         profit="1025.20",
     )
+    assert data["completion_rate"] == 0
+    assert data["roi_percent"] == 273.2
     for endpoint, code, count, value in (
         ("projects-by-business-unit", "CSD", 1, "400.25"),
         ("projects-by-industry", "AGRICULTURE", 1, "0"),
@@ -238,5 +255,22 @@ async def test_dashboard_requires_portfolio_view(client, no_role, endpoint):
 async def test_empty_dashboard(client, admin):
     data = await dashboard_data(client, admin, "summary")
     assert_summary(data, total=0, active=0, statuses={}, value="0", profit="0")
+    assert data["roi_percent"] is None
+    assert data["completion_rate"] == 0
+    assert data["overdue_projects"] == 0
     for endpoint in GROUP_ENDPOINTS:
         assert await dashboard_data(client, admin, endpoint) == []
+
+
+@pytest.mark.parametrize(
+    "value,cogs,expected", [("50", "100", -50.0), ("100", "100", 0.0), ("100", "0", None)]
+)
+async def test_summary_roi_edge_cases(client, admin, refs, value, cogs, expected):
+    payload = project_payload(
+        refs, code="ROI_EDGE", value_before_tax=value,
+        financial={"cogs": cogs, "operational_cost": "0"},
+    )
+    response = await client.post(PROJECTS_URL, headers=admin, json=payload)
+    assert response.status_code == 201, response.text
+    data = await dashboard_data(client, admin, "summary")
+    assert data["roi_percent"] == expected
