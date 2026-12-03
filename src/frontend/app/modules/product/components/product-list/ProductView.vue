@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import CmsPagination from '~/modules/cms/components/cms-list/CmsPagination.vue'
 import ProductPageHeader from './ProductPageHeader.vue'
 import ProductStats from './ProductStats.vue'
 import ProductTable from './ProductTable.vue'
-import ProductToolbar from './ProductToolbar.vue'
 import ProductFormModal from '../product-form/ProductFormModal.vue'
 import ProductDeleteDialog from '../product-form/ProductDeleteDialog.vue'
 import { useProductStore } from '../../stores/product.store'
@@ -91,6 +90,16 @@ const handleDeleteConfirm = async () => {
   }
 }
 
+const countByStatusName = (keyword: string) =>
+  productStore.allItems.filter(item =>
+    (item.productStatusName || '').toLowerCase().includes(keyword)
+  ).length
+
+const readyToSellCount = computed(() => countByStatusName('ready'))
+const underDevCount = computed(() => countByStatusName('under'))
+const onHoldCount = computed(() => countByStatusName('hold'))
+const deprecatedCount = computed(() => countByStatusName('deprecat'))
+
 onMounted(async () => {
   await productStore.fetchStatuses()
   await productStore.fetchProducts()
@@ -103,16 +112,10 @@ onMounted(async () => {
 
     <ProductStats
       :total="productStore.totalCount"
-      :active="productStore.statusCount('active')"
-      :draft="productStore.statusCount('draft')"
-      :inactive="productStore.statusCount('inactive')"
-    />
-
-    <ProductToolbar
-      :filters="productStore.filters"
-      :statuses="productStore.statuses"
-      @update="productStore.setFilters"
-      @reset="productStore.resetFilters"
+      :ready-to-sell="readyToSellCount"
+      :under-dev="underDevCount"
+      :on-hold="onHoldCount"
+      :deprecated="deprecatedCount"
     />
 
     <ProductTable
@@ -121,21 +124,28 @@ onMounted(async () => {
       :load-error="productStore.errorMessage ?? ''"
       :total-count="productStore.totalCount"
       :total-results="productStore.totalResults"
+      :filters="productStore.filters"
+      :statuses="productStore.statuses"
+      @update:filters="productStore.setFilters"
       @add="openCreateForm"
       @edit="openEditForm"
       @delete="openDeleteDialog"
       @retry="productStore.fetchProducts"
-    />
-
-    <CmsPagination
-      v-if="productStore.totalResults > 0"
-      :current-page="productStore.currentPage"
-      :page-size="productStore.pageSize"
-      :total-items="productStore.totalResults"
-      item-label="products"
-      @update:current-page="productStore.setPage"
-      @update:page-size="productStore.setPageSize"
-    />
+    >
+      <template
+        v-if="productStore.totalResults > 0"
+        #footer
+      >
+        <CmsPagination
+          :current-page="productStore.currentPage"
+          :page-size="productStore.pageSize"
+          :total-items="productStore.totalResults"
+          item-label="products"
+          @update:current-page="productStore.setPage"
+          @update:page-size="productStore.setPageSize"
+        />
+      </template>
+    </ProductTable>
 
     <ProductFormModal
       :is-open="isFormOpen"
