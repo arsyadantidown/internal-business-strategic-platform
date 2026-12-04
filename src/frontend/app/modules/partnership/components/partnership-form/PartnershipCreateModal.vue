@@ -3,20 +3,34 @@ import { computed, ref } from 'vue'
 
 const emit = defineEmits<{
   (e: 'close'): void
-  (e: 'submit', payload: any): void
+  (e: 'submit', payload: Record<string, unknown>): void
 }>()
 
 const toast = useToast()
 
 const isOpen = ref(false)
-const currentStep = ref(0)
+const currentStep = ref(2)
 
 const steps = [
-  { title: 'Profil Perusahaan', description: 'Data perusahaan mitra' },
-  { title: 'Bidang Keahlian', description: 'Keahlian dan solusi' },
-  { title: 'Berkas Legalitas', description: 'Dokumen legalitas' },
-  { title: 'Review & Submit', description: 'Tinjau dan kirim' }
+  { value: 0, title: 'Profil Perusahaan', description: 'Data perusahaan mitra' },
+  { value: 1, title: 'Bidang Keahlian', description: 'Keahlian dan solusi' },
+  { value: 2, title: 'Berkas Legalitas', description: 'Dokumen legalitas' },
+  { value: 3, title: 'Review & Submit', description: 'Tinjau dan kirim' }
 ]
+
+const stepperValue = computed({
+  get: () => currentStep.value,
+  set: (value: string | number | undefined) => {
+    if (typeof value === 'number') currentStep.value = value
+  }
+})
+
+const createEmptyDocument = () => ({
+  name: '',
+  type: '',
+  issueDate: '',
+  expiryDate: ''
+})
 
 const form = ref({
   companyName: '',
@@ -27,19 +41,7 @@ const form = ref({
   website: '',
   expertise: [] as string[],
   solutions: '',
-  legalDocs: [] as Array<{
-    name: string
-    type: string
-    issueDate: string
-    expiryDate: string
-  }>
-})
-
-const newDoc = ref({
-  name: '',
-  type: '',
-  issueDate: '',
-  expiryDate: ''
+  legalDocs: [createEmptyDocument()]
 })
 
 const categoryOptions = [
@@ -97,9 +99,60 @@ const docTypeOptions = [
   { label: 'Lainnya', value: 'Lainnya' }
 ]
 
+const fieldBase
+  = 'h-[42px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 shadow-sm transition-colors placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60'
+
+const inputUi = {
+  base: fieldBase
+}
+
+const selectUi = {
+  base: `${fieldBase} pr-9`,
+  content: 'rounded-lg border border-slate-200 shadow-lg',
+  placeholder: 'text-slate-400'
+}
+
+const textareaUi = {
+  base: 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm transition-colors placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60'
+}
+
+const formFieldUi = {
+  label: 'text-sm font-medium text-slate-700',
+  container: 'mt-2'
+}
+
+const stepperUi = {
+  root: 'w-full',
+  header: 'w-full items-start',
+  item: 'min-w-0',
+  container: 'flex justify-center',
+  trigger:
+    'relative z-10 size-10 rounded-full bg-slate-100 font-semibold ring-4 ring-white transition-colors',
+  indicator: 'flex items-center justify-center',
+  separator:
+    'start-[calc(50%+24px)] end-[calc(-50%+24px)] top-[calc(50%-1px)] h-0.5 bg-slate-200 group-data-[disabled]:opacity-100',
+  wrapper: 'mt-3',
+  title: 'text-sm',
+  description: 'mt-1 hidden text-xs sm:block'
+}
+
+const modalUi = {
+  content:
+    'w-[calc(100vw-2rem)] max-w-[840px] divide-y-0 overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-slate-200',
+  header: 'shrink-0 p-0',
+  body: 'min-h-0 flex-1 overflow-y-auto p-0',
+  footer: 'shrink-0 p-0'
+}
+
 const stepValid = computed(() => {
   if (currentStep.value === 0) {
-    return !!(form.value.companyName && form.value.category && form.value.partnerType && form.value.industry && form.value.location)
+    return !!(
+      form.value.companyName
+      && form.value.category
+      && form.value.partnerType
+      && form.value.industry
+      && form.value.location
+    )
   }
   if (currentStep.value === 1) {
     return form.value.expertise.length > 0
@@ -114,13 +167,7 @@ const stepValid = computed(() => {
 })
 
 const addDocument = () => {
-  if (!newDoc.value.name || !newDoc.value.type) return
-  form.value.legalDocs.push({ ...newDoc.value })
-  newDoc.value = { name: '', type: '', issueDate: '', expiryDate: '' }
-}
-
-const removeDocument = (index: number) => {
-  form.value.legalDocs.splice(index, 1)
+  form.value.legalDocs.push(createEmptyDocument())
 }
 
 const nextStep = () => {
@@ -137,7 +184,7 @@ const prevStep = () => {
 
 const open = () => {
   isOpen.value = true
-  currentStep.value = 0
+  currentStep.value = 2
   form.value = {
     companyName: '',
     category: '',
@@ -147,7 +194,7 @@ const open = () => {
     website: '',
     expertise: [],
     solutions: '',
-    legalDocs: []
+    legalDocs: [createEmptyDocument()]
   }
 }
 
@@ -168,163 +215,496 @@ defineExpose({ open })
 <template>
   <UModal
     v-model:open="isOpen"
-    :ui="{ content: 'sm:max-w-3xl' }"
+    :ui="modalUi"
   >
-    <template #content>
-      <div class="flex flex-col">
-        <div class="flex items-center justify-between border-b border-slate-200 px-6 py-4">
-          <div>
-            <h2 class="text-base font-semibold text-slate-900">
-              Tambah Mitra Baru
-            </h2>
-            <p class="text-xs text-slate-500">
-              Form multi-step untuk pendaftaran mitra
-            </p>
-          </div>
-          <UButton
-            color="neutral"
-            variant="ghost"
-            icon="i-lucide-x"
-            @click="close"
-          />
+    <template #header>
+      <div class="flex w-full items-start justify-between gap-4 border-b border-slate-100 px-8 py-6">
+        <div class="min-w-0">
+          <h2 class="text-2xl font-semibold tracking-tight text-slate-900">
+            Tambah Mitra Baru
+          </h2>
+          <p class="mt-1 text-sm text-slate-500">
+            Form multi-step untuk pendaftaran mitra
+          </p>
         </div>
+        <UButton
+          icon="i-lucide-x"
+          color="neutral"
+          variant="ghost"
+          size="sm"
+          aria-label="Tutup"
+          class="shrink-0 text-slate-400 hover:text-slate-600"
+          @click="close"
+        />
+      </div>
+    </template>
 
-        <div class="px-6 pt-4">
+    <template #body>
+      <div class="px-8 pt-6 pb-10">
+        <div class="relative">
+          <div
+            class="pointer-events-none absolute top-5 left-0 hidden h-0.5 w-[calc(12.5%-24px)] rounded-full bg-primary sm:block"
+          />
+          <div
+            class="pointer-events-none absolute top-5 right-0 hidden h-0.5 w-[calc(12.5%-24px)] rounded-full bg-slate-200 sm:block"
+          />
+
           <UStepper
-            v-model="currentStep"
+            v-model="stepperValue"
             :items="steps"
-            class="w-full"
-          />
+            orientation="horizontal"
+            disabled
+            :ui="stepperUi"
+          >
+            <template #indicator="{ item }">
+              <UIcon
+                v-if="item.value < currentStep"
+                name="i-lucide-check"
+                class="size-5 text-white"
+              />
+              <span
+                v-else
+                class="text-sm font-semibold"
+              >
+                {{ item.value + 1 }}
+              </span>
+            </template>
+
+            <template #title="{ item }">
+              <span
+                :class="
+                  item.value === steps.length - 1
+                    ? 'font-medium text-slate-500'
+                    : 'font-semibold text-slate-800'
+                "
+              >
+                {{ item.title }}
+              </span>
+            </template>
+
+            <template #description="{ item }">
+              <span :class="item.value === steps.length - 1 ? 'text-slate-400' : 'text-slate-500'">
+                {{ item.description }}
+              </span>
+            </template>
+          </UStepper>
         </div>
 
-        <div class="max-h-[60vh] overflow-y-auto px-6 py-4">
-          <div v-if="currentStep === 0" class="space-y-4">
-            <div>
-              <label class="mb-1 block text-xs font-medium text-slate-700">Nama Perusahaan *</label>
-              <UInput v-model="form.companyName" placeholder="Masukkan nama perusahaan" />
-            </div>
-            <div class="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label class="mb-1 block text-xs font-medium text-slate-700">Kategori *</label>
-                <USelect v-model="form.category" :items="categoryOptions" placeholder="Pilih kategori" />
-              </div>
-              <div>
-                <label class="mb-1 block text-xs font-medium text-slate-700">Tipe Mitra *</label>
-                <USelect v-model="form.partnerType" :items="partnerTypeOptions" placeholder="Pilih tipe mitra" />
-              </div>
-              <div>
-                <label class="mb-1 block text-xs font-medium text-slate-700">Industri *</label>
-                <USelect v-model="form.industry" :items="industryOptions" placeholder="Pilih industri" />
-              </div>
-              <div>
-                <label class="mb-1 block text-xs font-medium text-slate-700">Lokasi *</label>
-                <USelect v-model="form.location" :items="locationOptions" placeholder="Pilih lokasi" />
-              </div>
-            </div>
-            <div>
-              <label class="mb-1 block text-xs font-medium text-slate-700">Website</label>
-              <UInput v-model="form.website" placeholder="https://example.com" />
-            </div>
-            <div class="rounded-lg bg-slate-50 p-3">
-              <p class="text-xs font-medium text-slate-700">Partnership Code: akan dibuat otomatis oleh sistem</p>
-            </div>
+        <div
+          v-if="currentStep === 0"
+          class="mt-10 space-y-6"
+        >
+          <UFormField
+            label="Nama Perusahaan"
+            required
+            :ui="formFieldUi"
+          >
+            <UInput
+              v-model="form.companyName"
+              placeholder="Masukkan nama perusahaan"
+              variant="none"
+              :ui="inputUi"
+            />
+          </UFormField>
+
+          <div class="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
+            <UFormField
+              label="Kategori"
+              required
+              :ui="formFieldUi"
+            >
+              <USelect
+                v-model="form.category"
+                :items="categoryOptions"
+                placeholder="Pilih kategori"
+                variant="none"
+                :ui="selectUi"
+              />
+            </UFormField>
+
+            <UFormField
+              label="Tipe Mitra"
+              required
+              :ui="formFieldUi"
+            >
+              <USelect
+                v-model="form.partnerType"
+                :items="partnerTypeOptions"
+                placeholder="Pilih tipe mitra"
+                variant="none"
+                :ui="selectUi"
+              />
+            </UFormField>
+
+            <UFormField
+              label="Industri"
+              required
+              :ui="formFieldUi"
+            >
+              <USelect
+                v-model="form.industry"
+                :items="industryOptions"
+                placeholder="Pilih industri"
+                variant="none"
+                :ui="selectUi"
+              />
+            </UFormField>
+
+            <UFormField
+              label="Lokasi"
+              required
+              :ui="formFieldUi"
+            >
+              <USelect
+                v-model="form.location"
+                :items="locationOptions"
+                placeholder="Pilih lokasi"
+                variant="none"
+                :ui="selectUi"
+              />
+            </UFormField>
           </div>
 
-          <div v-if="currentStep === 1" class="space-y-4">
-            <div>
-              <label class="mb-1 block text-xs font-medium text-slate-700">Bidang Keahlian *</label>
-              <USelect
-                v-model="form.expertise"
-                :items="expertiseOptions"
-                multiple
-                placeholder="Pilih keahlian"
+          <UFormField
+            label="Website"
+            :ui="formFieldUi"
+          >
+            <UInput
+              v-model="form.website"
+              placeholder="https://example.com"
+              variant="none"
+              :ui="inputUi"
+            />
+          </UFormField>
+
+          <div class="flex items-start gap-3 rounded-xl border border-blue-100 bg-blue-50/70 px-5 py-4">
+            <div class="flex size-9 shrink-0 items-center justify-center rounded-full bg-white text-primary shadow-sm">
+              <UIcon
+                name="i-lucide-hash"
+                class="size-4"
               />
             </div>
             <div>
-              <label class="mb-1 block text-xs font-medium text-slate-700">Solusi yang Ditawarkan</label>
-              <UTextarea v-model="form.solutions" :rows="4" placeholder="Deskripsikan solusi yang ditawarkan" />
-            </div>
-          </div>
-
-          <div v-if="currentStep === 2" class="space-y-4">
-            <div class="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label class="mb-1 block text-xs font-medium text-slate-700">Nama Dokumen</label>
-                <UInput v-model="newDoc.name" placeholder="Nama dokumen" />
-              </div>
-              <div>
-                <label class="mb-1 block text-xs font-medium text-slate-700">Jenis Dokumen</label>
-                <USelect v-model="newDoc.type" :items="docTypeOptions" placeholder="Pilih jenis" />
-              </div>
-              <div>
-                <label class="mb-1 block text-xs font-medium text-slate-700">Tanggal Terbit</label>
-                <UInput v-model="newDoc.issueDate" type="date" />
-              </div>
-              <div>
-                <label class="mb-1 block text-xs font-medium text-slate-700">Tanggal Berakhir</label>
-                <UInput v-model="newDoc.expiryDate" type="date" />
-              </div>
-            </div>
-            <UButton size="sm" variant="soft" icon="i-lucide-plus" @click="addDocument">
-              Tambah Dokumen
-            </UButton>
-            <div v-if="form.legalDocs.length" class="space-y-2">
-              <div
-                v-for="(doc, idx) in form.legalDocs"
-                :key="idx"
-                class="flex items-center justify-between rounded-lg border border-slate-200 p-2"
-              >
-                <div class="text-xs">
-                  <p class="font-medium text-slate-700">{{ doc.name }}</p>
-                  <p class="text-slate-500">{{ doc.type }} · Terbit: {{ doc.issueDate || '-' }} · Berakhir: {{ doc.expiryDate || '-' }}</p>
-                </div>
-                <UButton color="error" variant="ghost" size="xs" icon="i-lucide-trash-2" @click="removeDocument(idx)" />
-              </div>
-            </div>
-          </div>
-
-          <div v-if="currentStep === 3" class="space-y-4">
-            <div class="rounded-lg border border-slate-200 p-4">
-              <h3 class="mb-2 text-sm font-medium text-slate-900">Profil Perusahaan</h3>
-              <div class="grid gap-2 text-xs text-slate-600 sm:grid-cols-2">
-                <p><span class="font-medium text-slate-700">Nama:</span> {{ form.companyName }}</p>
-                <p><span class="font-medium text-slate-700">Kategori:</span> {{ form.category }}</p>
-                <p><span class="font-medium text-slate-700">Tipe Mitra:</span> {{ form.partnerType }}</p>
-                <p><span class="font-medium text-slate-700">Industri:</span> {{ form.industry }}</p>
-                <p><span class="font-medium text-slate-700">Lokasi:</span> {{ form.location }}</p>
-                <p><span class="font-medium text-slate-700">Website:</span> {{ form.website || '-' }}</p>
-              </div>
-            </div>
-            <div class="rounded-lg border border-slate-200 p-4">
-              <h3 class="mb-2 text-sm font-medium text-slate-900">Bidang Keahlian</h3>
-              <p class="text-xs text-slate-600">Keahlian: {{ form.expertise.join(', ') || '-' }}</p>
-              <p class="mt-1 text-xs text-slate-600">Solusi: {{ form.solutions || '-' }}</p>
-            </div>
-            <div class="rounded-lg border border-slate-200 p-4">
-              <h3 class="mb-2 text-sm font-medium text-slate-900">Berkas Legalitas</h3>
-              <p v-if="!form.legalDocs.length" class="text-xs text-slate-500">Tidak ada dokumen</p>
-              <div v-else class="space-y-1">
-                <p v-for="(doc, idx) in form.legalDocs" :key="idx" class="text-xs text-slate-600">
-                  {{ doc.name }} ({{ doc.type }}) - Terbit: {{ doc.issueDate || '-' }}, Berakhir: {{ doc.expiryDate || '-' }}
-                </p>
-              </div>
-            </div>
-            <div class="rounded-lg bg-amber-50 p-3">
-              <p class="text-xs font-medium text-amber-700">Status awal: Draft</p>
-            </div>
-            <div class="rounded-lg bg-slate-50 p-3">
-              <p class="text-xs font-medium text-slate-700">Partnership Code: akan dibuat otomatis oleh sistem</p>
+              <p class="text-sm font-semibold text-slate-800">
+                Partnership Code
+              </p>
+              <p class="mt-0.5 text-xs leading-relaxed text-slate-500">
+                Akan dibuat otomatis oleh sistem setelah mitra disimpan.
+              </p>
             </div>
           </div>
         </div>
 
-        <div class="flex items-center justify-between border-t border-slate-200 px-6 py-4">
-          <UButton variant="ghost" :disabled="currentStep === 0" @click="prevStep">Back</UButton>
-          <div class="flex gap-2">
-            <UButton variant="outline" @click="saveDraft">Save as Draft</UButton>
-            <UButton v-if="currentStep < steps.length - 1" @click="nextStep">Next</UButton>
-            <UButton v-else @click="saveDraft">Submit</UButton>
+        <div
+          v-else-if="currentStep === 1"
+          class="mt-10 space-y-6"
+        >
+          <UFormField
+            label="Bidang Keahlian"
+            required
+            :ui="formFieldUi"
+          >
+            <USelect
+              v-model="form.expertise"
+              :items="expertiseOptions"
+              multiple
+              placeholder="Pilih keahlian"
+              variant="none"
+              :ui="selectUi"
+            />
+            <p class="mt-2 text-xs text-slate-400">
+              Pilih satu atau lebih bidang keahlian.
+            </p>
+          </UFormField>
+
+          <UFormField
+            label="Solusi yang Ditawarkan"
+            :ui="formFieldUi"
+          >
+            <UTextarea
+              v-model="form.solutions"
+              :rows="5"
+              placeholder="Deskripsikan solusi yang ditawarkan"
+              variant="none"
+              :ui="textareaUi"
+            />
+          </UFormField>
+        </div>
+
+        <div
+          v-else-if="currentStep === 2"
+          class="mt-10 space-y-6"
+        >
+          <div class="space-y-4">
+            <div
+              v-for="(doc, index) in form.legalDocs"
+              :key="index"
+              class="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2"
+            >
+              <UFormField
+                label="Nama Dokumen"
+                :ui="formFieldUi"
+              >
+                <UInput
+                  v-model="doc.name"
+                  placeholder="Nama dokumen"
+                  variant="none"
+                  :ui="inputUi"
+                />
+              </UFormField>
+
+              <UFormField
+                label="Jenis Dokumen"
+                :ui="formFieldUi"
+              >
+                <USelect
+                  v-model="doc.type"
+                  :items="docTypeOptions"
+                  placeholder="Pilih jenis"
+                  variant="none"
+                  :ui="selectUi"
+                />
+              </UFormField>
+
+              <UFormField
+                label="Tanggal Terbit"
+                :ui="formFieldUi"
+              >
+                <UInput
+                  v-model="doc.issueDate"
+                  type="date"
+                  variant="none"
+                  :ui="inputUi"
+                />
+              </UFormField>
+
+              <UFormField
+                label="Tanggal Berakhir"
+                :ui="formFieldUi"
+              >
+                <UInput
+                  v-model="doc.expiryDate"
+                  type="date"
+                  variant="none"
+                  :ui="inputUi"
+                />
+              </UFormField>
+            </div>
           </div>
+
+          <UButton
+            color="primary"
+            variant="outline"
+            icon="i-lucide-plus"
+            label="Tambah Dokumen"
+            class="h-[34px] px-4 text-sm font-medium"
+            @click="addDocument"
+          />
+        </div>
+
+        <div
+          v-else-if="currentStep === 3"
+          class="mt-10 space-y-5"
+        >
+          <div class="rounded-2xl border border-slate-200 bg-white p-5">
+            <div class="flex items-center gap-2.5">
+              <div class="flex size-9 items-center justify-center rounded-xl bg-blue-50 text-primary">
+                <UIcon
+                  name="i-lucide-building-2"
+                  class="size-4"
+                />
+              </div>
+              <h3 class="text-base font-semibold text-slate-900">
+                Profil Perusahaan
+              </h3>
+            </div>
+            <dl class="mt-5 grid gap-x-6 gap-y-4 sm:grid-cols-2">
+              <div>
+                <dt class="text-[11px] font-semibold tracking-[0.08em] text-slate-400 uppercase">
+                  Nama Perusahaan
+                </dt>
+                <dd class="mt-1.5 text-sm font-medium text-slate-700">
+                  {{ form.companyName || '-' }}
+                </dd>
+              </div>
+              <div>
+                <dt class="text-[11px] font-semibold tracking-[0.08em] text-slate-400 uppercase">
+                  Kategori
+                </dt>
+                <dd class="mt-1.5 text-sm font-medium text-slate-700">
+                  {{ form.category || '-' }}
+                </dd>
+              </div>
+              <div>
+                <dt class="text-[11px] font-semibold tracking-[0.08em] text-slate-400 uppercase">
+                  Tipe Mitra
+                </dt>
+                <dd class="mt-1.5 text-sm font-medium text-slate-700">
+                  {{ form.partnerType || '-' }}
+                </dd>
+              </div>
+              <div>
+                <dt class="text-[11px] font-semibold tracking-[0.08em] text-slate-400 uppercase">
+                  Industri
+                </dt>
+                <dd class="mt-1.5 text-sm font-medium text-slate-700">
+                  {{ form.industry || '-' }}
+                </dd>
+              </div>
+              <div>
+                <dt class="text-[11px] font-semibold tracking-[0.08em] text-slate-400 uppercase">
+                  Lokasi
+                </dt>
+                <dd class="mt-1.5 text-sm font-medium text-slate-700">
+                  {{ form.location || '-' }}
+                </dd>
+              </div>
+              <div>
+                <dt class="text-[11px] font-semibold tracking-[0.08em] text-slate-400 uppercase">
+                  Website
+                </dt>
+                <dd class="mt-1.5 text-sm font-medium text-slate-700">
+                  {{ form.website || '-' }}
+                </dd>
+              </div>
+            </dl>
+          </div>
+
+          <div class="rounded-2xl border border-slate-200 bg-white p-5">
+            <div class="flex items-center gap-2.5">
+              <div class="flex size-9 items-center justify-center rounded-xl bg-blue-50 text-primary">
+                <UIcon
+                  name="i-lucide-badge-check"
+                  class="size-4"
+                />
+              </div>
+              <h3 class="text-base font-semibold text-slate-900">
+                Bidang Keahlian
+              </h3>
+            </div>
+            <dl class="mt-5 grid gap-x-6 gap-y-4 sm:grid-cols-2">
+              <div>
+                <dt class="text-[11px] font-semibold tracking-[0.08em] text-slate-400 uppercase">
+                  Keahlian
+                </dt>
+                <dd class="mt-1.5 text-sm font-medium text-slate-700">
+                  {{ form.expertise.join(', ') || '-' }}
+                </dd>
+              </div>
+              <div class="sm:col-span-2">
+                <dt class="text-[11px] font-semibold tracking-[0.08em] text-slate-400 uppercase">
+                  Solusi
+                </dt>
+                <dd class="mt-1.5 text-sm leading-relaxed font-medium text-slate-700">
+                  {{ form.solutions || '-' }}
+                </dd>
+              </div>
+            </dl>
+          </div>
+
+          <div class="rounded-2xl border border-slate-200 bg-white p-5">
+            <div class="flex items-center gap-2.5">
+              <div class="flex size-9 items-center justify-center rounded-xl bg-blue-50 text-primary">
+                <UIcon
+                  name="i-lucide-files"
+                  class="size-4"
+                />
+              </div>
+              <h3 class="text-base font-semibold text-slate-900">
+                Berkas Legalitas
+              </h3>
+            </div>
+            <p
+              v-if="!form.legalDocs.filter((doc) => doc.name || doc.type).length"
+              class="mt-4 text-sm text-slate-500"
+            >
+              Tidak ada dokumen
+            </p>
+            <div
+              v-else
+              class="mt-4 space-y-3"
+            >
+              <div
+                v-for="(doc, index) in form.legalDocs.filter((item) => item.name || item.type)"
+                :key="index"
+                class="flex items-start gap-3 rounded-xl border border-slate-100 bg-slate-50/70 px-4 py-3"
+              >
+                <UIcon
+                  name="i-lucide-file-text"
+                  class="mt-0.5 size-4 shrink-0 text-primary"
+                />
+                <div class="min-w-0">
+                  <p class="truncate text-sm font-semibold text-slate-700">
+                    {{ doc.name || '-' }}
+                  </p>
+                  <p class="mt-0.5 text-xs text-slate-500">
+                    {{ doc.type || '-' }} - Terbit: {{ doc.issueDate || '-' }}, Berakhir: {{ doc.expiryDate || '-' }}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-5 py-4">
+            <UIcon
+              name="i-lucide-info"
+              class="mt-0.5 size-4 shrink-0 text-amber-600"
+            />
+            <p class="text-sm leading-relaxed font-medium text-amber-700">
+              Status awal: Draft. Mitra dapat diaktifkan setelah proses verifikasi selesai.
+            </p>
+          </div>
+
+          <div class="flex items-start gap-3 rounded-xl border border-blue-100 bg-blue-50/70 px-5 py-4">
+            <UIcon
+              name="i-lucide-hash"
+              class="mt-0.5 size-4 shrink-0 text-primary"
+            />
+            <p class="text-sm leading-relaxed font-medium text-slate-700">
+              Partnership Code akan dibuat otomatis oleh sistem setelah mitra disimpan.
+            </p>
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <template #footer>
+      <div class="flex w-full items-center justify-between border-t border-slate-100 px-8 py-5">
+        <UButton
+          variant="ghost"
+          color="neutral"
+          label="Back"
+          class="h-[42px] px-4 text-sm font-medium text-slate-600"
+          :disabled="currentStep === 0"
+          @click="prevStep"
+        />
+
+        <div class="flex items-center gap-3">
+          <UButton
+            variant="outline"
+            color="neutral"
+            label="Save as Draft"
+            class="h-[42px] px-5 text-sm font-medium"
+            @click="saveDraft"
+          />
+
+          <UButton
+            v-if="currentStep < steps.length - 1"
+            color="primary"
+            variant="solid"
+            label="Next"
+            class="h-[42px] px-6 text-sm font-medium"
+            @click="nextStep"
+          />
+          <UButton
+            v-else
+            color="primary"
+            variant="solid"
+            icon="i-lucide-check"
+            label="Submit"
+            class="h-[42px] px-6 text-sm font-medium"
+            @click="saveDraft"
+          />
         </div>
       </div>
     </template>

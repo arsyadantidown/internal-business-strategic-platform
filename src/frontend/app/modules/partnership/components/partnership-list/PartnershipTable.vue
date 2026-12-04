@@ -49,31 +49,6 @@ const initials = (name: string) =>
     .join('')
     .toUpperCase()
 
-const formatDate = (value: string) =>
-  new Date(`${value}T00:00:00Z`).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    timeZone: 'UTC'
-  })
-
-const formatDateTime = (value: string) => {
-  const date = new Date(value.endsWith('Z') ? value : `${value}Z`)
-  const datePart = date.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    timeZone: 'UTC'
-  })
-  const timePart = date.toLocaleTimeString('en-GB', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-    timeZone: 'UTC'
-  })
-  return { datePart, timePart }
-}
-
 const rowMenuItems = (partner: Partner) => [
   [
     {
@@ -104,14 +79,14 @@ const rowMenuItems = (partner: Partner) => [
 </script>
 
 <template>
-  <div class="overflow-hidden rounded-lg border border-slate-200/80 bg-white shadow-xs">
+  <div class="overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-2xs">
     <div class="overflow-x-auto">
-      <table class="w-full min-w-[1000px] border-collapse text-left text-[11px]">
-        <thead class="border-b border-slate-100 bg-slate-50/75">
-          <tr class="text-[11px] leading-[1.2] font-bold tracking-wide text-slate-500 uppercase">
+      <table class="w-full min-w-[900px] table-fixed border-collapse text-left text-xs">
+        <thead class="border-b border-slate-100 bg-slate-50/70">
+          <tr>
             <th
               scope="col"
-              class="w-8 py-0.5 pr-2 pl-3"
+              class="h-12 w-10 pr-2 pl-4 align-middle"
             >
               <input
                 ref="headerCheckbox"
@@ -124,67 +99,49 @@ const rowMenuItems = (partner: Partner) => [
             </th>
             <th
               scope="col"
-              class="w-16 px-1.5 py-0.5 whitespace-nowrap"
+              class="h-12 w-[120px] px-3 align-middle text-[11px] font-semibold tracking-wider text-slate-500 uppercase"
             >
-              Partner<br>ID
+              Partner ID
             </th>
             <th
               scope="col"
-              class="px-1.5 py-0.5"
+              class="h-12 px-3 align-middle text-[11px] font-semibold tracking-wider text-slate-500 uppercase"
             >
-              Partner<br>Name
+              Partner Name
             </th>
             <th
               scope="col"
-              class="w-24 px-1.5 py-0.5 whitespace-nowrap"
+              class="h-12 w-[140px] px-3 align-middle text-[11px] font-semibold tracking-wider text-slate-500 uppercase"
             >
-              Partner<br>Categories
+              Categories
             </th>
             <th
               scope="col"
-              class="w-28 px-1.5 py-0.5 whitespace-nowrap"
+              class="h-12 w-[100px] px-3 align-middle text-[11px] font-semibold tracking-wider text-slate-500 uppercase"
             >
               Industry
             </th>
             <th
               scope="col"
-              class="px-1.5 py-0.5"
+              class="h-12 w-[120px] px-3 align-middle text-[11px] font-semibold tracking-wider text-slate-500 uppercase"
             >
               Expertise
             </th>
             <th
               scope="col"
-              class="w-20 px-1.5 py-0.5 whitespace-nowrap"
+              class="h-12 w-[110px] px-3 align-middle text-[11px] font-semibold tracking-wider text-slate-500 uppercase"
             >
               Location
             </th>
             <th
               scope="col"
-              class="w-24 px-1.5 py-0.5 whitespace-nowrap"
+              class="h-12 w-[130px] px-3 align-middle text-[11px] font-semibold tracking-wider text-slate-500 uppercase"
             >
-              Partner<br>Status
+              Status
             </th>
             <th
               scope="col"
-              class="w-24 px-1.5 py-0.5 whitespace-nowrap"
-            >
-              Contract<br>Status
-            </th>
-            <th
-              scope="col"
-              class="w-24 px-1.5 py-0.5 whitespace-nowrap"
-            >
-              Contract<br>End
-            </th>
-            <th
-              scope="col"
-              class="w-24 px-1.5 py-0.5 whitespace-nowrap"
-            >
-              Last<br>Update
-            </th>
-            <th
-              scope="col"
-              class="w-9 py-0.5 pr-3 pl-1.5 text-right"
+              class="h-12 w-[64px] pr-3 pl-1 text-right align-middle text-[11px] font-semibold tracking-wider text-slate-500 uppercase"
             >
               Actions
             </th>
@@ -197,7 +154,7 @@ const rowMenuItems = (partner: Partner) => [
             :key="partner.id"
             class="transition-colors hover:bg-slate-50/70"
           >
-            <td class="py-0.5 pr-2 pl-3">
+            <td class="py-3.5 pr-2 pl-4">
               <input
                 type="checkbox"
                 class="h-4 w-4 cursor-pointer accent-blue-600"
@@ -207,20 +164,25 @@ const rowMenuItems = (partner: Partner) => [
               >
             </td>
 
-            <td class="px-1.5 py-0.5 whitespace-nowrap font-mono text-[10px] font-medium text-slate-500">
-              {{ partner.id }}
+            <td class="px-3 py-3.5">
+              <span
+                class="block truncate font-mono text-[12px] font-medium text-slate-500"
+                :title="partner.id"
+              >
+                {{ partner.id }}
+              </span>
             </td>
 
-            <td class="px-1.5 py-0.5">
-              <div class="flex min-w-0 items-center gap-1.5">
+            <td class="px-3 py-3.5">
+              <div class="flex min-w-0 items-center gap-2.5">
                 <span
-                  class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[10px] font-bold"
+                  class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[10px] font-bold"
                   :class="avatarClass(partner.name)"
                 >
                   {{ initials(partner.name) }}
                 </span>
                 <span
-                  class="min-w-0 max-w-[130px] truncate text-[11px] font-semibold text-slate-900"
+                  class="min-w-0 truncate text-[13px] font-semibold text-slate-900"
                   :title="partner.name"
                 >
                   {{ partner.name }}
@@ -228,65 +190,55 @@ const rowMenuItems = (partner: Partner) => [
               </div>
             </td>
 
-            <td class="px-1.5 py-0.5 whitespace-nowrap">
+            <td class="px-3 py-3.5">
               <PartnershipStatusBadge
                 variant="category"
                 :status="partner.category"
               />
             </td>
 
-            <td class="px-1.5 py-0.5 whitespace-nowrap">
+            <td class="px-3 py-3.5">
               <span
-                class="inline-block max-w-[96px] truncate rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600"
+                class="block truncate text-slate-600"
                 :title="partner.industry"
               >
                 {{ partner.industry }}
               </span>
             </td>
 
-            <td class="px-1.5 py-0.5 whitespace-nowrap">
+            <td class="px-3 py-3.5">
               <span
-                class="inline-block max-w-[84px] truncate text-[10px] font-medium text-slate-600"
+                class="block truncate text-slate-600"
                 :title="partner.expertise"
               >
                 {{ partner.expertise }}
               </span>
             </td>
 
-            <td class="px-1.5 py-0.5 whitespace-nowrap text-[10px] font-medium text-slate-600">
-              {{ partner.location }}
+            <td class="px-3 py-3.5">
+              <span
+                class="block truncate text-slate-600"
+                :title="partner.location"
+              >
+                {{ partner.location }}
+              </span>
             </td>
 
-            <td class="px-1.5 py-0.5 whitespace-nowrap">
+            <td class="px-3 py-3.5">
               <PartnershipStatusBadge
                 variant="partner"
                 :status="partner.status"
               />
             </td>
 
-            <td class="px-1.5 py-0.5 whitespace-nowrap">
-              <PartnershipStatusBadge
-                variant="contract"
-                :status="partner.contractStatus"
-              />
-            </td>
-
-            <td class="px-1.5 py-0.5 whitespace-nowrap text-[10px] font-medium text-slate-600">
-              {{ formatDate(partner.contractEndDate) }}
-            </td>
-
-            <td class="px-1.5 py-0.5 whitespace-nowrap text-[10px] font-medium text-slate-500">
-              {{ formatDateTime(partner.lastUpdated).datePart }} · {{ formatDateTime(partner.lastUpdated).timePart }}
-            </td>
-
-            <td class="py-0.5 pr-3 pl-1.5 text-right">
+            <td class="py-3.5 pr-3 pl-1 text-right">
               <UDropdownMenu
                 :items="rowMenuItems(partner)"
                 :content="{ align: 'end' }"
               >
                 <button
                   type="button"
-                  class="inline-flex h-6 w-6 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                  class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
                   aria-label="Partner actions"
                 >
                   <UIcon
@@ -300,15 +252,17 @@ const rowMenuItems = (partner: Partner) => [
 
           <tr v-if="partners.length === 0">
             <td
-              :colspan="12"
-              class="px-6 py-8 text-center"
+              :colspan="9"
+              class="px-6 py-16 text-center"
             >
               <div class="flex flex-col items-center gap-2">
-                <UIcon
-                  name="i-lucide-search-x"
-                  class="h-8 w-8 text-slate-300"
-                />
-                <p class="text-sm font-semibold text-slate-600">
+                <div class="flex h-12 w-12 items-center justify-center rounded-full bg-slate-50">
+                  <UIcon
+                    name="i-lucide-search-x"
+                    class="h-6 w-6 text-slate-400"
+                  />
+                </div>
+                <p class="mt-1 text-sm font-semibold text-slate-700">
                   No partners found
                 </p>
                 <p class="text-xs text-slate-400">
@@ -319,6 +273,13 @@ const rowMenuItems = (partner: Partner) => [
           </tr>
         </tbody>
       </table>
+    </div>
+
+    <div
+      v-if="$slots.footer"
+      class="flex min-h-[60px] items-center border-t border-slate-100 bg-slate-50/60 px-5"
+    >
+      <slot name="footer" />
     </div>
   </div>
 </template>

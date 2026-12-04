@@ -28,6 +28,7 @@ const {
   setPage,
   setPageSize,
   resetFilters,
+  resetAdvanced,
   applyAdvanced,
   toggleRow,
   toggleAllOnPage,
@@ -57,6 +58,8 @@ const handleApplyAdvanced = (value: typeof advanced.value) => {
 
 const handleResetAll = () => {
   resetFilters()
+  resetAdvanced()
+  isMoreFiltersOpen.value = false
 }
 
 const handleAddPartner = () => {
@@ -95,7 +98,7 @@ const totalResults = computed(() => filteredPartners.value.length)
 </script>
 
 <template>
-  <div class="space-y-1 lg:-mx-6 lg:-my-6 lg:px-3">
+  <div class="space-y-4 pb-10">
     <PartnershipPageHeader
       @add-partner="handleAddPartner"
       @export="handleExport"
@@ -120,7 +123,7 @@ const totalResults = computed(() => filteredPartners.value.length)
 
     <div
       v-if="selectedCount > 0"
-      class="flex items-center justify-between rounded-xl border border-blue-200 bg-blue-50 px-4 py-2"
+      class="flex items-center justify-between rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5"
     >
       <p class="text-xs font-semibold text-blue-700">
         {{ selectedCount }} partner(s) selected
@@ -142,16 +145,24 @@ const totalResults = computed(() => filteredPartners.value.length)
       @toggle-row="toggleRow"
       @toggle-all="toggleAllOnPage"
       @action="handleRowAction"
-    />
+    >
+      <template
+        v-if="totalResults > 0"
+        #footer
+      >
+        <PartnershipPagination
+          :current-page="currentPage"
+          :page-size="pageSize"
+          :total-items="totalResults"
+          @update:current-page="setPage"
+          @update:page-size="setPageSize"
+        />
+      </template>
+    </PartnershipTable>
 
-    <PartnershipPagination
-      :current-page="currentPage"
-      :page-size="pageSize"
-      :total-items="totalResults"
-      @update:current-page="setPage"
-      @update:page-size="setPageSize"
+    <PartnershipCreateModal
+      ref="createModalRef"
+      @submit="() => {}"
     />
-
-    <PartnershipCreateModal ref="createModalRef" @submit="() => {}" />
   </div>
 </template>
