@@ -67,7 +67,7 @@ onUnmounted(() => {
 
 <template>
   <header
-    class="flex h-16 w-full items-center justify-between border-b border-slate-200 bg-white px-6 shadow-xs"
+    class="flex h-16 w-full items-center justify-between border-b border-slate-200 bg-white px-8"
   >
     <!-- Sisi Kiri (Breadcrumb) -->
     <nav
@@ -95,7 +95,11 @@ onUnmounted(() => {
     <div
       v-else
       class="flex items-center"
-    />
+    >
+      <span class="text-sm font-medium tracking-wider text-slate-400 uppercase">
+        Enterprise Management Platform
+      </span>
+    </div>
 
     <!-- Sisi Kanan (Notifikasi & Profil User) -->
     <div class="flex items-center gap-5">
@@ -120,10 +124,10 @@ onUnmounted(() => {
 
           <!-- Nama & Role -->
           <div class="hidden flex-col text-left md:flex">
-            <span class="text-sm font-semibold text-slate-800 leading-tight">
+            <span class="text-sm font-bold leading-tight text-slate-900">
               {{ currentUser.fullName }}
             </span>
-            <span class="text-xs text-slate-500 font-medium">
+            <span class="text-xs text-slate-500">
               {{ currentUser.roleTitle }}
             </span>
           </div>
