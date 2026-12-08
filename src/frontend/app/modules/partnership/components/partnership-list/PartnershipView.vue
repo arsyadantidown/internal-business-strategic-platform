@@ -1,6 +1,5 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed, ref } from 'vue'
-import type { PartnerRowAction } from './partnership.types'
 import { partners as allPartners, partnershipStats } from './partnership.data'
 import { downloadPartnersCsv, usePartnershipList } from './usePartnershipList'
 import PartnershipPageHeader from './PartnershipPageHeader.vue'
@@ -9,7 +8,6 @@ import PartnershipFilters from './PartnershipFilters.vue'
 import PartnershipMoreFilters from './PartnershipMoreFilters.vue'
 import PartnershipTable from './PartnershipTable.vue'
 import PartnershipPagination from './PartnershipPagination.vue'
-import PartnershipCreateModal from '../partnership-form/PartnershipCreateModal.vue'
 
 const toast = useToast()
 
@@ -18,25 +16,17 @@ const {
   advanced,
   currentPage,
   pageSize,
-  selectedIds,
   filteredPartners,
   paginatedPartners,
-  allPageSelected,
-  somePageSelected,
-  selectedCount,
   advancedActiveCount,
   setPage,
   setPageSize,
   resetFilters,
   resetAdvanced,
-  applyAdvanced,
-  toggleRow,
-  toggleAllOnPage,
-  clearSelection
+  applyAdvanced
 } = usePartnershipList()
 
 const isMoreFiltersOpen = ref(false)
-const createModalRef = ref<InstanceType<typeof PartnershipCreateModal> | null>(null)
 
 const updateFilters = (value: typeof filters.value) => {
   filters.value = value
@@ -62,10 +52,6 @@ const handleResetAll = () => {
   isMoreFiltersOpen.value = false
 }
 
-const handleAddPartner = () => {
-  createModalRef.value?.open()
-}
-
 const handleExport = (scope: 'filtered' | 'all') => {
   const rows = scope === 'filtered' ? filteredPartners.value : allPartners
   downloadPartnersCsv(rows, scope === 'filtered' ? 'partners-filtered' : 'partners-all')
@@ -76,31 +62,12 @@ const handleExport = (scope: 'filtered' | 'all') => {
   })
 }
 
-const handleRowAction = (payload: { action: PartnerRowAction, partner: (typeof allPartners)[number] }) => {
-  const { action, partner } = payload
-  if (action === 'view') {
-    navigateTo(`/partnership/${partner.id}`)
-    return
-  }
-  const labels: Record<Exclude<PartnerRowAction, 'view'>, string> = {
-    edit: 'Edit Partner',
-    renew: 'Renew Contract',
-    delete: 'Delete Partner'
-  }
-  toast.add({
-    title: labels[action],
-    description: `"${partner.name}" — this action is not available yet.`,
-    color: action === 'delete' ? 'error' : 'primary'
-  })
-}
-
 const totalResults = computed(() => filteredPartners.value.length)
 </script>
 
 <template>
   <div class="space-y-4 pb-10">
     <PartnershipPageHeader
-      @add-partner="handleAddPartner"
       @export="handleExport"
     />
 
@@ -121,31 +88,7 @@ const totalResults = computed(() => filteredPartners.value.length)
       @close="isMoreFiltersOpen = false"
     />
 
-    <div
-      v-if="selectedCount > 0"
-      class="flex items-center justify-between rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5"
-    >
-      <p class="text-xs font-semibold text-blue-700">
-        {{ selectedCount }} partner(s) selected
-      </p>
-      <button
-        type="button"
-        class="text-xs font-semibold text-blue-700 transition-colors hover:text-blue-900 cursor-pointer"
-        @click="clearSelection"
-      >
-        Clear selection
-      </button>
-    </div>
-
-    <PartnershipTable
-      :partners="paginatedPartners"
-      :selected-ids="selectedIds"
-      :all-page-selected="allPageSelected"
-      :some-page-selected="somePageSelected"
-      @toggle-row="toggleRow"
-      @toggle-all="toggleAllOnPage"
-      @action="handleRowAction"
-    >
+    <PartnershipTable :partners="paginatedPartners">
       <template
         v-if="totalResults > 0"
         #footer
@@ -159,10 +102,5 @@ const totalResults = computed(() => filteredPartners.value.length)
         />
       </template>
     </PartnershipTable>
-
-    <PartnershipCreateModal
-      ref="createModalRef"
-      @submit="() => {}"
-    />
   </div>
 </template>

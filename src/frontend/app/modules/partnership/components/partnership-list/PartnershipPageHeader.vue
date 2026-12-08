@@ -1,8 +1,7 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 const emit = defineEmits<{
-  (e: 'add-partner'): void
   (e: 'export', scope: 'filtered' | 'all'): void
 }>()
 
@@ -63,7 +62,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
           All Partners
         </h1>
         <p class="mt-1 max-w-2xl text-[13px] leading-relaxed text-slate-500">
-          Manage partner information, view collaboration status, and track partnership performance.
+          View partner information, collaboration status, and partnership performance.
         </p>
       </div>
 
@@ -111,18 +110,6 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
             </button>
           </div>
         </div>
-
-        <button
-          type="button"
-          class="inline-flex h-10 items-center gap-2 rounded-lg bg-blue-600 px-4 text-[13px] font-semibold text-white shadow-xs transition-colors hover:bg-blue-700 active:scale-95 cursor-pointer"
-          @click="emit('add-partner')"
-        >
-          <UIcon
-            name="i-lucide-plus"
-            class="h-4 w-4"
-          />
-          <span>Add Partner</span>
-        </button>
       </div>
     </div>
   </div>

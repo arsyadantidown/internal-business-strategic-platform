@@ -1,4 +1,4 @@
-export type PartnershipCategory
+﻿export type PartnershipCategory
   = | 'Technology Partner'
     | 'Channel Partner'
     | 'Service Partner'
@@ -72,5 +72,3 @@ export interface PartnershipAdvancedFilters {
   activeProjectWith: boolean
   activeProjectWithout: boolean
 }
-
-export type PartnerRowAction = 'view' | 'edit' | 'renew' | 'delete'
