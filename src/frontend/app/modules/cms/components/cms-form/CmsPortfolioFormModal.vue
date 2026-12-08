@@ -42,6 +42,87 @@ const {
   revertSection
 } = useCmsPortfolioForm()
 
+const parsePointList = (text?: string | null): string[] => {
+  if (!text) return ['']
+  const items = text
+    .split(/\s*\|\s*|\n/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+  return items.length > 0 ? items : ['']
+}
+
+const challengesList = ref<string[]>([''])
+const solutionsList = ref<string[]>([''])
+let isSyncingPoints = false
+
+const addChallengeItem = () => {
+  challengesList.value.push('')
+}
+
+const removeChallengeItem = (index: number) => {
+  if (challengesList.value.length > 1) {
+    challengesList.value.splice(index, 1)
+  } else {
+    challengesList.value[0] = ''
+  }
+}
+
+const addSolutionItem = () => {
+  solutionsList.value.push('')
+}
+
+const removeSolutionItem = (index: number) => {
+  if (solutionsList.value.length > 1) {
+    solutionsList.value.splice(index, 1)
+  } else {
+    solutionsList.value[0] = ''
+  }
+}
+
+watch(
+  () => form.project_challenges,
+  (val) => {
+    if (isSyncingPoints) return
+    challengesList.value = parsePointList(val)
+  },
+  { immediate: true }
+)
+
+watch(
+  () => form.project_solution,
+  (val) => {
+    if (isSyncingPoints) return
+    solutionsList.value = parsePointList(val)
+  },
+  { immediate: true }
+)
+
+watch(
+  challengesList,
+  (list) => {
+    isSyncingPoints = true
+    form.project_challenges = list
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .join(' | ')
+    isSyncingPoints = false
+  },
+  { deep: true }
+)
+
+watch(
+  solutionsList,
+  (list) => {
+    isSyncingPoints = true
+    form.project_solution = list
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .join(' | ')
+    isSyncingPoints = false
+  },
+  { deep: true }
+)
+
 // Media local states (untuk cover preview dan case study)
 export interface DisplayMediaItem {
   id?: string
@@ -81,8 +162,7 @@ const syncMediaFromDetail = (files: any[]) => {
   // 1. Featured Cover: cari yang sort_order === 0 atau file_title === 'Featured Cover' di category 'image'
   const coverItem = files.find(
     (f: any) =>
-      f.file_category === 'image' &&
-      (f.file_title === 'Featured Cover' || f.sort_order === 0)
+      f.file_category === 'image' && (f.file_title === 'Featured Cover' || f.sort_order === 0)
   )
   if (coverItem) {
     featuredCover.value = {
@@ -1149,26 +1229,80 @@ const handleSave = async () => {
               />
             </CmsFormField>
 
+            <!-- Challenges Dynamic List -->
             <CmsFormField full label="Challenges">
-              <textarea
-                v-model="form.project_challenges"
-                rows="2"
-                placeholder="Obstacles encountered"
-                :disabled="!allowEdit['project-content']"
-                class="py-2 disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
-                :class="[cmsControlClass, cmsControlStateClass(false)]"
-              />
+              <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] text-slate-400">
+                    List technical or operational bottlenecks faced
+                  </span>
+                  <button
+                    v-if="allowEdit['project-content']"
+                    type="button"
+                    class="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 hover:text-rose-700 cursor-pointer"
+                    @click="addChallengeItem"
+                  >
+                    <UIcon name="i-lucide-plus" class="h-3.5 w-3.5" />
+                    <span>Add Challenge</span>
+                  </button>
+                </div>
+
+                <div v-for="(_, idx) in challengesList" :key="idx" class="flex items-center gap-2">
+                  <input
+                    v-model="challengesList[idx]"
+                    type="text"
+                    placeholder="e.g. High latency during peak transaction hours"
+                    :disabled="!allowEdit['project-content']"
+                    class="h-9 flex-1 text-xs rounded-lg border border-slate-200 bg-white px-3 focus:border-blue-500 focus:outline-none disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
+                  />
+                  <button
+                    v-if="allowEdit['project-content']"
+                    type="button"
+                    class="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer"
+                    @click="removeChallengeItem(idx)"
+                  >
+                    <UIcon name="i-lucide-trash-2" class="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
             </CmsFormField>
 
-            <CmsFormField full label="Solutions">
-              <textarea
-                v-model="form.project_solution"
-                rows="2"
-                placeholder="Solutions delivered"
-                :disabled="!allowEdit['project-content']"
-                class="py-2 disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
-                :class="[cmsControlClass, cmsControlStateClass(false)]"
-              />
+            <!-- Solution Dynamic List -->
+            <CmsFormField full label="Solution">
+              <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] text-slate-400">
+                    List core implementations and resolution points
+                  </span>
+                  <button
+                    v-if="allowEdit['project-content']"
+                    type="button"
+                    class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 hover:text-emerald-700 cursor-pointer"
+                    @click="addSolutionItem"
+                  >
+                    <UIcon name="i-lucide-plus" class="h-3.5 w-3.5" />
+                    <span>Add Solution Point</span>
+                  </button>
+                </div>
+
+                <div v-for="(_, idx) in solutionsList" :key="idx" class="flex items-center gap-2">
+                  <input
+                    v-model="solutionsList[idx]"
+                    type="text"
+                    placeholder="e.g. Implemented event-driven microservices architecture"
+                    :disabled="!allowEdit['project-content']"
+                    class="h-9 flex-1 text-xs rounded-lg border border-slate-200 bg-white px-3 focus:border-blue-500 focus:outline-none disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
+                  />
+                  <button
+                    v-if="allowEdit['project-content']"
+                    type="button"
+                    class="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer"
+                    @click="removeSolutionItem(idx)"
+                  >
+                    <UIcon name="i-lucide-trash-2" class="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
             </CmsFormField>
 
             <!-- SUCCESS METRICS (LENGKAP: ADD + DELETE) -->
