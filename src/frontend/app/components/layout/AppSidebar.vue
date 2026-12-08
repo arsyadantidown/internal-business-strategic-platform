@@ -121,9 +121,9 @@ const navigationSections: NavigationSection[] = [
         permission: 'role.manage'
       },
       {
-        label: 'Settings',
+        label: 'Profile Setting',
         icon: 'i-lucide-settings',
-        to: '/admin/settings'
+        to: '/admin/profile-setting'
       }
     ]
   }

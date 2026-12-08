@@ -18,6 +18,10 @@ const emit = defineEmits<{
   (e: 'action', payload: { action: PartnerRowAction, partner: Partner }): void
 }>()
 
+const goToDetail = () => {
+  navigateTo('/partnership/PTN-2026-001')
+}
+
 const headerCheckbox = ref<HTMLInputElement | null>(null)
 
 watchEffect(() => {
@@ -152,9 +156,10 @@ const rowMenuItems = (partner: Partner) => [
           <tr
             v-for="partner in partners"
             :key="partner.id"
-            class="transition-colors hover:bg-slate-50/70"
+            class="cursor-pointer transition-colors hover:bg-slate-50/70"
+            @click="goToDetail()"
           >
-            <td class="py-3.5 pr-2 pl-4">
+            <td class="py-3.5 pr-2 pl-4" @click.stop>
               <input
                 type="checkbox"
                 class="h-4 w-4 cursor-pointer accent-blue-600"
@@ -231,7 +236,7 @@ const rowMenuItems = (partner: Partner) => [
               />
             </td>
 
-            <td class="py-3.5 pr-3 pl-1 text-right">
+            <td class="py-3.5 pr-3 pl-1 text-right" @click.stop>
               <UDropdownMenu
                 :items="rowMenuItems(partner)"
                 :content="{ align: 'end' }"
