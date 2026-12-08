@@ -11,9 +11,18 @@ class DashboardUseCase:
         include_financial: bool,
         **filters,
     ) -> dict:
-        data = await self.repository.summary(**filters)
-        if not include_financial:
-            data = dict(data)
+        data = dict(await self.repository.summary(**filters))
+        closed = data.pop("closed_projects")
+        total = data["total_projects"]
+        data["completion_rate"] = round(closed / total * 100, 1) if total else 0.0
+
+        cost = data.pop("total_cost")
+        if include_financial:
+            data["roi_percent"] = (
+                round(float(data["total_net_profit"] / cost) * 100, 1)
+                if cost else None
+            )
+        else:
             for key in ("total_value_before_tax", "total_revenue", "total_net_profit"):
                 data.pop(key, None)
         return data
