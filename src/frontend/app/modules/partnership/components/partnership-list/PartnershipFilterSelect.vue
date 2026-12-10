@@ -18,8 +18,10 @@ const emit = defineEmits<{
 }>()
 
 const isOpen = ref(false)
+const openToLeft = ref(false)
 const query = ref('')
 const container = ref<HTMLElement | null>(null)
+const trigger = ref<HTMLButtonElement | null>(null)
 const searchInput = ref<HTMLInputElement | null>(null)
 
 const filteredOptions = computed(() => {
@@ -52,11 +54,13 @@ const clearSelection = () => {
 }
 
 const toggleOpen = () => {
-  isOpen.value = !isOpen.value
-  if (isOpen.value) {
+  if (!isOpen.value) {
+    const rect = trigger.value?.getBoundingClientRect()
+    openToLeft.value = rect ? window.innerWidth - rect.right < 272 : false
     query.value = ''
-    nextTick(() => searchInput.value?.focus())
   }
+  isOpen.value = !isOpen.value
+  if (isOpen.value) nextTick(() => searchInput.value?.focus())
 }
 
 const close = () => {
@@ -90,8 +94,9 @@ onBeforeUnmount(() => {
     class="relative"
   >
     <button
+      ref="trigger"
       type="button"
-      class="inline-flex h-8.5 w-full min-w-0 items-center justify-between gap-1.5 rounded-lg border bg-white px-2 text-[12px] font-medium transition-colors cursor-pointer"
+      class="inline-flex h-10 w-full min-w-0 items-center justify-between gap-1.5 rounded-lg border bg-white px-3 text-xs font-medium text-slate-700 transition-colors cursor-pointer"
       :class="
         isActive
           ? 'border-blue-500 text-blue-700 ring-1 ring-blue-500/30'
@@ -110,17 +115,18 @@ onBeforeUnmount(() => {
       </span>
       <UIcon
         name="i-lucide-chevron-down"
-        class="h-3.5 w-3.5 shrink-0 transition-transform duration-200"
+        class="h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform duration-200"
         :class="{ 'rotate-180': isOpen }"
       />
     </button>
 
     <div
       v-show="isOpen"
-      class="absolute left-0 z-50 mt-1.5 w-64 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg ring-1 ring-black/5"
+      class="absolute z-50 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg ring-1 ring-black/5"
+      :class="openToLeft ? 'right-0' : 'left-0'"
     >
       <div class="relative mb-1.5">
-        <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-2.5 text-slate-400">
+        <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
           <UIcon
             name="i-lucide-search"
             class="h-3.5 w-3.5"
@@ -131,7 +137,7 @@ onBeforeUnmount(() => {
           v-model="query"
           type="text"
           :placeholder="searchPlaceholder"
-          class="w-full rounded-lg border border-slate-200 bg-slate-50/60 py-1.5 pr-2.5 pl-8 text-xs text-slate-700 placeholder-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none"
+          class="h-9 w-full rounded-lg border border-slate-200 bg-slate-50/60 pr-2.5 pl-8.5 text-xs text-slate-700 placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none"
         >
       </div>
 
@@ -140,7 +146,7 @@ onBeforeUnmount(() => {
           v-for="option in filteredOptions"
           :key="option.value"
           type="button"
-          class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 cursor-pointer"
+          class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 cursor-pointer"
           @click="toggleOption(option.value)"
         >
           <span
@@ -174,7 +180,7 @@ onBeforeUnmount(() => {
       >
         <button
           type="button"
-          class="flex w-full items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-500 transition-colors hover:bg-slate-50 hover:text-rose-600 cursor-pointer"
+          class="flex w-full items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-500 transition-colors hover:bg-slate-50 hover:text-rose-600 cursor-pointer"
           @click="clearSelection"
         >
           <UIcon

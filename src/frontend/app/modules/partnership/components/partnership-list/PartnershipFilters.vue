@@ -37,41 +37,39 @@ const activeFilterCount = computed(() => {
 </script>
 
 <template>
-  <section class="rounded-lg border border-slate-200/80 bg-white p-1.5 shadow-xs">
-    <div class="flex flex-col gap-1.5 lg:flex-row lg:items-center">
-      <div class="relative flex-1">
-        <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-2.5 text-slate-400">
-          <UIcon
-            name="i-lucide-search"
-            class="h-3.5 w-3.5"
-          />
-        </div>
+  <section class="space-y-3 rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs">
+    <div class="flex flex-col gap-3 xl:flex-row xl:items-center">
+      <div class="relative min-w-0 flex-1">
+        <UIcon
+          name="i-lucide-search"
+          class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+        />
         <input
           :value="modelValue.search"
           type="text"
           placeholder="Search partner name, ID, or keyword..."
-          class="h-8.5 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-8 text-[12px] text-slate-800 placeholder-slate-400 transition-colors focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+          class="h-10 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-9 text-[13px] text-slate-800 placeholder:text-slate-400 transition-colors focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
           @input="update({ search: ($event.target as HTMLInputElement).value })"
         >
       </div>
 
-      <div class="flex items-center gap-1.5">
+      <div class="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          class="inline-flex h-8.5 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
-          :disabled="activeFilterCount === 0"
+          class="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-[13px] font-semibold text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+          :disabled="activeFilterCount === 0 && advancedActiveCount === 0"
           @click="emit('reset')"
         >
           <UIcon
             name="i-lucide-rotate-ccw"
-            class="h-3.5 w-3.5 text-slate-500"
+            class="h-4 w-4 text-slate-500"
           />
-          <span>Reset filters</span>
+          <span>Reset Filters</span>
         </button>
 
         <button
           type="button"
-          class="inline-flex h-8.5 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-semibold transition-colors cursor-pointer"
+          class="inline-flex h-10 items-center gap-2 rounded-lg border px-4 text-[13px] font-semibold transition-colors cursor-pointer"
           :class="
             advancedActiveCount > 0
               ? 'border-blue-500 bg-blue-50 text-blue-700'
@@ -81,12 +79,12 @@ const activeFilterCount = computed(() => {
         >
           <UIcon
             name="i-lucide-sliders-horizontal"
-            class="h-3.5 w-3.5"
+            class="h-4 w-4"
           />
           <span>More Filters</span>
           <span
             v-if="advancedActiveCount > 0"
-            class="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-blue-600 px-1 text-[10px] font-bold text-white"
+            class="inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-blue-600 px-1 text-[10px] font-bold text-white"
           >
             {{ advancedActiveCount }}
           </span>
@@ -94,7 +92,7 @@ const activeFilterCount = computed(() => {
       </div>
     </div>
 
-    <div class="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6">
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
       <PartnershipFilterSelect
         class="min-w-0"
         :model-value="modelValue.categories"

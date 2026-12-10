@@ -45,7 +45,7 @@ onUnmounted(() => {
     <button
       ref="bellButton"
       type="button"
-      class="relative flex h-10 w-10 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 cursor-pointer"
+      class="relative flex h-10 w-10 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 cursor-pointer"
       aria-label="Notifikasi"
       aria-haspopup="dialog"
       :aria-expanded="isOpen"

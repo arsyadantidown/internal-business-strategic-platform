@@ -105,21 +105,24 @@ export const partnershipStats: PartnershipStat[] = [
     label: 'Total Partners',
     value: 28,
     icon: 'i-lucide-handshake',
-    tone: 'blue'
+    tone: 'blue',
+    hint: 'All partners in the directory'
   },
   {
     key: 'active',
     label: 'Active Partners',
     value: 16,
     icon: 'i-lucide-circle-check-big',
-    tone: 'emerald'
+    tone: 'emerald',
+    hint: 'Currently collaborating'
   },
   {
     key: 'review',
     label: 'Under Review',
     value: 4,
     icon: 'i-lucide-clock',
-    tone: 'amber'
+    tone: 'amber',
+    hint: 'Awaiting verification'
   },
   {
     key: 'expiring',
@@ -134,7 +137,8 @@ export const partnershipStats: PartnershipStat[] = [
     label: 'Terminated',
     value: 2,
     icon: 'i-lucide-circle-x',
-    tone: 'rose'
+    tone: 'rose',
+    hint: 'Partnerships ended'
   }
 ]
 
