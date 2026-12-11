@@ -1,6 +1,7 @@
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.projects.calculations import ACTIVE_PROJECT_STATUS_CODE, today_wib
 from app.api.projects.repository import build_project_conditions
 from app.models.business_unit_model import BusinessUnit
 from app.models.customer_model import Customer
@@ -10,7 +11,7 @@ from app.models.project_model import Project
 from app.models.project_status_model import ProjectStatus
 
 
-FINANCIAL_STATUS_CODES = ("ON_GOING", "CLOSED")
+FINANCIAL_STATUS_CODES = (ACTIVE_PROJECT_STATUS_CODE, "CLOSED")
 
 
 def _financial_total(expression):
@@ -31,19 +32,26 @@ class DashboardRepository:
 
     async def summary(self, **filters) -> dict:
         conditions = build_project_conditions(**filters)
-        net_profit = (
-            Project.value_before_tax
-            - func.coalesce(ProjectFinancial.cogs, 0)
-            - func.coalesce(ProjectFinancial.operational_cost, 0)
+        cost = func.coalesce(ProjectFinancial.cogs, 0) + func.coalesce(
+            ProjectFinancial.operational_cost, 0
         )
+        net_profit = Project.value_before_tax - cost
+        status = ProjectStatus.project_status_code
+        active = status == ACTIVE_PROJECT_STATUS_CODE
+        today = today_wib()
         total_value = _financial_total(Project.value_before_tax)
 
         query = (
             select(
                 func.count(Project.id).label("total_projects"),
                 func.count(
-                    case((ProjectStatus.project_status_code == "ON_GOING", Project.id))
+                    case((active, Project.id))
                 ).label("active_projects"),
+                func.count(Project.id).filter(
+                    active, Project.end_date < today
+                ).label("overdue_projects"),
+                func.count(Project.id).filter(status == "CLOSED").label("closed_projects"),
+                _financial_total(cost).label("total_cost"),
                 total_value.label("total_value_before_tax"),
                 total_value.label("total_revenue"),
                 _financial_total(net_profit).label("total_net_profit"),
