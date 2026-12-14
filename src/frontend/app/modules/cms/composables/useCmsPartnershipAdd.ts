@@ -1,0 +1,461 @@
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import type {
+  CmsContentSaveAction,
+  CmsFilterOption,
+  CmsFormErrors,
+  CmsPartnershipCategory,
+  CmsPartnershipFormValues,
+  CmsPartnerType
+} from '../types/cms.types'
+import { cmsCurrentActor } from '../data/cms.data'
+import {
+  cmsPartnershipTypeMap,
+  getPrimaryContactLabel,
+  getRegisterStatusOptions,
+  getSecondaryContactLabel,
+  isPrimaryContactRequired as computePrimaryContactRequired,
+  showBusinessDescription,
+  showCoreSolution,
+  showCoreSolutionCategory,
+  showInitiativesSection,
+  showPartnerLabel,
+  showProductDescription,
+  showSecondaryCompanyName,
+  showSecondaryContact
+} from '../data/partnership.data'
+import { partnershipLookupApi } from '../api/partnershipLookup.api'
+import { useCmsContent } from '../components/cms-list/useCmsContent'
+
+export interface CmsPartnershipContact {
+  name: string
+  salutation: string
+  position: string
+  companyName: string
+  phone: string
+  email: string
+}
+
+export interface CmsPartnershipInitiative {
+  projectName: string
+  productIds: string[]
+  endUserId: string
+  contractLead: string
+}
+
+export interface CmsPartnershipAddForm {
+  partnerCategory: string
+  partnerType: string
+  companyBrand: string
+  companyLegalName: string
+  businessDescription: string
+  productDescription: string
+  coreSolutionCategory: string[]
+  coreSolution: string
+  partnerLabel: string
+  cityCountry: string
+  website: string
+  registerStatus: string
+  autoRenewal: boolean
+  startDate: string
+  endDate: string
+  newRenewal: string
+  exclusivityStatus: string
+  nda: string
+  ndaLink: string
+  pks: string
+  pksLink: string
+  primaryContact: CmsPartnershipContact
+  secondaryContact: CmsPartnershipContact
+  folderLink: string
+  notes: string
+  initiative: CmsPartnershipInitiative
+  author: string
+  visibility: string
+}
+
+const emptyContact = (): CmsPartnershipContact => ({
+  name: '',
+  salutation: '',
+  position: '',
+  companyName: '',
+  phone: '',
+  email: ''
+})
+
+const emptyInitiative = (): CmsPartnershipInitiative => ({
+  projectName: '',
+  productIds: [],
+  endUserId: '',
+  contractLead: ''
+})
+
+const emptyForm = (): CmsPartnershipAddForm => ({
+  partnerCategory: '',
+  partnerType: '',
+  companyBrand: '',
+  companyLegalName: '',
+  businessDescription: '',
+  productDescription: '',
+  coreSolutionCategory: [],
+  coreSolution: '',
+  partnerLabel: '',
+  cityCountry: '',
+  website: '',
+  registerStatus: '',
+  autoRenewal: false,
+  startDate: '',
+  endDate: '',
+  newRenewal: '',
+  exclusivityStatus: '',
+  nda: '',
+  ndaLink: '',
+  pks: '',
+  pksLink: '',
+  primaryContact: emptyContact(),
+  secondaryContact: emptyContact(),
+  folderLink: '',
+  notes: '',
+  initiative: emptyInitiative(),
+  author: cmsCurrentActor,
+  visibility: 'Internal'
+})
+
+const saveActionPast: Record<CmsContentSaveAction, string> = {
+  draft: 'saved as a draft',
+  schedule: 'scheduled for publication',
+  publish: 'published'
+}
+
+const sanitizePhoneInput = (value: string) => value.replace(/[^\d\s+-]/g, '')
+
+export function useCmsPartnershipAdd() {
+  const toast = useToast()
+  const { createContent, resetFilters, setPage } = useCmsContent('partnership')
+
+  const form = reactive<CmsPartnershipAddForm>(emptyForm())
+  const errors = ref<CmsFormErrors>({})
+  const projectOptions = ref<CmsFilterOption[]>([])
+  const customerOptions = ref<CmsFilterOption[]>([])
+  const productOptions = ref<CmsFilterOption[]>([])
+  const isLoadingOptions = ref(false)
+  const documentFile = ref<File | null>(null)
+
+  const availablePartnerTypeOptions = computed<CmsFilterOption[]>(() => {
+    const types = cmsPartnershipTypeMap[form.partnerCategory] ?? []
+    return types.map(value => ({ label: value, value }))
+  })
+
+  const registerStatusOptions = computed<CmsFilterOption[]>(() =>
+    getRegisterStatusOptions(form.partnerType)
+  )
+
+  const showBusinessDescriptionField = computed(() =>
+    showBusinessDescription(form.partnerType)
+  )
+  const showProductDescriptionField = computed(() => showProductDescription(form.partnerType))
+  const showCoreSolutionCategoryField = computed(() =>
+    showCoreSolutionCategory(form.partnerType)
+  )
+  const showCoreSolutionField = computed(() => showCoreSolution(form.partnerType))
+  const showPartnerLabelField = computed(() => showPartnerLabel(form.partnerType))
+  const showSecondaryContactField = computed(() => showSecondaryContact(form.partnerType))
+  const showSecondaryCompanyNameField = computed(() =>
+    showSecondaryCompanyName(form.partnerType)
+  )
+  const showInitiatives = computed(() => showInitiativesSection(form.partnerType))
+
+  const primaryContactLabel = computed(() => getPrimaryContactLabel(form.partnerType))
+  const secondaryContactLabel = computed(() => getSecondaryContactLabel(form.partnerType))
+  const isPrimaryContactRequired = computed(() =>
+    computePrimaryContactRequired(form.partnerType, form.registerStatus)
+  )
+
+  const isContractPeriodDisabled = computed(() => form.autoRenewal)
+
+  const documentationStatus = computed(() => {
+    const missing: string[] = []
+    if (!form.autoRenewal && (!form.startDate || !form.endDate)) {
+      missing.push('Contract period (Start/End Date)')
+    }
+    if (form.nda === 'no' && form.pks === 'no') {
+      missing.push('NDA or PKS agreement')
+    }
+    if (form.nda === 'yes' && !form.ndaLink.trim()) {
+      missing.push('NDA link')
+    }
+    if (form.pks === 'yes' && !form.pksLink.trim()) {
+      missing.push('PKS link')
+    }
+    if (!documentFile.value && !form.folderLink.trim()) {
+      missing.push('Upload File or Folder Link')
+    }
+    return { complete: missing.length === 0, missing }
+  })
+
+  const clearError = (field: string) => {
+    if (!errors.value[field]) return
+    errors.value = { ...errors.value, [field]: undefined }
+  }
+
+  const clearErrors = (fields: string[]) => {
+    const current = errors.value
+    if (!fields.some(field => current[field])) return
+    const next = { ...current }
+    fields.forEach((field) => {
+      if (next[field]) next[field] = undefined
+    })
+    errors.value = next
+  }
+
+  const resetInitiative = () => {
+    form.initiative.projectName = ''
+    form.initiative.productIds = []
+    form.initiative.endUserId = ''
+    form.initiative.contractLead = ''
+    clearErrors(['projectName', 'productIds', 'endUserId', 'contractLead'])
+  }
+
+  const resetSecondaryContact = () => {
+    Object.assign(form.secondaryContact, emptyContact())
+  }
+
+  // Clears fields that are hidden by the current partner type so stale values
+  // never leak into form state (and hidden fields are never validated).
+  const pruneTypeSpecificFields = () => {
+    if (!showBusinessDescriptionField.value) form.businessDescription = ''
+    if (!showProductDescriptionField.value) form.productDescription = ''
+    if (!showCoreSolutionCategoryField.value) {
+      form.coreSolutionCategory = []
+      clearErrors(['coreSolutionCategory'])
+    }
+    if (!showCoreSolutionField.value) form.coreSolution = ''
+    if (!showPartnerLabelField.value) {
+      form.partnerLabel = ''
+      clearErrors(['partnerLabel'])
+    }
+    if (!showSecondaryContactField.value) {
+      resetSecondaryContact()
+    } else if (!showSecondaryCompanyNameField.value) {
+      form.secondaryContact.companyName = ''
+    }
+    if (!showInitiatives.value) resetInitiative()
+
+    // "Partner With Distributor" is exclusive to Technology Partner.
+    if (form.registerStatus === 'Partner With Distributor' && !showSecondaryCompanyNameField.value) {
+      form.registerStatus = ''
+      clearError('registerStatus')
+    }
+  }
+
+  const handlePartnerCategoryChange = () => {
+    form.partnerType = ''
+    clearErrors(['partnerType'])
+    pruneTypeSpecificFields()
+  }
+
+  const handlePartnerTypeChange = () => {
+    clearError('partnerType')
+    pruneTypeSpecificFields()
+  }
+
+  const handleRegisterStatusChange = () => {
+    clearError('registerStatus')
+  }
+
+  const handleAutoRenewalChange = () => {
+    if (!form.autoRenewal) return
+    form.startDate = ''
+    form.endDate = ''
+    clearErrors(['startDate', 'endDate'])
+  }
+
+  const applyDuration = (years: number) => {
+    if (form.autoRenewal) return
+    const base = form.startDate || new Date().toISOString().slice(0, 10)
+    const [year, month, day] = base.split('-').map(Number)
+    if (!year || !month || !day) return
+    const target = new Date(Date.UTC(year + years, month - 1, day))
+    form.endDate = target.toISOString().slice(0, 10)
+    clearError('endDate')
+  }
+
+  const handlePhoneInput = (event: Event, target: CmsPartnershipContact) => {
+    const input = event.target as HTMLInputElement
+    const cleaned = sanitizePhoneInput(input.value)
+    input.value = cleaned
+    target.phone = cleaned
+  }
+
+  watch(
+    () => form.nda,
+    (value) => {
+      if (value === 'yes') return
+      form.ndaLink = ''
+      clearErrors(['ndaLink'])
+    }
+  )
+
+  watch(
+    () => form.pks,
+    (value) => {
+      if (value === 'yes') return
+      form.pksLink = ''
+      clearErrors(['pksLink'])
+    }
+  )
+
+  const handleDocument = (files: File[]) => {
+    const file = files[0]
+    if (!file) return
+    documentFile.value = file
+  }
+
+  const removeDocument = () => {
+    documentFile.value = null
+  }
+
+  const resetForm = () => {
+    Object.assign(form, emptyForm())
+    documentFile.value = null
+    errors.value = {}
+  }
+
+  const validate = () => {
+    const next: CmsFormErrors = {}
+
+    if (!form.partnerCategory) {
+      next.partnerCategory = 'Please select a partner category.'
+    }
+    if (!form.partnerType) {
+      next.partnerType = 'Please select a partner type.'
+    }
+    if (!form.companyBrand.trim()) {
+      next.companyBrand = 'Company brand is required.'
+    }
+    if (!form.companyLegalName.trim()) {
+      next.companyLegalName = 'Company legal name is required.'
+    }
+    if (!form.autoRenewal && form.startDate && form.endDate && form.endDate < form.startDate) {
+      next.endDate = 'End Date cannot be before Start Date.'
+    }
+    if (isPrimaryContactRequired.value) {
+      if (!form.primaryContact.name.trim()) {
+        next.primaryName = 'Name is required.'
+      }
+      if (!form.primaryContact.phone.trim()) {
+        next.primaryPhone = 'Phone number is required.'
+      }
+      if (!form.primaryContact.email.trim()) {
+        next.primaryEmail = 'Email is required.'
+      } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.primaryContact.email.trim())) {
+        next.primaryEmail = 'Enter a valid email address.'
+      }
+    }
+
+    errors.value = next
+    return Object.keys(next).length === 0
+  }
+
+  // The submit service still expects the original payload shape, so the new
+  // form state is mapped into it here without touching the service itself.
+  const buildLegacyPayload = (action: CmsContentSaveAction): CmsPartnershipFormValues => ({
+    title: form.companyBrand.trim() || form.companyLegalName.trim(),
+    summary:
+      form.businessDescription.trim()
+      || form.productDescription.trim()
+      || form.coreSolution.trim(),
+    status: action === 'publish' ? 'Published' : action === 'schedule' ? 'Scheduled' : 'Draft',
+    author: form.author || cmsCurrentActor,
+    featured: false,
+    publishedAt: action === 'publish' ? new Date().toISOString() : '',
+    scheduledAt: '',
+    category: (form.partnerCategory || 'Technology Partner') as CmsPartnershipCategory,
+    partnerType: (form.partnerType || 'Strategic Partner') as CmsPartnerType,
+    industry: '',
+    location: form.cityCountry,
+    website: form.website,
+    expertise: [],
+    solutions: [],
+    overview: form.businessDescription || form.productDescription || form.coreSolution,
+    collaborationScope: '',
+    benefits: [],
+    logo: '',
+    relatedPortfolio: [],
+    visibility: 'Internal'
+  })
+
+  const submitPartnership = (action: CmsContentSaveAction, onSuccess?: () => void): boolean => {
+    if (!validate()) return false
+
+    const created = createContent('partnership', buildLegacyPayload(action))
+
+    resetFilters()
+    setPage(1)
+
+    toast.add({
+      title: 'Partnership content created',
+      description: `"${created.title}" was ${saveActionPast[action]} successfully.`,
+      color: 'success'
+    })
+
+    resetForm()
+    onSuccess?.()
+    return true
+  }
+
+  const loadOptions = async () => {
+    isLoadingOptions.value = true
+    try {
+      const [projects, customers, products] = await Promise.all([
+        partnershipLookupApi.getProjects(),
+        partnershipLookupApi.getCustomers(),
+        partnershipLookupApi.getProducts()
+      ])
+      projectOptions.value = projects
+      customerOptions.value = customers
+      productOptions.value = products
+    } catch (err) {
+      console.error('Failed to load partnership options:', err)
+    } finally {
+      isLoadingOptions.value = false
+    }
+  }
+
+  onMounted(loadOptions)
+
+  return {
+    form,
+    errors,
+    projectOptions,
+    customerOptions,
+    productOptions,
+    isLoadingOptions,
+    documentFile,
+    availablePartnerTypeOptions,
+    registerStatusOptions,
+    showBusinessDescriptionField,
+    showProductDescriptionField,
+    showCoreSolutionCategoryField,
+    showCoreSolutionField,
+    showPartnerLabelField,
+    showSecondaryContactField,
+    showSecondaryCompanyNameField,
+    showInitiatives,
+    primaryContactLabel,
+    secondaryContactLabel,
+    isPrimaryContactRequired,
+    isContractPeriodDisabled,
+    documentationStatus,
+    clearError,
+    handlePartnerCategoryChange,
+    handlePartnerTypeChange,
+    handleRegisterStatusChange,
+    handleAutoRenewalChange,
+    applyDuration,
+    handlePhoneInput,
+    handleDocument,
+    removeDocument,
+    validate,
+    submitPartnership
+  }
+}
