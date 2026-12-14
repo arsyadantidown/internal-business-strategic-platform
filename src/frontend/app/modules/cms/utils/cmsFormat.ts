@@ -47,6 +47,31 @@ export const formatCmsScheduledAt = (value: string | null | undefined) => {
   return `${formatCmsDate(date)}${time ? ` · ${time.slice(0, 5)}` : ''}`
 }
 
+const relativeTimeFormatter = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
+
+export const formatCmsRelativeTime = (value: string | null | undefined) => {
+  if (!value) return '—'
+  const timestamp = toDate(value).getTime()
+  if (!Number.isFinite(timestamp)) return '—'
+
+  const diff = timestamp - Date.now()
+  const abs = Math.abs(diff)
+  const minute = 60_000
+  const hour = 3_600_000
+  const day = 86_400_000
+  const week = 604_800_000
+  const month = 2_592_000_000
+  const year = 31_536_000_000
+
+  if (abs < minute) return 'just now'
+  if (abs < hour) return relativeTimeFormatter.format(Math.round(diff / minute), 'minute')
+  if (abs < day) return relativeTimeFormatter.format(Math.round(diff / hour), 'hour')
+  if (abs < week) return relativeTimeFormatter.format(Math.round(diff / day), 'day')
+  if (abs < month) return relativeTimeFormatter.format(Math.round(diff / week), 'week')
+  if (abs < year) return relativeTimeFormatter.format(Math.round(diff / month), 'month')
+  return relativeTimeFormatter.format(Math.round(diff / year), 'year')
+}
+
 export const formatCmsDateTimeLocalValue = (value: Date = new Date()) => {
   const offset = value.getTimezoneOffset() * 60_000
   return new Date(value.getTime() - offset).toISOString().slice(0, 16)
