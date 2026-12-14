@@ -3,7 +3,6 @@ import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import type { CmsContentSaveAction, CmsFormErrors } from '../../types/cms.types'
 import {
   cmsContractLeadOptions,
-  cmsCoreSolutionCategoryOptions,
   cmsExclusivityStatusOptions,
   cmsNewRenewalOptions,
   cmsPartnershipCategoryOptions,
@@ -12,7 +11,6 @@ import {
 import { cmsControlClass, cmsControlStateClass } from '../../utils/cmsForm'
 import { scrollCmsSectionIntoView } from '../../utils/cmsScroll'
 import { useCmsPartnershipAdd } from '../../composables/useCmsPartnershipAdd'
-import CmsCreatableMultiSelect from './CmsCreatableMultiSelect.vue'
 import CmsFormField from './CmsFormField.vue'
 import CmsFormSection from './CmsFormSection.vue'
 import CmsProductPicker from './CmsProductPicker.vue'
@@ -35,7 +33,6 @@ const {
   showBusinessDescriptionField,
   showProductDescriptionField,
   showCoreSolutionCategoryField,
-  showCoreSolutionField,
   showPartnerLabelField,
   showSecondaryContactField,
   showSecondaryCompanyNameField,
@@ -98,7 +95,6 @@ const errorSectionMap: Record<string, string> = {
   businessDescription: 'basic-info',
   productDescription: 'basic-info',
   coreSolutionCategory: 'basic-info',
-  coreSolution: 'basic-info',
   partnerLabel: 'basic-info',
   startDate: 'contract',
   endDate: 'contract',
@@ -447,30 +443,18 @@ onMounted(() => {
             <CmsFormField
               v-if="showCoreSolutionCategoryField"
               label="Core Solution Category"
+              html-for="add-partnership-core-solution-category"
               full
-              hint="Pick from the suggestions or type a custom category, then press Enter"
-            >
-              <CmsCreatableMultiSelect
-                v-model="form.coreSolutionCategory"
-                :options="cmsCoreSolutionCategoryOptions"
-              />
-            </CmsFormField>
-
-            <CmsFormField
-              v-if="showCoreSolutionField"
-              label="Core Solution"
-              html-for="add-partnership-core-solution"
-              full
-              :error="errors.coreSolution"
+              :error="errors.coreSolutionCategory"
             >
               <textarea
-                id="add-partnership-core-solution"
-                v-model="form.coreSolution"
+                id="add-partnership-core-solution-category"
+                v-model="form.coreSolutionCategory"
                 rows="3"
-                placeholder="Describe the core solution"
+                placeholder="Contoh: Cloud Database Management, AI & Machine Learning"
                 class="py-2"
-                :class="[cmsControlClass, cmsControlStateClass(Boolean(errors.coreSolution))]"
-                @input="clearError('coreSolution')"
+                :class="[cmsControlClass, cmsControlStateClass(Boolean(errors.coreSolutionCategory))]"
+                @input="clearError('coreSolutionCategory')"
               />
             </CmsFormField>
 

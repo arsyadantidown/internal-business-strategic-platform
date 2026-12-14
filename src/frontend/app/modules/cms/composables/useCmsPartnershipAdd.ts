@@ -15,7 +15,6 @@ import {
   getSecondaryContactLabel,
   isPrimaryContactRequired as computePrimaryContactRequired,
   showBusinessDescription,
-  showCoreSolution,
   showCoreSolutionCategory,
   showInitiativesSection,
   showPartnerLabel,
@@ -49,8 +48,7 @@ export interface CmsPartnershipAddForm {
   companyLegalName: string
   businessDescription: string
   productDescription: string
-  coreSolutionCategory: string[]
-  coreSolution: string
+  coreSolutionCategory: string
   partnerLabel: string
   cityCountry: string
   website: string
@@ -96,8 +94,7 @@ const emptyForm = (): CmsPartnershipAddForm => ({
   companyLegalName: '',
   businessDescription: '',
   productDescription: '',
-  coreSolutionCategory: [],
-  coreSolution: '',
+  coreSolutionCategory: '',
   partnerLabel: '',
   cityCountry: '',
   website: '',
@@ -156,7 +153,6 @@ export function useCmsPartnershipAdd() {
   const showCoreSolutionCategoryField = computed(() =>
     showCoreSolutionCategory(form.partnerType)
   )
-  const showCoreSolutionField = computed(() => showCoreSolution(form.partnerType))
   const showPartnerLabelField = computed(() => showPartnerLabel(form.partnerType))
   const showSecondaryContactField = computed(() => showSecondaryContact(form.partnerType))
   const showSecondaryCompanyNameField = computed(() =>
@@ -225,10 +221,9 @@ export function useCmsPartnershipAdd() {
     if (!showBusinessDescriptionField.value) form.businessDescription = ''
     if (!showProductDescriptionField.value) form.productDescription = ''
     if (!showCoreSolutionCategoryField.value) {
-      form.coreSolutionCategory = []
+      form.coreSolutionCategory = ''
       clearErrors(['coreSolutionCategory'])
     }
-    if (!showCoreSolutionField.value) form.coreSolution = ''
     if (!showPartnerLabelField.value) {
       form.partnerLabel = ''
       clearErrors(['partnerLabel'])
@@ -363,7 +358,7 @@ export function useCmsPartnershipAdd() {
     summary:
       form.businessDescription.trim()
       || form.productDescription.trim()
-      || form.coreSolution.trim(),
+      || form.coreSolutionCategory.trim(),
     status: action === 'publish' ? 'Published' : action === 'schedule' ? 'Scheduled' : 'Draft',
     author: form.author || cmsCurrentActor,
     featured: false,
@@ -376,7 +371,7 @@ export function useCmsPartnershipAdd() {
     website: form.website,
     expertise: [],
     solutions: [],
-    overview: form.businessDescription || form.productDescription || form.coreSolution,
+    overview: form.businessDescription || form.productDescription || form.coreSolutionCategory,
     collaborationScope: '',
     benefits: [],
     logo: '',
@@ -436,7 +431,6 @@ export function useCmsPartnershipAdd() {
     showBusinessDescriptionField,
     showProductDescriptionField,
     showCoreSolutionCategoryField,
-    showCoreSolutionField,
     showPartnerLabelField,
     showSecondaryContactField,
     showSecondaryCompanyNameField,

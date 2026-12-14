@@ -53,36 +53,6 @@ export const cmsContractLeadOptions: CmsFilterOption[] = [
   { label: 'Bangunindo', value: 'Bangunindo' }
 ]
 
-/**
- * Core Solution Category options (multi-select) for Technology Partner.
- * Note: "Enterprise Software, Productivity, and Collaboration Tools" is a
- * single option even though it contains commas.
- */
-export const cmsCoreSolutionCategoryOptions: CmsFilterOption[] = [
-  'AI & Machine Learning',
-  'AI Hardware Infrastructure',
-  'Application Performance Monitoring (APM)',
-  'Computing Devices (hardware)',
-  'Cloud Computing & Compute',
-  'Cloud Database Management',
-  'Cloud Observability',
-  'Data & Analytics',
-  'Data Center Networking',
-  'Data Infrastructure (hardware)',
-  'Data Visualization',
-  'Digital Experience Monitoring (DEM)',
-  'Enterprise Software, Productivity, and Collaboration Tools',
-  'Infrastructure-as-a-service (IaaS)',
-  'IT Infrastructure Monitoring (ITIM)',
-  'Network Monitoring & Observability',
-  'Network Automation & Orchestration',
-  'Network Security',
-  'Operating System',
-  'Security & Compliance',
-  'Security Information and Event Management (SIEM)',
-  'Virtual Desktop Infrastructure (VDI)'
-].map(value => ({ label: value, value }))
-
 export const showBusinessDescription = (partnerType: string) =>
   partnerType !== 'Technology Distributor'
 
@@ -90,10 +60,7 @@ export const showProductDescription = (partnerType: string) =>
   partnerType === 'Technology Distributor'
 
 export const showCoreSolutionCategory = (partnerType: string) =>
-  partnerType === 'Technology Partner'
-
-export const showCoreSolution = (partnerType: string) =>
-  partnerType === 'Implementation Partner'
+  partnerType === 'Technology Partner' || partnerType === 'Implementation Partner'
 
 export const showPartnerLabel = (partnerType: string) =>
   partnerType === 'Technology Partner'
