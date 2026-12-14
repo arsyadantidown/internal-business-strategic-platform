@@ -2,6 +2,8 @@ import { computed, onMounted, ref, watch } from 'vue'
 import type { CmsWorkflowStage } from '../types/cms.types'
 import type {
   CmsCollaborationHistoryRow,
+  CmsPartnerProfile,
+  CmsPartnerProfileInput,
   CmsWorkflowItem,
   CmsWorkflowStageMeta
 } from '../types/cmsWorkflow.types'
@@ -13,6 +15,7 @@ import { partners } from '~/modules/partnership/components/partnership-list/part
 import type { Partner } from '~/modules/partnership/components/partnership-list/partnership.types'
 
 const STORAGE_KEY = 'ibsp:cms-workflow:v1'
+const PROFILE_STORAGE_KEY = 'ibsp:cms-workflow-profiles:v1'
 
 export const cmsWorkflowStageMeta: CmsWorkflowStageMeta[] = [
   {
@@ -80,6 +83,32 @@ const getDefaultStage = (partner: Partner): CmsWorkflowStage => {
   return defaultReviewStages[partner.id] ?? 'Verification'
 }
 
+const getDefaultProfile = (
+  partner: Partner,
+  stage: CmsWorkflowStage
+): CmsPartnerProfile => ({
+  name: partner.name,
+  partnerType: partner.partnerType,
+  industry: partner.industry,
+  location: partner.location,
+  contractEndDate: partner.contractEndDate,
+  hasActiveProject: partner.hasActiveProject,
+  activeCount: partner.hasActiveProject ? 1 : 0,
+  keyContactName: '',
+  contactRole: '',
+  email: '',
+  internalSponsor: '',
+  msaStatus:
+    stage === 'Active' || stage === 'Closed'
+      ? 'Signed & Audited'
+      : stage === 'Evaluation'
+        ? 'Pending'
+        : 'Not Started',
+  ndaStatus: stage === 'Draft' ? 'Pending' : 'Verified',
+  notes: '',
+  lastUpdated: partner.lastUpdated
+})
+
 const buildFilename = (prefix: string) => {
   const date = new Date().toISOString().slice(0, 10)
   return `${prefix}-${date}.csv`
@@ -90,6 +119,7 @@ export function useCmsPartnershipWorkflow() {
   const { addActivity } = useCmsAuditTrail()
 
   const stageOverrides = ref<Record<string, CmsWorkflowStage>>({})
+  const profileOverrides = ref<Record<string, CmsPartnerProfile>>({})
   const hydrated = ref(false)
   const search = ref('')
   const stageFilter = ref<'all' | CmsWorkflowStage>('all')
@@ -104,8 +134,17 @@ export function useCmsPartnershipWorkflow() {
           stageOverrides.value = parsed
         }
       }
+
+      const rawProfiles = localStorage.getItem(PROFILE_STORAGE_KEY)
+      if (rawProfiles) {
+        const parsedProfiles = JSON.parse(rawProfiles) as Record<string, CmsPartnerProfile>
+        if (parsedProfiles && typeof parsedProfiles === 'object') {
+          profileOverrides.value = parsedProfiles
+        }
+      }
     } catch {
       stageOverrides.value = {}
+      profileOverrides.value = {}
     } finally {
       hydrated.value = true
     }
@@ -125,12 +164,33 @@ export function useCmsPartnershipWorkflow() {
     { deep: true }
   )
 
+  watch(
+    profileOverrides,
+    (value) => {
+      if (!hydrated.value || !import.meta.client) return
+
+      try {
+        localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(value))
+      } catch {
+        // Ignore storage quota or privacy mode errors.
+      }
+    },
+    { deep: true }
+  )
+
   const items = computed<CmsWorkflowItem[]>(() =>
-    partners.map(partner => ({
-      ...partner,
-      stage: stageOverrides.value[partner.id] ?? getDefaultStage(partner),
-      isOverride: Boolean(stageOverrides.value[partner.id])
-    }))
+    partners.map((partner) => {
+      const stage = stageOverrides.value[partner.id] ?? getDefaultStage(partner)
+      const profile = profileOverrides.value[partner.id] ?? getDefaultProfile(partner, stage)
+
+      return {
+        ...partner,
+        ...profile,
+        stage,
+        isOverride: Boolean(stageOverrides.value[partner.id]),
+        hasProfileOverride: Boolean(profileOverrides.value[partner.id])
+      }
+    })
   )
 
   const categoryOptions = computed(() =>
@@ -247,6 +307,44 @@ export function useCmsPartnershipWorkflow() {
     return true
   }
 
+  const updatePartnerProfile = (
+    id: string,
+    values: CmsPartnerProfileInput,
+    nextStage: CmsWorkflowStage
+  ) => {
+    const current = items.value.find(item => item.id === id)
+    if (!current) return false
+
+    const stageChanged = current.stage !== nextStage
+    const nextProfile: CmsPartnerProfile = {
+      ...values,
+      lastUpdated: new Date().toISOString()
+    }
+
+    profileOverrides.value = {
+      ...profileOverrides.value,
+      [id]: nextProfile
+    }
+
+    if (stageChanged) {
+      stageOverrides.value = {
+        ...stageOverrides.value,
+        [id]: nextStage
+      }
+    }
+
+    addActivity({
+      kind: 'workflow',
+      type: stageChanged ? 'stage-changed' : 'updated',
+      contentTitle: nextProfile.name,
+      detail: stageChanged
+        ? `${current.stage} to ${nextStage} for ${id} while updating partner details`
+        : `Partner details updated for ${id}`
+    })
+
+    return true
+  }
+
   const exportPartnerDatabase = () => {
     const rows = filteredItems.value.map(item => [
       item.id,
@@ -341,6 +439,7 @@ export function useCmsPartnershipWorkflow() {
     collaborationRows,
     moveStage,
     resetStage,
+    updatePartnerProfile,
     exportPartnerDatabase,
     exportCollaborationHistory,
     getStageMeta: (stage: CmsWorkflowStage) => stageMetaMap.get(stage) ?? cmsWorkflowStageMeta[0]!
