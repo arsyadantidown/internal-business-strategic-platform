@@ -13,6 +13,8 @@ import totalProjectIcon from '~/assets/icon/total-project.svg'
 import totalValueIcon from '~/assets/icon/total-value.svg'
 import totalRevenueIcon from '~/assets/icon/total-revenue.svg'
 import totalProfitIcon from '~/assets/icon/total-profit.svg'
+import completionRateIcon from '~/assets/icon/completion-rate.svg'
+import totalRoiIcon from '~/assets/icon/total-roi.svg'
 
 export const useDashboardStore = defineStore('dashboard', () => {
   const isLoading = ref(false)
@@ -24,10 +26,13 @@ export const useDashboardStore = defineStore('dashboard', () => {
   const summary = ref<DashboardSummaryData>({
     total_projects: 0,
     active_projects: 0,
+    overdue_projects: 0,
     total_value_before_tax: 0,
     total_revenue: 0,
     total_net_profit: 0,
-    status_counts: []
+    status_counts: [],
+    completion_rate: 0,
+    roi_percent: 0
   })
 
   // Format Helper Rupiah
@@ -39,7 +44,6 @@ export const useDashboardStore = defineStore('dashboard', () => {
   const statCardsData = computed(() => {
     const s = summary.value
 
-    // Perhitungan persen progress & margin
     const completedPct =
       s.total_projects > 0
         ? Math.round(((s.total_projects - s.active_projects) / s.total_projects) * 100)
@@ -53,7 +57,7 @@ export const useDashboardStore = defineStore('dashboard', () => {
         value: String(s.total_projects || 0),
         iconSrc: totalProjectIcon,
         badgeText: `↗ ${s.active_projects || 0} Active`,
-        subText: `${completedPct}% completed`
+        overdueText: `↓ ${s.overdue_projects || 0} Overdue`
       },
       {
         title: 'Total Value (Before Tax)',
@@ -75,6 +79,20 @@ export const useDashboardStore = defineStore('dashboard', () => {
         iconSrc: totalProfitIcon,
         badgeText: `↗ ${marginPct}%`,
         subText: 'net margin'
+      },
+      {
+        title: 'Completion Rate',
+        value: `${Number(s.completion_rate || 0).toFixed(1)}%`,
+        iconSrc: completionRateIcon,
+        progress: Math.min(100, Math.max(0, Number(s.completion_rate || 0)))
+      },
+      {
+        title: 'ROI',
+        value: `${Number(s.roi_percent || 0).toLocaleString('id-ID', {
+          minimumFractionDigits: 1,
+          maximumFractionDigits: 1
+        })}%`,
+        iconSrc: totalRoiIcon
       }
     ]
   })

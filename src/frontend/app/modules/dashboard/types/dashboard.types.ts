@@ -8,10 +8,13 @@ export interface DashboardStatusCountItem {
 export interface DashboardSummaryData {
   total_projects: number
   active_projects: number
+  overdue_projects: number
   total_value_before_tax: number
   total_revenue: number
   total_net_profit: number
   status_counts: DashboardStatusCountItem[]
+  completion_rate: number
+  roi_percent: number
 }
 
 export interface DashboardSummaryResponse {

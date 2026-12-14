@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+  <rect x="1" y="1" width="62" height="62" rx="14" fill="#EFF6FF"/>
+  <!-- Top database cylinder -->
+  <path d="M19 19.5C19 16.7 24.8 14.5 32 14.5C39.2 14.5 45 16.7 45 19.5C45 22.3 39.2 24.5 32 24.5C24.8 24.5 19 22.3 19 19.5Z"
+        stroke="#2563EB" stroke-width="2.8" stroke-linejoin="round"/>
+  <path d="M19 19.5V27.5C19 30.3 24.8 32.5 32 32.5C39.2 32.5 45 30.3 45 27.5V19.5"
+        stroke="#2563EB" stroke-width="2.8" stroke-linejoin="round"/>
+  <path d="M19 27.5C19 30.3 24.8 32.5 32 32.5C39.2 32.5 45 30.3 45 27.5"
+        stroke="#2563EB" stroke-width="2.8" stroke-linecap="round"/>
+  <!-- Lower stacked cylinders -->
+  <path d="M15 29.5C15 32.2 20.8 34.4 28 34.4C35.2 34.4 41 32.2 41 29.5"
+        stroke="#2563EB" stroke-width="2.8" stroke-linecap="round"/>
+  <path d="M15 29.5V37.5C15 40.3 20.8 42.5 28 42.5C35.2 42.5 41 40.3 41 37.5V29.5"
+        stroke="#2563EB" stroke-width="2.8" stroke-linejoin="round"/>
+  <path d="M15 37.5C15 40.3 20.8 42.5 28 42.5C35.2 42.5 41 40.3 41 37.5"
+        stroke="#2563EB" stroke-width="2.8" stroke-linecap="round"/>
+  <path d="M15 37.5V45.5C15 48.3 20.8 50.5 28 50.5C35.2 50.5 41 48.3 41 45.5V37.5"
+        stroke="#2563EB" stroke-width="2.8" stroke-linejoin="round"/>
+  <path d="M15 45.5C15 48.3 20.8 50.5 28 50.5C35.2 50.5 41 48.3 41 45.5"
+        stroke="#2563EB" stroke-width="2.8" stroke-linecap="round"/>
+  <!-- Right-side coin edge accents -->
+  <path d="M45 27.5C47.5 28.4 49 29.7 49 31.2V39.2C49 41 47.1 42.5 44.2 43.5"
+        stroke="#60A5FA" stroke-width="2.8" stroke-linecap="round"/>
+  <path d="M41 37.5C43.5 38.4 45 39.7 45 41.2V45.2"
+        stroke="#60A5FA" stroke-width="2.8" stroke-linecap="round"/>
+</svg>
