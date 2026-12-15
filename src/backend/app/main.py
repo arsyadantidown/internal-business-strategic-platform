@@ -31,6 +31,7 @@ from app.api.project_import.views import (
 from app.api.customers.views import router as customers_router
 from app.api.profile.views import router as profile_router
 from app.api.partnerships.views import router as partnerships_router
+from app.api.profile_photo.views import router as profile_photo_router
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -135,6 +136,10 @@ app.include_router(
 )
 app.include_router(
     profile_router,
+    prefix=settings.API_V1_PREFIX,
+)
+app.include_router(
+    profile_photo_router,
     prefix=settings.API_V1_PREFIX,
 )
 
