@@ -21,6 +21,7 @@ from sqlalchemy import select
 
 from app.api.auth import repository
 from app.api.auth.dependencies import bearer_scheme, get_current_user
+from app.api.auth.permission_rules import expand_permissions
 from app.api.auth.schema import (
     RegisterRequest,
     LoginRequest,
@@ -424,7 +425,7 @@ async def get_me(
                 .order_by(Permission.code)
             )
 
-            permissions = permission_result.scalars().all()
+            permissions = expand_permissions(permission_result.scalars().all())
 
     user_data = CurrentUserResponse(
         id=str(current_user.id),
