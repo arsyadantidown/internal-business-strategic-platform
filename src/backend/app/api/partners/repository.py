@@ -8,22 +8,41 @@ from app.models.partner_model import Partner
 from app.api.projects.repository import project_load_options
 from app.models.project_model import Project
 from app.models.project_partner_model import ProjectPartner
+from app.models.partnership_model import Partnership
 
 class PartnerRepository:
     def __init__(self, db: AsyncSession):
         self.db = db
 
-    async def get_all(self, search: str | None = None, include_inactive: bool = False):
-        query = select(Partner)
+    async def get_all(
+        self,
+        search: str | None = None,
+        include_inactive: bool = False,
+    ):
+        query = (
+            select(Partner)
+            .join(
+                Partnership,
+                Partnership.partner_id == Partner.id,
+            )
+            .where(Partnership.deleted_at.is_(None))
+        )
 
         if search:
             term = f"%{search.strip()}%"
-            query = query.where(Partner.partner_name.ilike(term))
+            query = query.where(
+                Partner.partner_name.ilike(term)
+            )
 
         if not include_inactive:
-            query = query.where(Partner.is_active.is_(True))
+            query = query.where(
+                Partner.is_active.is_(True)
+            )
 
-        result = await self.db.execute(query.order_by(Partner.partner_name.asc()))
+        result = await self.db.execute(
+            query.order_by(Partner.partner_name.asc())
+        )
+
         return result.scalars().all()
 
     async def get_by_id(self, partner_id: UUID):

@@ -21,6 +21,7 @@ from sqlalchemy import select
 
 from app.api.auth import repository
 from app.api.auth.dependencies import bearer_scheme, get_current_user
+from app.api.auth.permission_rules import expand_permissions
 from app.api.auth.schema import (
     RegisterRequest,
     LoginRequest,
@@ -28,6 +29,7 @@ from app.api.auth.schema import (
     ForgotPasswordRequest,
     ResetPasswordRequest,
 )
+from app.api.profile_photo.usecase import get_photo_url
 from app.api.auth.usecase import (
     register_user,
     login_user,
@@ -38,6 +40,7 @@ from app.api.auth.usecase import (
 )
 from app.connections.redis import get_redis
 from app.connections.session import get_db
+from app.core.gcs import ObjectStorage, get_storage
 from app.core.responses import success_response
 from app.core.security import (
     decode_access_token,
@@ -398,6 +401,7 @@ async def reset_password_endpoint(
 async def get_me(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
+    storage: ObjectStorage = Depends(get_storage),
 ):
     role = None
     permissions = []
@@ -421,7 +425,7 @@ async def get_me(
                 .order_by(Permission.code)
             )
 
-            permissions = permission_result.scalars().all()
+            permissions = expand_permissions(permission_result.scalars().all())
 
     user_data = CurrentUserResponse(
         id=str(current_user.id),
@@ -432,6 +436,7 @@ async def get_me(
         role_code=role.code if role else None,
         is_active=current_user.is_active,
         permissions=permissions,
+        photo_url=await get_photo_url(storage, current_user.photo_key),
     )
 
     return success_response(

@@ -56,6 +56,10 @@ class User(Base):
         default=0,
         server_default=text("0"),
     )
+    photo_key: Mapped[str | None] = mapped_column(
+        String(255),
+        nullable=True,
+    )
     last_login_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
         nullable=True,

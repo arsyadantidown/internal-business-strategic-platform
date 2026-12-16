@@ -1,13 +1,5 @@
--- Permission modul Portfolio. Dipakai oleh require_permission(...) di /partners, /products, /tech-stacks,
--- /master-data dan /projects, serta untuk menyembunyikan angka keuangan project.
---
---   portfolio.view   melihat portofolio, master data portofolio, dan mengunduh file project
---   portfolio.manage menambah, mengubah, menghapus project, perspektifnya, dan file-nya, serta master data
---   financial.view   melihat angka keuangan (value before/after tax, carry over, revenue, COGS, biaya
---                    operasional, net profit). Tanpa ini, field tersebut tidak muncul di response.
---
--- ASUMSI mapping role di bawah, BELUM dikonfirmasi dengan Arsyad. Ubah bagian VALUES di bawah bila berbeda.
--- Jalankan setelah seed_roles_permissions.sql. Aman dijalankan berulang.
+-- Permission modul Portfolio dan Partnership.
+
 BEGIN;
 
 INSERT INTO permissions (id, code, name, description)
@@ -15,9 +7,13 @@ VALUES
     (gen_random_uuid(), 'portfolio.view', 'View Portfolio',
      'Melihat portofolio, master data portofolio, dan mengunduh file project.'),
     (gen_random_uuid(), 'portfolio.manage', 'Manage Portfolio',
-     'Menambah, mengubah, dan menghapus project, perspektifnya, file project, serta master data portofolio.'),
+     'Menambah, mengubah, menghapus project, perspektifnya, file project, serta master data portofolio.'),
     (gen_random_uuid(), 'financial.view', 'View Financial Data',
-     'Melihat angka keuangan project: nilai kontrak, carry over, revenue, COGS, biaya operasional, net profit.')
+     'Melihat angka keuangan project: nilai kontrak, carry over, revenue, COGS, biaya operasional, net profit.'),
+    (gen_random_uuid(), 'partnership.view', 'View Partnership',
+     'Melihat daftar dan detail partnership.'),
+    (gen_random_uuid(), 'partnership.manage', 'Manage Partnership',
+     'Menambah, mengubah, dan menghapus data partnership.')
 ON CONFLICT (code) DO UPDATE SET
     name = EXCLUDED.name,
     description = EXCLUDED.description,

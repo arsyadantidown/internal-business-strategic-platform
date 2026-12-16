@@ -3,6 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.auth.dependencies import get_current_user
+from app.api.auth.permission_rules import accepted_codes
 from app.connections.session import get_db
 from app.models.permission_model import Permission
 from app.models.role_permission_model import RolePermission
@@ -27,8 +28,9 @@ def require_permission(permission_code: str):
             )
             .where(
                 RolePermission.role_id == current_user.role_id,
-                Permission.code == permission_code,
+                Permission.code.in_(accepted_codes(permission_code)),
             )
+            .limit(1)
         )
 
         result = await db.execute(query)
