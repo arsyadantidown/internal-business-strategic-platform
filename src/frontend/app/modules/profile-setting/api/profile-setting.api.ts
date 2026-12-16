@@ -37,6 +37,10 @@ export interface VerifyEmailChangePayload {
 export interface VerifyEmailChangeResponse {
   message?: string
 }
+export interface ProfilePhotoResponse {
+  message?: string
+  photo_url?: string | null
+}
 
 export const profileSettingApi = {
   async changePassword(payload: ChangePasswordPayload): Promise<ChangePasswordResponse> {
@@ -66,6 +70,22 @@ export const profileSettingApi = {
       ENDPOINTS.AUTH.VERIFY_EMAIL_CHANGE,
       payload
     )
+    return response.data
+  },
+  async uploadPhoto(file: File): Promise<ProfilePhotoResponse> {
+    const formData = new FormData()
+    formData.append('file', file)
+
+    const response = await apiClient.put<ProfilePhotoResponse>(ENDPOINTS.AUTH.PHOTO, formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data'
+      }
+    })
+    return response.data
+  },
+
+  async deletePhoto(): Promise<ProfilePhotoResponse> {
+    const response = await apiClient.delete<ProfilePhotoResponse>(ENDPOINTS.AUTH.PHOTO)
     return response.data
   }
 }

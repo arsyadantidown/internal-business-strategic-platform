@@ -22,6 +22,7 @@ onMounted(async () => {
       <ProfileInformationCard
         :initial-full-name="authStore.user?.full_name ?? ''"
         :initial-email="authStore.user?.email ?? ''"
+        :initial-photo-url="authStore.user?.photo_url ?? null"
       />
 
       <ProfilePasswordCard />

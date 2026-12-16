@@ -5,6 +5,7 @@ import { useProfileSettingStore } from '../stores/profile-setting.store'
 interface Props {
   initialFullName: string
   initialEmail: string
+  initialPhotoUrl?: string | null
 }
 
 const props = defineProps<Props>()
@@ -23,6 +24,26 @@ const otpCode = ref('')
 const resendCooldown = ref(0)
 let cooldownTimer: ReturnType<typeof setInterval> | null = null
 
+const MAX_PHOTO_SIZE = 2 * 1024 * 1024 // 2MB
+const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+
+const selectedFile = ref<File | null>(null)
+const currentPhotoSrc = computed(() => photoPreview.value || props.initialPhotoUrl || null)
+
+const isSaving = computed(
+  () =>
+    profileSettingStore.isUpdatingProfile ||
+    profileSettingStore.isRequestingEmailChange ||
+    profileSettingStore.isUpdatingPhoto
+)
+
+const revokePreview = () => {
+  if (photoPreview.value) {
+    URL.revokeObjectURL(photoPreview.value)
+    photoPreview.value = null
+  }
+}
+
 const startCooldown = (seconds = 60) => {
   resendCooldown.value = seconds
   if (cooldownTimer) clearInterval(cooldownTimer)
@@ -38,11 +59,66 @@ const startCooldown = (seconds = 60) => {
 
 onUnmounted(() => {
   if (cooldownTimer) clearInterval(cooldownTimer)
+  revokePreview()
 })
 
-const isSaving = computed(
-  () => profileSettingStore.isUpdatingProfile || profileSettingStore.isRequestingEmailChange
-)
+const handleFileChange = (event: Event) => {
+  const file = (event.target as HTMLInputElement).files?.[0]
+  if (!file) return
+
+  if (!ALLOWED_TYPES.includes(file.type)) {
+    toast.add({
+      title: 'Format tidak didukung',
+      description: 'Gunakan file JPG, PNG, atau WebP.',
+      color: 'warning'
+    })
+    if (fileInputRef.value) fileInputRef.value.value = ''
+    return
+  }
+
+  if (file.size > MAX_PHOTO_SIZE) {
+    toast.add({
+      title: 'Ukuran file terlalu besar',
+      description: 'Maksimal ukuran foto profil adalah 2MB.',
+      color: 'error'
+    })
+    if (fileInputRef.value) fileInputRef.value.value = ''
+    return
+  }
+
+  revokePreview()
+  selectedFile.value = file
+  photoPreview.value = URL.createObjectURL(file)
+}
+
+const removePhoto = async () => {
+  // Jika masih preview lokal (belum di-upload), cukup reset state lokal
+  if (selectedFile.value) {
+    selectedFile.value = null
+    revokePreview()
+    if (fileInputRef.value) fileInputRef.value.value = ''
+    return
+  }
+
+  // Jika foto sudah tersimpan di server, hit DELETE /api/v1/auth/me/photo
+  if (!props.initialPhotoUrl) return
+
+  try {
+    const res = await profileSettingStore.deletePhoto()
+    toast.add({
+      title: 'Foto dihapus',
+      description: res?.message || 'Foto profil berhasil dihapus.',
+      color: 'success'
+    })
+  } catch (err: any) {
+    const detail = err?.response?.data?.detail || err?.message || 'Gagal menghapus foto profil.'
+    toast.add({
+      title: 'Hapus foto gagal',
+      description: typeof detail === 'string' ? detail : 'Terjadi kesalahan saat menghapus foto.',
+      color: 'error'
+    })
+  }
+}
 
 const closeOtpModal = (cancelled = true) => {
   isOtpModalOpen.value = false
@@ -139,6 +215,9 @@ watch(photoPreview, (val) => {
 
 const isDirty = computed(() => changedFields.fullName || changedFields.email || changedFields.photo)
 
+const triggerFileSelect = () => {
+  fileInputRef.value?.click()
+}
 // ... (triggerFileSelect, handleFileChange, removePhoto tetap sama)
 
 const handleSaveProfile = async () => {
@@ -207,12 +286,28 @@ const handleSaveProfile = async () => {
     }
   }
 
-  if (changedFields.photo) {
-    toast.add({
-      title: 'Belum tersedia',
-      description: 'Fitur ganti foto belum tersedia saat ini.',
-      color: 'info'
-    })
+  if (changedFields.photo && selectedFile.value) {
+    try {
+      const res = await profileSettingStore.uploadPhoto(selectedFile.value)
+      selectedFile.value = null
+      revokePreview()
+      if (fileInputRef.value) fileInputRef.value.value = ''
+      changedFields.photo = false
+      toast.add({
+        title: 'Foto diperbarui',
+        description: res?.message || 'Foto profil berhasil diperbarui.',
+        color: 'success'
+      })
+    } catch (err: any) {
+      const detail = err?.response?.data?.detail || err?.message || 'Gagal mengunggah foto profil.'
+      toast.add({
+        title: 'Upload foto gagal',
+        description:
+          typeof detail === 'string' ? detail : 'Terjadi kesalahan saat mengunggah foto.',
+        color: 'error'
+      })
+      return
+    }
   }
 }
 </script>
@@ -234,20 +329,22 @@ const handleSaveProfile = async () => {
           <div
             class="flex items-center gap-4 rounded-xl border border-slate-200/80 bg-slate-50/50 p-4"
           >
+            <!-- Avatar Preview / Fallback -->
             <div
-              class="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-100/80 text-blue-600"
+              class="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-200 bg-blue-50 text-blue-600"
             >
               <img
-                v-if="photoPreview"
-                :src="photoPreview"
-                alt="Profile photo preview"
+                v-if="currentPhotoSrc"
+                :src="currentPhotoSrc"
+                alt="Profile Photo"
                 class="h-full w-full object-cover"
               />
-              <UIcon v-else name="i-lucide-user" class="h-6 w-6 text-blue-400" />
+              <UIcon v-else name="i-lucide-user" class="h-6 w-6 text-slate-400" />
             </div>
 
-            <div class="space-y-1.5">
-              <div class="flex items-center gap-3">
+            <!-- Actions & Info -->
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-2.5">
                 <input
                   ref="fileInputRef"
                   type="file"
@@ -257,7 +354,8 @@ const handleSaveProfile = async () => {
                 />
                 <button
                   type="button"
-                  class="inline-flex h-8.5 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 cursor-pointer"
+                  :disabled="isSaving || profileSettingStore.isDeletingPhoto"
+                  class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
                   @click="triggerFileSelect"
                 >
                   <UIcon name="i-lucide-camera" class="h-3.5 w-3.5 text-slate-500" />
@@ -265,14 +363,22 @@ const handleSaveProfile = async () => {
                 </button>
 
                 <button
+                  v-if="currentPhotoSrc"
                   type="button"
-                  class="text-xs font-semibold text-rose-600 transition-colors hover:text-rose-700 cursor-pointer"
+                  :disabled="isSaving || profileSettingStore.isDeletingPhoto"
+                  class="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
                   @click="removePhoto"
                 >
-                  Remove
+                  <UIcon
+                    v-if="profileSettingStore.isDeletingPhoto"
+                    name="i-lucide-loader-2"
+                    class="h-3.5 w-3.5 animate-spin"
+                  />
+                  <span>{{ profileSettingStore.isDeletingPhoto ? 'Removing...' : 'Remove' }}</span>
                 </button>
               </div>
-              <p class="text-[11px] text-slate-400">JPG, PNG, or WebP. Max size 2MB.</p>
+
+              <p class="mt-1.5 text-[11px] text-slate-400">JPG, PNG, or WebP. Max size 2MB.</p>
             </div>
           </div>
         </div>

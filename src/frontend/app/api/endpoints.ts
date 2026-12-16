@@ -4,6 +4,7 @@ export const ENDPOINTS = {
     LOGIN: '/api/v1/auth/login',
     LOGOUT: '/api/v1/auth/logout',
     ME: '/api/v1/auth/me',
+    PHOTO: '/api/v1/auth/me/photo',
     REFRESH: '/api/v1/auth/refresh',
     FORGOT_PASSWORD: '/api/v1/auth/forgot-password',
     RESET_PASSWORD: '/api/v1/auth/reset-password',
