@@ -44,6 +44,7 @@ class CurrentUserResponse(BaseModel):
     role_code: str | None = None
     is_active: bool
     permissions: list[str] = Field(default_factory=list)
+    photo_url: str | None = None
 
 class ForgotPasswordRequest(BaseModel):
     email: EmailStr
