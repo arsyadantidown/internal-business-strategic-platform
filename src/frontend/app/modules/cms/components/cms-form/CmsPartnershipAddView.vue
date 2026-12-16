@@ -53,7 +53,13 @@ const {
   submitPartnership,
   partnerCategoryOptions,
   partnerTypeOptions,
-  isLoadingCategories
+  isLoadingCategories,
+  projectPage,
+  projectTotalPages,
+  isLoadingProjects,
+  loadProjectOptions,
+  endUserOptions,
+  isLoadingCustomers
 } = useCmsPartnershipAdd()
 
 const sectionLinks = [
@@ -746,20 +752,50 @@ const onPrimaryPhoneInput = (event: Event) => {
             class="shadow-xs"
             collapsible
           >
-            <CmsFormField label="Project Name" html-for="add-partnership-project-name">
-              <select
-                id="add-partnership-project-name"
-                v-model="form.initiative.projectName"
-                class="h-9"
-                :class="[cmsControlClass, cmsControlStateClass(false)]"
-              >
-                <option value="" disabled>
-                  {{ isLoadingOptions ? 'Loading projects...' : 'Select project' }}
-                </option>
-                <option v-for="option in projectOptions" :key="option.value" :value="option.value">
-                  {{ option.label }}
-                </option>
-              </select>
+            <CmsFormField label="Project Name" html-for="add-partnership-project">
+              <div class="space-y-1.5">
+                <select
+                  id="add-partnership-project"
+                  v-model="form.initiative.projectName"
+                  :disabled="isLoadingProjects"
+                  class="h-9"
+                  :class="[cmsControlClass, cmsControlStateClass(false)]"
+                >
+                  <option value="" disabled>
+                    {{ isLoadingProjects ? 'Loading projects...' : 'Select project' }}
+                  </option>
+                  <option
+                    v-for="option in projectOptions"
+                    :key="option.value"
+                    :value="option.value"
+                  >
+                    {{ option.label }}
+                  </option>
+                </select>
+
+                <!-- Pagination Dropdown Project -->
+                <div class="flex items-center justify-between text-[11px] text-slate-500">
+                  <span>Page {{ projectPage }} of {{ projectTotalPages }}</span>
+                  <div class="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      :disabled="projectPage <= 1 || isLoadingProjects"
+                      class="rounded border border-slate-200 bg-white px-2 py-0.5 font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                      @click="loadProjectOptions(projectPage - 1)"
+                    >
+                      Prev
+                    </button>
+                    <button
+                      type="button"
+                      :disabled="projectPage >= projectTotalPages || isLoadingProjects"
+                      class="rounded border border-slate-200 bg-white px-2 py-0.5 font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                      @click="loadProjectOptions(projectPage + 1)"
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
+              </div>
             </CmsFormField>
 
             <CmsFormField
@@ -778,18 +814,18 @@ const onPrimaryPhoneInput = (event: Event) => {
               <select
                 id="add-partnership-end-user"
                 v-model="form.initiative.endUserId"
+                :disabled="isLoadingCustomers"
                 class="h-9"
                 :class="[cmsControlClass, cmsControlStateClass(false)]"
               >
                 <option value="" disabled>
-                  {{ isLoadingOptions ? 'Loading customers...' : 'Select end user' }}
+                  {{ isLoadingCustomers ? 'Loading customers...' : 'Select end user' }}
                 </option>
-                <option v-for="option in customerOptions" :key="option.value" :value="option.value">
+                <option v-for="option in endUserOptions" :key="option.value" :value="option.value">
                   {{ option.label }}
                 </option>
               </select>
             </CmsFormField>
-
             <CmsFormField label="Contract Lead" html-for="add-partnership-contract-lead">
               <select
                 id="add-partnership-contract-lead"

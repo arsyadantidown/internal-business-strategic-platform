@@ -1,5 +1,8 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useCmsPartnershipStore } from '../stores/cms-partnership.store'
+import { useProductStore } from '~/modules/product/stores/product.store'
+import { usePortfolioStore } from '~/modules/portofolio/stores/portofolio.store'
+import { useCustomerStore } from '~/modules/customer/stores/customer.store'
 
 import type {
   CmsContentSaveAction,
@@ -133,19 +136,70 @@ export function useCmsPartnershipAdd() {
 
   const form = reactive<CmsPartnershipAddForm>(emptyForm())
   const errors = ref<CmsFormErrors>({})
-  const projectOptions = ref<CmsFilterOption[]>([])
   const customerOptions = ref<CmsFilterOption[]>([])
-  const productOptions = ref<CmsFilterOption[]>([])
+
   const isLoadingOptions = ref(false)
   const documentFile = ref<File | null>(null)
   const partnershipStore = useCmsPartnershipStore()
+  const productStore = useProductStore()
+  const portofolioStore = usePortfolioStore()
+  const customerStore = useCustomerStore()
+  const projectPage = ref(1)
 
-  onMounted(() => {
+  const endUserOptions = computed(() =>
+    customerStore.customerNames.map((name) => ({
+      label: name,
+      value: name
+    }))
+  )
+
+  const isLoadingCustomers = computed(() => customerStore.isLoadingNames)
+
+  watch(
+    () => form.initiative.projectName,
+    (newProjectId) => {
+      if (!newProjectId) return
+      const selectedProject = portofolioStore.projects.find((p) => p.id === newProjectId)
+      if (selectedProject?.client) {
+        form.initiative.endUserId = selectedProject.client
+      }
+    }
+  )
+
+  const loadProjectOptions = async (page = 1) => {
+    projectPage.value = page
+    await portofolioStore.fetchProjects({ page, page_size: 10 })
+  }
+
+  const projectOptions = computed(() =>
+    portofolioStore.projects.map((p) => ({
+      label: p.title,
+      value: p.id
+    }))
+  )
+
+  const projectTotalPages = computed(() => portofolioStore.totalPages || 1)
+  const isLoadingProjects = computed(() => portofolioStore.isLoading)
+
+  onMounted(async () => {
     if (partnershipStore.categories.length === 0) {
       partnershipStore.fetchCategories()
     }
+    if (productStore.allItems.length === 0) {
+      await productStore.fetchProducts()
+    }
+    if (customerStore.customerNames.length === 0) {
+      await customerStore.fetchCustomerNames()
+    }
+    await loadProjectOptions(1)
   })
 
+  const productOptions = computed(() =>
+    productStore.allItems.map((item) => ({
+      label: item.productName,
+      value: item.id
+    }))
+  )
   // Opsi dropdown Partner Category
   const partnerCategoryOptions = computed(() =>
     partnershipStore.categories.map((cat) => ({
@@ -451,10 +505,9 @@ export function useCmsPartnershipAdd() {
   return {
     form,
     errors,
-    projectOptions,
+
     customerOptions,
-    productOptions,
-    isLoadingOptions,
+
     documentFile,
     availablePartnerTypeOptions,
     registerStatusOptions,
@@ -484,6 +537,15 @@ export function useCmsPartnershipAdd() {
     partnerCategoryOptions,
     partnerTypeOptions,
     selectedPartnerTypeId,
-    isLoadingCategories: computed(() => partnershipStore.isLoadingCategories)
+    isLoadingCategories: computed(() => partnershipStore.isLoadingCategories),
+    productOptions,
+    isLoadingOptions: computed(() => productStore.isLoading),
+    projectOptions,
+    projectPage,
+    projectTotalPages,
+    isLoadingProjects,
+    loadProjectOptions,
+    endUserOptions,
+    isLoadingCustomers
   }
 }
