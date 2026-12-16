@@ -65,9 +65,10 @@ const currentUser = computed(() => {
       .join('') || 'U'
   return {
     fullName,
-    initials,
     email: u?.email || '',
-    roleId: u?.role_id || null
+    roleTitle: u?.role_name || 'No Role Assigned',
+    initials,
+    photoUrl: u?.photo_url || null
   }
 })
 
@@ -367,9 +368,15 @@ onUnmounted(() => {
             @click="toggleProfileDropdown"
           >
             <div
-              class="flex h-8.5 w-8.5 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white ring-2 ring-white/20 shadow-xs"
+              class="flex h-8.5 w-8.5 items-center justify-center overflow-hidden rounded-full bg-blue-600 text-xs font-bold text-white ring-2 ring-white/20 shadow-xs"
             >
-              {{ currentUser.initials }}
+              <img
+                v-if="currentUser.photoUrl"
+                :src="currentUser.photoUrl"
+                :alt="currentUser.fullName"
+                class="h-full w-full object-cover"
+              />
+              <span v-else>{{ currentUser.initials }}</span>
             </div>
             <div class="hidden sm:flex flex-col text-left">
               <span class="text-[13px] font-semibold text-white leading-tight">
