@@ -32,7 +32,8 @@ const currentUser = computed(() => {
     fullName,
     email: u?.email || '',
     roleTitle: u?.role_name || 'No Role Assigned',
-    initials
+    initials,
+    photoUrl: u?.photo_url || null
   }
 })
 
@@ -98,11 +99,17 @@ onUnmounted(() => {
           class="flex items-center gap-3 rounded-lg p-1.5 text-left transition-colors hover:bg-slate-50 cursor-pointer"
           @click="toggleDropdown"
         >
-          <!-- Avatar Inisial Bulat -->
+          <!-- Avatar Foto / Inisial Bulat -->
           <div
-            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white shadow-xs"
+            class="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-600 text-xs font-bold text-white shadow-xs"
           >
-            {{ currentUser.initials }}
+            <img
+              v-if="currentUser.photoUrl"
+              :src="currentUser.photoUrl"
+              :alt="currentUser.fullName"
+              class="h-full w-full object-cover"
+            />
+            <span v-else>{{ currentUser.initials }}</span>
           </div>
 
           <!-- Nama & Role -->
