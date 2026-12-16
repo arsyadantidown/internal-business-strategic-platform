@@ -5,6 +5,7 @@ import { cmsControlClass, cmsControlStateClass } from '../../utils/cmsForm'
 import { useCmsPortfolioAdd } from '../../composables/useCmsPortfolioAdd'
 import CmsFormField from './CmsFormField.vue'
 import CmsFormSection from './CmsFormSection.vue'
+import CmsProductPicker from './CmsProductPicker.vue'
 import CmsRichTextEditor from './CmsRichTextEditor.vue'
 import CmsUploadArea from './CmsUploadArea.vue'
 
@@ -137,13 +138,7 @@ const removeSupportingDocument = (index: number) => {
   supportingDocuments.value.splice(index, 1)
 }
 
-// Multi-select helper untuk chips/checkboxes (Product & Tech Stack IDs)
-const toggleProduct = (id: string) => {
-  const idx = form.product_ids.indexOf(id)
-  if (idx === -1) form.product_ids.push(id)
-  else form.product_ids.splice(idx, 1)
-}
-
+// Multi-select helper untuk chips/checkboxes (Tech Stack IDs)
 const toggleTechStack = (id: string) => {
   const idx = form.tech_stack_ids.indexOf(id)
   if (idx === -1) form.tech_stack_ids.push(id)
@@ -885,33 +880,10 @@ const selectYear = (yr: number) => {
               full
               hint="Click to select products delivered in this project"
             >
-              <div
-                class="flex flex-wrap gap-1.5 p-2 rounded-xl border border-slate-200 bg-slate-50/50 min-h-12"
-              >
-                <button
-                  v-for="prod in productOptions"
-                  :key="prod.value"
-                  type="button"
-                  class="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer"
-                  :class="
-                    form.product_ids.includes(prod.value)
-                      ? 'bg-blue-600 text-white shadow-xs'
-                      : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
-                  "
-                  @click="toggleProduct(prod.value)"
-                >
-                  <span>{{ prod.label }}</span>
-                  <UIcon
-                    :name="
-                      form.product_ids.includes(prod.value) ? 'i-lucide-check' : 'i-lucide-plus'
-                    "
-                    class="h-3 w-3"
-                  />
-                </button>
-                <span v-if="!productOptions.length" class="text-xs text-slate-400 p-1"
-                  >No products found.</span
-                >
-              </div>
+              <CmsProductPicker
+                v-model="form.product_ids"
+                :options="productOptions"
+              />
             </CmsFormField>
 
             <!-- Tech Stacks Selection -->
