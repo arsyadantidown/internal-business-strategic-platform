@@ -1,4 +1,6 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useCmsPartnershipStore } from '../stores/cms-partnership.store'
+
 import type {
   CmsContentSaveAction,
   CmsFilterOption,
@@ -136,28 +138,53 @@ export function useCmsPartnershipAdd() {
   const productOptions = ref<CmsFilterOption[]>([])
   const isLoadingOptions = ref(false)
   const documentFile = ref<File | null>(null)
+  const partnershipStore = useCmsPartnershipStore()
+
+  onMounted(() => {
+    if (partnershipStore.categories.length === 0) {
+      partnershipStore.fetchCategories()
+    }
+  })
+
+  // Opsi dropdown Partner Category
+  const partnerCategoryOptions = computed(() =>
+    partnershipStore.categories.map((cat) => ({
+      label: cat.name,
+      value: cat.name
+    }))
+  )
+
+  // Opsi dropdown Partner Type (terfilter berdasarkan category yang dipilih)
+  const partnerTypeOptions = computed(() => {
+    const selectedCat = partnershipStore.categories.find((cat) => cat.name === form.partnerCategory)
+    return (selectedCat?.partner_types || []).map((type) => ({
+      label: type.name,
+      value: type.name
+    }))
+  })
+
+  // UUID partner_type_id yang siap dikirim ke POST /api/v1/partnerships
+  const selectedPartnerTypeId = computed(() => {
+    const selectedCat = partnershipStore.categories.find((cat) => cat.name === form.partnerCategory)
+    const matchedType = selectedCat?.partner_types.find((type) => type.name === form.partnerType)
+    return matchedType?.id ?? ''
+  })
 
   const availablePartnerTypeOptions = computed<CmsFilterOption[]>(() => {
     const types = cmsPartnershipTypeMap[form.partnerCategory] ?? []
-    return types.map(value => ({ label: value, value }))
+    return types.map((value) => ({ label: value, value }))
   })
 
   const registerStatusOptions = computed<CmsFilterOption[]>(() =>
     getRegisterStatusOptions(form.partnerType)
   )
 
-  const showBusinessDescriptionField = computed(() =>
-    showBusinessDescription(form.partnerType)
-  )
+  const showBusinessDescriptionField = computed(() => showBusinessDescription(form.partnerType))
   const showProductDescriptionField = computed(() => showProductDescription(form.partnerType))
-  const showCoreSolutionCategoryField = computed(() =>
-    showCoreSolutionCategory(form.partnerType)
-  )
+  const showCoreSolutionCategoryField = computed(() => showCoreSolutionCategory(form.partnerType))
   const showPartnerLabelField = computed(() => showPartnerLabel(form.partnerType))
   const showSecondaryContactField = computed(() => showSecondaryContact(form.partnerType))
-  const showSecondaryCompanyNameField = computed(() =>
-    showSecondaryCompanyName(form.partnerType)
-  )
+  const showSecondaryCompanyNameField = computed(() => showSecondaryCompanyName(form.partnerType))
   const showInitiatives = computed(() => showInitiativesSection(form.partnerType))
 
   const primaryContactLabel = computed(() => getPrimaryContactLabel(form.partnerType))
@@ -195,7 +222,7 @@ export function useCmsPartnershipAdd() {
 
   const clearErrors = (fields: string[]) => {
     const current = errors.value
-    if (!fields.some(field => current[field])) return
+    if (!fields.some((field) => current[field])) return
     const next = { ...current }
     fields.forEach((field) => {
       if (next[field]) next[field] = undefined
@@ -236,7 +263,10 @@ export function useCmsPartnershipAdd() {
     if (!showInitiatives.value) resetInitiative()
 
     // "Partner With Distributor" is exclusive to Technology Partner.
-    if (form.registerStatus === 'Partner With Distributor' && !showSecondaryCompanyNameField.value) {
+    if (
+      form.registerStatus === 'Partner With Distributor' &&
+      !showSecondaryCompanyNameField.value
+    ) {
       form.registerStatus = ''
       clearError('registerStatus')
     }
@@ -356,9 +386,9 @@ export function useCmsPartnershipAdd() {
   const buildLegacyPayload = (action: CmsContentSaveAction): CmsPartnershipFormValues => ({
     title: form.companyBrand.trim() || form.companyLegalName.trim(),
     summary:
-      form.businessDescription.trim()
-      || form.productDescription.trim()
-      || form.coreSolutionCategory.trim(),
+      form.businessDescription.trim() ||
+      form.productDescription.trim() ||
+      form.coreSolutionCategory.trim(),
     status: action === 'publish' ? 'Published' : action === 'schedule' ? 'Scheduled' : 'Draft',
     author: form.author || cmsCurrentActor,
     featured: false,
@@ -450,6 +480,10 @@ export function useCmsPartnershipAdd() {
     handleDocument,
     removeDocument,
     validate,
-    submitPartnership
+    submitPartnership,
+    partnerCategoryOptions,
+    partnerTypeOptions,
+    selectedPartnerTypeId,
+    isLoadingCategories: computed(() => partnershipStore.isLoadingCategories)
   }
 }

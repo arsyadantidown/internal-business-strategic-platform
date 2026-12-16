@@ -5,7 +5,6 @@ import {
   cmsContractLeadOptions,
   cmsExclusivityStatusOptions,
   cmsNewRenewalOptions,
-  cmsPartnershipCategoryOptions,
   cmsYesNoOptions
 } from '../../data/partnership.data'
 import { cmsControlClass, cmsControlStateClass } from '../../utils/cmsForm'
@@ -51,7 +50,10 @@ const {
   handlePhoneInput,
   handleDocument,
   removeDocument,
-  submitPartnership
+  submitPartnership,
+  partnerCategoryOptions,
+  partnerTypeOptions,
+  isLoadingCategories
 } = useCmsPartnershipAdd()
 
 const sectionLinks = [
@@ -64,12 +66,12 @@ const sectionLinks = [
 ]
 
 const visibleSectionLinks = computed(() =>
-  sectionLinks.filter(section => section.id !== 'initiatives' || showInitiatives.value)
+  sectionLinks.filter((section) => section.id !== 'initiatives' || showInitiatives.value)
 )
 
 const openSections = reactive<Record<string, boolean>>(
   Object.fromEntries(
-    sectionLinks.map(section => [section.id, section.id === 'partner-classification'])
+    sectionLinks.map((section) => [section.id, section.id === 'partner-classification'])
   )
 )
 
@@ -123,16 +125,14 @@ const focusFirstError = async (nextErrors: CmsFormErrors) => {
   if (!errorFields.length) return
 
   const sectionIds = new Set(
-    errorFields
-      .map(field => errorSectionMap[field])
-      .filter((id): id is string => Boolean(id))
+    errorFields.map((field) => errorSectionMap[field]).filter((id): id is string => Boolean(id))
   )
 
   sectionIds.forEach((id) => {
     if (id in openSections) openSections[id] = true
   })
 
-  const firstField = errorFields.find(field => errorFieldMap[field])
+  const firstField = errorFields.find((field) => errorFieldMap[field])
   if (!firstField) return
 
   const targetId = errorFieldMap[firstField]
@@ -157,18 +157,23 @@ const handleSubmit = async (action: CmsContentSaveAction) => {
 onMounted(() => {
   document.querySelector('main')?.scrollTo({ top: 0 })
 })
+const onPrimaryPhoneInput = (event: Event) => {
+  handlePhoneInput(event, form.primaryContact)
+  clearError('primaryPhone')
+}
 </script>
 
 <template>
   <div class="flex flex-col gap-5 pb-10">
-    <header class="flex flex-col gap-4 border-b border-slate-200/80 pb-5 lg:flex-row lg:items-start lg:justify-between">
+    <header
+      class="flex flex-col gap-4 border-b border-slate-200/80 pb-5 lg:flex-row lg:items-start lg:justify-between"
+    >
       <div class="min-w-0">
-        <nav class="mb-2 flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-slate-400">
+        <nav
+          class="mb-2 flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-slate-400"
+        >
           <span>Content Management</span>
-          <UIcon
-            name="i-lucide-chevron-right"
-            class="h-3 w-3 shrink-0"
-          />
+          <UIcon name="i-lucide-chevron-right" class="h-3 w-3 shrink-0" />
           <button
             type="button"
             class="rounded-sm transition-colors hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/30 cursor-pointer"
@@ -176,10 +181,7 @@ onMounted(() => {
           >
             Partnership Content
           </button>
-          <UIcon
-            name="i-lucide-chevron-right"
-            class="h-3 w-3 shrink-0"
-          />
+          <UIcon name="i-lucide-chevron-right" class="h-3 w-3 shrink-0" />
           <span class="font-semibold text-slate-700">Add Partnership</span>
         </nav>
 
@@ -187,7 +189,8 @@ onMounted(() => {
           Add Partnership Content
         </h1>
         <p class="mt-1 max-w-2xl text-xs leading-5 text-slate-500">
-          Create a new partnership content with classification, contract, contacts, and supporting documents.
+          Create a new partnership content with classification, contract, contacts, and supporting
+          documents.
         </p>
       </div>
 
@@ -205,10 +208,7 @@ onMounted(() => {
           class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-xs transition-all hover:bg-slate-50 active:scale-95 cursor-pointer"
           @click="handleSubmit('draft')"
         >
-          <UIcon
-            name="i-lucide-file-pen-line"
-            class="h-3.5 w-3.5"
-          />
+          <UIcon name="i-lucide-file-pen-line" class="h-3.5 w-3.5" />
           Save as Draft
         </button>
 
@@ -217,10 +217,7 @@ onMounted(() => {
           class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-4 text-xs font-semibold text-white shadow-sm transition-all hover:bg-blue-700 active:scale-95 cursor-pointer"
           @click="handleSubmit('publish')"
         >
-          <UIcon
-            name="i-lucide-send"
-            class="h-3.5 w-3.5"
-          />
+          <UIcon name="i-lucide-send" class="h-3.5 w-3.5" />
           Publish Now
         </button>
       </div>
@@ -241,10 +238,7 @@ onMounted(() => {
             "
             @click="scrollToSection(section.id)"
           >
-            <UIcon
-              :name="section.icon"
-              class="h-3.5 w-3.5"
-            />
+            <UIcon :name="section.icon" class="h-3.5 w-3.5" />
             {{ section.label }}
           </button>
         </div>
@@ -270,10 +264,7 @@ onMounted(() => {
               "
               @click="scrollToSection(section.id)"
             >
-              <UIcon
-                :name="section.icon"
-                class="mt-0.5 h-3.5 w-3.5 shrink-0"
-              />
+              <UIcon :name="section.icon" class="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>{{ section.label }}</span>
             </button>
           </nav>
@@ -281,10 +272,7 @@ onMounted(() => {
       </aside>
 
       <div class="min-w-0 space-y-4 xl:col-span-10">
-        <div
-          id="partner-classification"
-          class="scroll-mt-4"
-        >
+        <div id="partner-classification" class="scroll-mt-4">
           <CmsFormSection
             v-model:open="openSections['partner-classification']"
             title="Partner Classification"
@@ -303,17 +291,15 @@ onMounted(() => {
                 id="add-partnership-category"
                 v-model="form.partnerCategory"
                 class="h-9"
+                :disabled="isLoadingCategories"
                 :class="[cmsControlClass, cmsControlStateClass(Boolean(errors.partnerCategory))]"
                 @change="handlePartnerCategoryChange"
               >
-                <option
-                  value=""
-                  disabled
-                >
-                  Select partner category
+                <option value="" disabled>
+                  {{ isLoadingCategories ? 'Loading categories...' : 'Select partner category' }}
                 </option>
                 <option
-                  v-for="option in cmsPartnershipCategoryOptions"
+                  v-for="option in partnerCategoryOptions"
                   :key="option.value"
                   :value="option.value"
                 >
@@ -332,7 +318,7 @@ onMounted(() => {
                 id="add-partnership-type"
                 v-model="form.partnerType"
                 class="h-9"
-                :disabled="!form.partnerCategory"
+                :disabled="!form.partnerCategory || isLoadingCategories"
                 :class="[
                   cmsControlClass,
                   cmsControlStateClass(Boolean(errors.partnerType)),
@@ -340,14 +326,9 @@ onMounted(() => {
                 ]"
                 @change="handlePartnerTypeChange"
               >
+                <option value="" disabled>Select partner type</option>
                 <option
-                  value=""
-                  disabled
-                >
-                  {{ form.partnerCategory ? 'Select partner type' : 'Select partner category first' }}
-                </option>
-                <option
-                  v-for="option in availablePartnerTypeOptions"
+                  v-for="option in partnerTypeOptions"
                   :key="option.value"
                   :value="option.value"
                 >
@@ -358,10 +339,7 @@ onMounted(() => {
           </CmsFormSection>
         </div>
 
-        <div
-          id="basic-info"
-          class="scroll-mt-4"
-        >
+        <div id="basic-info" class="scroll-mt-4">
           <CmsFormSection
             v-model:open="openSections['basic-info']"
             title="Basic Info"
@@ -384,7 +362,7 @@ onMounted(() => {
                 class="h-9"
                 :class="[cmsControlClass, cmsControlStateClass(Boolean(errors.companyBrand))]"
                 @input="clearError('companyBrand')"
-              >
+              />
             </CmsFormField>
 
             <CmsFormField
@@ -401,7 +379,7 @@ onMounted(() => {
                 class="h-9"
                 :class="[cmsControlClass, cmsControlStateClass(Boolean(errors.companyLegalName))]"
                 @input="clearError('companyLegalName')"
-              >
+              />
             </CmsFormField>
 
             <CmsFormField
@@ -417,7 +395,10 @@ onMounted(() => {
                 rows="3"
                 placeholder="Describe the partner business"
                 class="py-2"
-                :class="[cmsControlClass, cmsControlStateClass(Boolean(errors.businessDescription))]"
+                :class="[
+                  cmsControlClass,
+                  cmsControlStateClass(Boolean(errors.businessDescription))
+                ]"
                 @input="clearError('businessDescription')"
               />
             </CmsFormField>
@@ -453,15 +434,15 @@ onMounted(() => {
                 rows="3"
                 placeholder="Contoh: Cloud Database Management, AI & Machine Learning"
                 class="py-2"
-                :class="[cmsControlClass, cmsControlStateClass(Boolean(errors.coreSolutionCategory))]"
+                :class="[
+                  cmsControlClass,
+                  cmsControlStateClass(Boolean(errors.coreSolutionCategory))
+                ]"
                 @input="clearError('coreSolutionCategory')"
               />
             </CmsFormField>
 
-            <CmsFormField
-              label="City, Country"
-              html-for="add-partnership-city-country"
-            >
+            <CmsFormField label="City, Country" html-for="add-partnership-city-country">
               <input
                 id="add-partnership-city-country"
                 v-model="form.cityCountry"
@@ -469,13 +450,10 @@ onMounted(() => {
                 placeholder="e.g. Jakarta, Indonesia"
                 class="h-9"
                 :class="[cmsControlClass, cmsControlStateClass(false)]"
-              >
+              />
             </CmsFormField>
 
-            <CmsFormField
-              label="Website"
-              html-for="add-partnership-website"
-            >
+            <CmsFormField label="Website" html-for="add-partnership-website">
               <input
                 id="add-partnership-website"
                 v-model="form.website"
@@ -483,7 +461,7 @@ onMounted(() => {
                 placeholder="https://partner.com"
                 class="h-9"
                 :class="[cmsControlClass, cmsControlStateClass(false)]"
-              >
+              />
             </CmsFormField>
 
             <CmsFormField
@@ -500,13 +478,10 @@ onMounted(() => {
                 class="h-9"
                 :class="[cmsControlClass, cmsControlStateClass(Boolean(errors.partnerLabel))]"
                 @input="clearError('partnerLabel')"
-              >
+              />
             </CmsFormField>
 
-            <CmsFormField
-              label="Register Status"
-              html-for="add-partnership-register-status"
-            >
+            <CmsFormField label="Register Status" html-for="add-partnership-register-status">
               <select
                 id="add-partnership-register-status"
                 v-model="form.registerStatus"
@@ -514,12 +489,7 @@ onMounted(() => {
                 :class="[cmsControlClass, cmsControlStateClass(false)]"
                 @change="handleRegisterStatusChange"
               >
-                <option
-                  value=""
-                  disabled
-                >
-                  Select register status
-                </option>
+                <option value="" disabled>Select register status</option>
                 <option
                   v-for="option in registerStatusOptions"
                   :key="option.value"
@@ -532,10 +502,7 @@ onMounted(() => {
           </CmsFormSection>
         </div>
 
-        <div
-          id="contract"
-          class="scroll-mt-4"
-        >
+        <div id="contract" class="scroll-mt-4">
           <CmsFormSection
             v-model:open="openSections['contract']"
             title="Contract"
@@ -551,7 +518,7 @@ onMounted(() => {
                   type="checkbox"
                   class="mt-0.5 h-4 w-4 cursor-pointer rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                   @change="handleAutoRenewalChange"
-                >
+                />
                 <div>
                   <span class="text-xs font-semibold text-slate-800">
                     Auto Renewal / no fixed period
@@ -580,7 +547,7 @@ onMounted(() => {
                   isContractPeriodDisabled ? 'cursor-not-allowed bg-slate-50 text-slate-400' : ''
                 ]"
                 @input="clearError('startDate')"
-              >
+              />
             </CmsFormField>
 
             <CmsFormField
@@ -600,7 +567,7 @@ onMounted(() => {
                   isContractPeriodDisabled ? 'cursor-not-allowed bg-slate-50 text-slate-400' : ''
                 ]"
                 @input="clearError('endDate')"
-              >
+              />
             </CmsFormField>
 
             <div class="sm:col-span-2 -mt-1 flex flex-wrap items-center gap-1.5">
@@ -617,22 +584,14 @@ onMounted(() => {
               </button>
             </div>
 
-            <CmsFormField
-              label="New/Renewal"
-              html-for="add-partnership-new-renewal"
-            >
+            <CmsFormField label="New/Renewal" html-for="add-partnership-new-renewal">
               <select
                 id="add-partnership-new-renewal"
                 v-model="form.newRenewal"
                 class="h-9"
                 :class="[cmsControlClass, cmsControlStateClass(false)]"
               >
-                <option
-                  value=""
-                  disabled
-                >
-                  Select contract type
-                </option>
+                <option value="" disabled>Select contract type</option>
                 <option
                   v-for="option in cmsNewRenewalOptions"
                   :key="option.value"
@@ -643,22 +602,14 @@ onMounted(() => {
               </select>
             </CmsFormField>
 
-            <CmsFormField
-              label="Exclusivity Status"
-              html-for="add-partnership-exclusivity"
-            >
+            <CmsFormField label="Exclusivity Status" html-for="add-partnership-exclusivity">
               <select
                 id="add-partnership-exclusivity"
                 v-model="form.exclusivityStatus"
                 class="h-9"
                 :class="[cmsControlClass, cmsControlStateClass(false)]"
               >
-                <option
-                  value=""
-                  disabled
-                >
-                  Select exclusivity status
-                </option>
+                <option value="" disabled>Select exclusivity status</option>
                 <option
                   v-for="option in cmsExclusivityStatusOptions"
                   :key="option.value"
@@ -669,11 +620,7 @@ onMounted(() => {
               </select>
             </CmsFormField>
 
-            <CmsFormField
-              label="NDA"
-              html-for="add-partnership-nda"
-              full
-            >
+            <CmsFormField label="NDA" html-for="add-partnership-nda" full>
               <div class="flex h-9 items-center gap-4">
                 <label
                   v-for="option in cmsYesNoOptions"
@@ -686,7 +633,7 @@ onMounted(() => {
                     name="add-partnership-nda"
                     :value="option.value"
                     class="h-4 w-4 border-slate-300 text-blue-600 focus:ring-blue-500"
-                  >
+                  />
                   {{ option.label }}
                 </label>
               </div>
@@ -707,14 +654,10 @@ onMounted(() => {
                 class="h-9"
                 :class="[cmsControlClass, cmsControlStateClass(Boolean(errors.ndaLink))]"
                 @input="clearError('ndaLink')"
-              >
+              />
             </CmsFormField>
 
-            <CmsFormField
-              label="PKS"
-              html-for="add-partnership-pks"
-              full
-            >
+            <CmsFormField label="PKS" html-for="add-partnership-pks" full>
               <div class="flex h-9 items-center gap-4">
                 <label
                   v-for="option in cmsYesNoOptions"
@@ -727,7 +670,7 @@ onMounted(() => {
                     name="add-partnership-pks"
                     :value="option.value"
                     class="h-4 w-4 border-slate-300 text-blue-600 focus:ring-blue-500"
-                  >
+                  />
                   {{ option.label }}
                 </label>
               </div>
@@ -748,7 +691,7 @@ onMounted(() => {
                 class="h-9"
                 :class="[cmsControlClass, cmsControlStateClass(Boolean(errors.pksLink))]"
                 @input="clearError('pksLink')"
-              >
+              />
             </CmsFormField>
 
             <div class="sm:col-span-2">
@@ -772,9 +715,7 @@ onMounted(() => {
                 <div class="min-w-0">
                   <p
                     class="text-[11px] font-semibold"
-                    :class="
-                      documentationStatus.complete ? 'text-emerald-700' : 'text-amber-700'
-                    "
+                    :class="documentationStatus.complete ? 'text-emerald-700' : 'text-amber-700'"
                   >
                     {{
                       documentationStatus.complete
@@ -786,10 +727,7 @@ onMounted(() => {
                     v-if="!documentationStatus.complete"
                     class="mt-1 list-disc space-y-0.5 pl-4 text-[10px] text-amber-700"
                   >
-                    <li
-                      v-for="item in documentationStatus.missing"
-                      :key="item"
-                    >
+                    <li v-for="item in documentationStatus.missing" :key="item">
                       {{ item }}
                     </li>
                   </ul>
@@ -799,11 +737,7 @@ onMounted(() => {
           </CmsFormSection>
         </div>
 
-        <div
-          v-if="showInitiatives"
-          id="initiatives"
-          class="scroll-mt-4"
-        >
+        <div v-if="showInitiatives" id="initiatives" class="scroll-mt-4">
           <CmsFormSection
             v-model:open="openSections['initiatives']"
             title="Initiatives"
@@ -812,27 +746,17 @@ onMounted(() => {
             class="shadow-xs"
             collapsible
           >
-            <CmsFormField
-              label="Project Name"
-              html-for="add-partnership-project-name"
-            >
+            <CmsFormField label="Project Name" html-for="add-partnership-project-name">
               <select
                 id="add-partnership-project-name"
                 v-model="form.initiative.projectName"
                 class="h-9"
                 :class="[cmsControlClass, cmsControlStateClass(false)]"
               >
-                <option
-                  value=""
-                  disabled
-                >
+                <option value="" disabled>
                   {{ isLoadingOptions ? 'Loading projects...' : 'Select project' }}
                 </option>
-                <option
-                  v-for="option in projectOptions"
-                  :key="option.value"
-                  :value="option.value"
-                >
+                <option v-for="option in projectOptions" :key="option.value" :value="option.value">
                   {{ option.label }}
                 </option>
               </select>
@@ -850,48 +774,30 @@ onMounted(() => {
               />
             </CmsFormField>
 
-            <CmsFormField
-              label="End User"
-              html-for="add-partnership-end-user"
-            >
+            <CmsFormField label="End User" html-for="add-partnership-end-user">
               <select
                 id="add-partnership-end-user"
                 v-model="form.initiative.endUserId"
                 class="h-9"
                 :class="[cmsControlClass, cmsControlStateClass(false)]"
               >
-                <option
-                  value=""
-                  disabled
-                >
+                <option value="" disabled>
                   {{ isLoadingOptions ? 'Loading customers...' : 'Select end user' }}
                 </option>
-                <option
-                  v-for="option in customerOptions"
-                  :key="option.value"
-                  :value="option.value"
-                >
+                <option v-for="option in customerOptions" :key="option.value" :value="option.value">
                   {{ option.label }}
                 </option>
               </select>
             </CmsFormField>
 
-            <CmsFormField
-              label="Contract Lead"
-              html-for="add-partnership-contract-lead"
-            >
+            <CmsFormField label="Contract Lead" html-for="add-partnership-contract-lead">
               <select
                 id="add-partnership-contract-lead"
                 v-model="form.initiative.contractLead"
                 class="h-9"
                 :class="[cmsControlClass, cmsControlStateClass(false)]"
               >
-                <option
-                  value=""
-                  disabled
-                >
-                  Select contract lead
-                </option>
+                <option value="" disabled>Select contract lead</option>
                 <option
                   v-for="option in cmsContractLeadOptions"
                   :key="option.value"
@@ -904,10 +810,7 @@ onMounted(() => {
           </CmsFormSection>
         </div>
 
-        <div
-          id="contact"
-          class="scroll-mt-4"
-        >
+        <div id="contact" class="scroll-mt-4">
           <CmsFormSection
             v-model:open="openSections['contact']"
             title="Contact"
@@ -936,7 +839,7 @@ onMounted(() => {
                 class="h-9"
                 :class="[cmsControlClass, cmsControlStateClass(Boolean(errors.primaryName))]"
                 @input="clearError('primaryName')"
-              >
+              />
             </CmsFormField>
 
             <CmsFormField
@@ -950,13 +853,10 @@ onMounted(() => {
                 placeholder="e.g. Mr., Ms., Dr."
                 class="h-9"
                 :class="[cmsControlClass, cmsControlStateClass(false)]"
-              >
+              />
             </CmsFormField>
 
-            <CmsFormField
-              label="Position"
-              html-for="add-partnership-primary-position"
-            >
+            <CmsFormField label="Position" html-for="add-partnership-primary-position">
               <input
                 id="add-partnership-primary-position"
                 v-model="form.primaryContact.position"
@@ -964,7 +864,7 @@ onMounted(() => {
                 placeholder="Job title"
                 class="h-9"
                 :class="[cmsControlClass, cmsControlStateClass(false)]"
-              >
+              />
             </CmsFormField>
 
             <CmsFormField
@@ -981,8 +881,8 @@ onMounted(() => {
                 placeholder="0811-1001-001"
                 class="h-9"
                 :class="[cmsControlClass, cmsControlStateClass(Boolean(errors.primaryPhone))]"
-                @input="handlePhoneInput($event, form.primaryContact); clearError('primaryPhone')"
-              >
+                @input="onPrimaryPhoneInput"
+              />
             </CmsFormField>
 
             <CmsFormField
@@ -999,7 +899,7 @@ onMounted(() => {
                 class="h-9"
                 :class="[cmsControlClass, cmsControlStateClass(Boolean(errors.primaryEmail))]"
                 @input="clearError('primaryEmail')"
-              >
+              />
             </CmsFormField>
 
             <template v-if="showSecondaryContactField">
@@ -1009,10 +909,7 @@ onMounted(() => {
                 </h4>
               </div>
 
-              <CmsFormField
-                label="Name"
-                html-for="add-partnership-secondary-name"
-              >
+              <CmsFormField label="Name" html-for="add-partnership-secondary-name">
                 <input
                   id="add-partnership-secondary-name"
                   v-model="form.secondaryContact.name"
@@ -1020,7 +917,7 @@ onMounted(() => {
                   placeholder="Full name"
                   class="h-9"
                   :class="[cmsControlClass, cmsControlStateClass(false)]"
-                >
+                />
               </CmsFormField>
 
               <CmsFormField
@@ -1034,13 +931,10 @@ onMounted(() => {
                   placeholder="e.g. Mr., Ms., Dr."
                   class="h-9"
                   :class="[cmsControlClass, cmsControlStateClass(false)]"
-                >
+                />
               </CmsFormField>
 
-              <CmsFormField
-                label="Position"
-                html-for="add-partnership-secondary-position"
-              >
+              <CmsFormField label="Position" html-for="add-partnership-secondary-position">
                 <input
                   id="add-partnership-secondary-position"
                   v-model="form.secondaryContact.position"
@@ -1048,7 +942,7 @@ onMounted(() => {
                   placeholder="Job title"
                   class="h-9"
                   :class="[cmsControlClass, cmsControlStateClass(false)]"
-                >
+                />
               </CmsFormField>
 
               <CmsFormField
@@ -1063,13 +957,10 @@ onMounted(() => {
                   placeholder="Distributor company name"
                   class="h-9"
                   :class="[cmsControlClass, cmsControlStateClass(false)]"
-                >
+                />
               </CmsFormField>
 
-              <CmsFormField
-                label="Phone Number"
-                html-for="add-partnership-secondary-phone"
-              >
+              <CmsFormField label="Phone Number" html-for="add-partnership-secondary-phone">
                 <input
                   id="add-partnership-secondary-phone"
                   :value="form.secondaryContact.phone"
@@ -1079,13 +970,10 @@ onMounted(() => {
                   class="h-9"
                   :class="[cmsControlClass, cmsControlStateClass(false)]"
                   @input="handlePhoneInput($event, form.secondaryContact)"
-                >
+                />
               </CmsFormField>
 
-              <CmsFormField
-                label="Email"
-                html-for="add-partnership-secondary-email"
-              >
+              <CmsFormField label="Email" html-for="add-partnership-secondary-email">
                 <input
                   id="add-partnership-secondary-email"
                   v-model="form.secondaryContact.email"
@@ -1093,16 +981,13 @@ onMounted(() => {
                   placeholder="name@partner.com"
                   class="h-9"
                   :class="[cmsControlClass, cmsControlStateClass(false)]"
-                >
+                />
               </CmsFormField>
             </template>
           </CmsFormSection>
         </div>
 
-        <div
-          id="documents"
-          class="scroll-mt-4"
-        >
+        <div id="documents" class="scroll-mt-4">
           <CmsFormSection
             v-model:open="openSections['documents']"
             title="Documents"
@@ -1111,31 +996,23 @@ onMounted(() => {
             class="shadow-xs"
             collapsible
           >
-            <CmsFormField
-              label="Upload File"
-              full
-              hint="PDF, DOCX, XLSX, or image files"
-            >
+            <CmsFormField label="Upload File" full hint="PDF, DOCX, XLSX, or image files">
               <div
                 v-if="documentFile"
                 class="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 p-2.5"
               >
                 <div class="flex items-center gap-2">
-                  <UIcon
-                    name="i-lucide-file-text"
-                    class="h-5 w-5 text-rose-500"
-                  />
-                  <span class="truncate text-xs font-semibold text-slate-800">{{ documentFile.name }}</span>
+                  <UIcon name="i-lucide-file-text" class="h-5 w-5 text-rose-500" />
+                  <span class="truncate text-xs font-semibold text-slate-800">{{
+                    documentFile.name
+                  }}</span>
                 </div>
                 <button
                   type="button"
                   class="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
                   @click="removeDocument"
                 >
-                  <UIcon
-                    name="i-lucide-x"
-                    class="h-4 w-4"
-                  />
+                  <UIcon name="i-lucide-x" class="h-4 w-4" />
                 </button>
               </div>
               <CmsUploadArea
@@ -1161,14 +1038,10 @@ onMounted(() => {
                 placeholder="https://drive.google.com/..."
                 class="h-9"
                 :class="[cmsControlClass, cmsControlStateClass(false)]"
-              >
+              />
             </CmsFormField>
 
-            <CmsFormField
-              label="Notes"
-              html-for="add-partnership-notes"
-              full
-            >
+            <CmsFormField label="Notes" html-for="add-partnership-notes" full>
               <textarea
                 id="add-partnership-notes"
                 v-model="form.notes"
