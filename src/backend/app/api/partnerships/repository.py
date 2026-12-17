@@ -30,7 +30,11 @@ class PartnershipRepository:
             .where(Partnership.deleted_at.is_(None))
             .options(
                 selectinload(Partnership.partner),
-                selectinload(Partnership.partner_type),
+                selectinload(Partnership.partner_type).selectinload(
+                    PartnerType.partner_category
+                ),
+                selectinload(Partnership.contacts),
+                selectinload(Partnership.initiatives),
             )
         )
 
@@ -66,7 +70,9 @@ class PartnershipRepository:
             )
             .options(
                 selectinload(Partnership.partner),
-                selectinload(Partnership.partner_type),
+                selectinload(Partnership.partner_type).selectinload(
+                    PartnerType.partner_category
+                ),
                 selectinload(Partnership.contacts),
                 selectinload(Partnership.contract_periods),
                 selectinload(Partnership.documents),

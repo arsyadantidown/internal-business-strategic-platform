@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -35,6 +35,9 @@ def _required(max_length: int):
 
 class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+class ResponseModel(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
 
 RegisterStatus = Literal[
     "Need Renewal",
@@ -82,12 +85,6 @@ class PartnershipDocumentInput(StrictModel):
     document_type: DocumentType
     file_url: _optional(1000) = None
     notes: _optional() = None
-
-    @model_validator(mode="after")
-    def validate_document(self):
-        if not self.file_url:
-            raise ValueError("file_url wajib diisi untuk dokumen berbentuk link")
-        return self
 
 class PartnershipInitiativeInput(StrictModel):
     project_id: UUID
@@ -147,6 +144,111 @@ class PartnershipUpdateRequest(StrictModel):
     product: _optional() = None
 
     documents: list[PartnershipDocumentInput] | None = Field(
-    default=None,
-    max_length=100,
+        default=None,
+        max_length=100,
     )
+
+class PartnerCategoryResponse(ResponseModel):
+    id: UUID
+    code: str
+    name: str
+    description: str | None = None
+
+class PartnerTypeResponse(ResponseModel):
+    id: UUID
+    code: str
+    name: str
+    description: str | None = None
+
+class PartnerIdentityResponse(ResponseModel):
+    partner_category: PartnerCategoryResponse
+    partner_type: PartnerTypeResponse
+
+    company_brand: str
+    company_legal_name: str
+    business_description: str | None = None
+    core_solution_category: str | None = None
+    city: str | None = None
+    country: str | None = None
+    website: str | None = None
+    partner_label: str | None = None
+    product: str | None = None
+
+class PartnershipStatusResponse(ResponseModel):
+    register_status: RegisterStatus
+
+
+class ContractPeriodResponse(ResponseModel):
+    id: UUID
+    start_date: date
+    end_date: date
+    contract_type: ContractType
+    exclusivity_status: ExclusivityStatus
+
+class PartnershipDocumentResponse(ResponseModel):
+    id: UUID
+    document_type: DocumentType
+    file_name: str | None = None
+    file_url: str | None = None
+    mime_type: str | None = None
+    file_size: int | None = None
+    notes: str | None = None
+    uploaded_at: datetime
+
+class PartnershipContractResponse(ResponseModel):
+    periods: list[ContractPeriodResponse]
+    documents: list[PartnershipDocumentResponse]
+
+class PartnershipContactResponse(ResponseModel):
+    id: UUID
+    name: str
+    honorific: str | None = None
+    position: str | None = None
+    phone_number: str | None = None
+    email: str | None = None
+
+class PartnershipContactsResponse(ResponseModel):
+    primary: PartnershipContactResponse | None = None
+    secondary: PartnershipContactResponse | None = None
+
+
+class InitiativeProjectResponse(ResponseModel):
+    id: UUID
+    project_code: str
+    project_name: str
+
+class InitiativeProductResponse(ResponseModel):
+    id: UUID
+    product_name: str
+    product_description: str | None = None
+
+
+class InitiativeEndUserResponse(ResponseModel):
+    id: UUID
+    customer_name: str
+
+class PartnershipInitiativeResponse(ResponseModel):
+    id: UUID
+    project: InitiativeProjectResponse | None = None
+    product: InitiativeProductResponse | None = None
+    end_user: InitiativeEndUserResponse | None = None
+    contract_lead: ContractLead
+
+class PartnershipResourcesResponse(ResponseModel):
+    folder_link: str | None = None
+
+class PartnershipCompletionStatusResponse(ResponseModel):
+    status: Literal["COMPLETE", "INCOMPLETE"]
+    completed_fields: int
+    total_required_fields: int
+    missing_fields: list[str]
+
+class PartnershipDetailResponse(ResponseModel):
+    id: UUID
+    partner_identity: PartnerIdentityResponse
+    partnership_status: PartnershipStatusResponse
+    completion_status: PartnershipCompletionStatusResponse
+    contract: PartnershipContractResponse
+    contacts: PartnershipContactsResponse
+    initiatives: list[PartnershipInitiativeResponse]
+    resources: PartnershipResourcesResponse

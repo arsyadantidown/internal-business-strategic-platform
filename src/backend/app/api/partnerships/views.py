@@ -15,6 +15,7 @@ from app.core.responses import success_response
 from app.models.user_model import User
 from app.api.partnerships.schema import (
     PartnershipCreateRequest,
+    PartnershipDetailResponse,
     PartnershipUpdateRequest,
 )
 
@@ -129,6 +130,7 @@ async def get_partnerships(
                     if item.partner
                     else False
                 ),
+                "completion_status": use_case.get_completion_status(item),
             }
             for item in data
         ],
@@ -213,106 +215,11 @@ async def get_partnership_detail(
         get_partnership_use_case
     ),
 ):
-    item = await use_case.get_detail(partnership_id)
+    data = await use_case.get_detail(partnership_id)
 
     return success_response(
         message="Detail partnership berhasil diambil.",
-        data={
-            "id": str(item.id),
-            "partner_id": str(item.partner_id),
-            "partner": {
-                "id": str(item.partner.id),
-                "partner_name": item.partner.partner_name,
-                "is_active": item.partner.is_active,
-            },
-            "partner_type": {
-                "id": str(item.partner_type.id),
-                "code": item.partner_type.partner_type_code,
-                "name": item.partner_type.partner_type_name,
-            },
-            "company_brand": item.company_brand,
-            "company_legal_name": item.company_legal_name,
-            "city": item.city,
-            "country": item.country,
-            "website": item.website,
-            "folder_link": item.folder_link,
-            "register_status": item.register_status,
-            "business_description": item.business_description,
-            "core_solution_category": item.core_solution_category,
-            "partner_label": item.partner_label,
-            "product": item.product,
-            "contacts": [
-                {
-                    "id": str(contact.id),
-                    "contact_type": contact.contact_type,
-                    "name": contact.name,
-                    "honorific": contact.honorific,
-                    "position": contact.position,
-                    "phone_number": contact.phone_number,
-                    "email": contact.email,
-                }
-                for contact in item.contacts
-            ],
-            "contract_periods": [
-                {
-                    "id": str(period.id),
-                    "start_date": period.start_date.isoformat(),
-                    "end_date": period.end_date.isoformat(),
-                    "contract_type": period.contract_type,
-                    "exclusivity_status": period.exclusivity_status,
-                }
-                for period in item.contract_periods
-            ],
-            "documents": [
-                {
-                    "id": str(document.id),
-                    "document_type": document.document_type,
-                    "file_url": document.file_url,
-                    "file_name": document.file_name,
-                    "file_key": document.file_key,
-                    "mime_type": document.mime_type,
-                    "file_size": document.file_size,
-                    "notes": document.notes,
-                    "has_uploaded_file": bool(document.file_key),
-                    "uploaded_at": (
-                        document.uploaded_at.isoformat()
-                        if document.uploaded_at else None
-                    ),
-                    "uploaded_by": (
-                        str(document.uploaded_by)
-                        if document.uploaded_by else None
-                    ),
-                }
-                for document in item.documents
-            ],
-            "initiatives": [
-                {
-                    "id": str(initiative.id),
-                    "project_id": (
-                        str(initiative.project_id)
-                        if initiative.project_id else None
-                    ),
-                    "product_id": (
-                        str(initiative.product_id)
-                        if initiative.product_id else None
-                    ),
-                    "end_user_id": (
-                        str(initiative.end_user_id)
-                        if initiative.end_user_id else None
-                    ),
-                    "contract_lead": initiative.contract_lead,
-                }
-                for initiative in item.initiatives
-            ],
-            "created_at": item.created_at.isoformat(),
-            "updated_at": item.updated_at.isoformat(),
-            "created_by": (
-                str(item.created_by) if item.created_by else None
-            ),
-            "updated_by": (
-                str(item.updated_by) if item.updated_by else None
-            ),
-        },
+        data=data.model_dump(mode="json"),
     )
 
 @router.delete("/{partnership_id}")

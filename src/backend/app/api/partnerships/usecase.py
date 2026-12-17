@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from app.api.partnerships.repository import PartnershipRepository
 from app.api.partnerships.schema import (
     PartnershipCreateRequest,
+    PartnershipDetailResponse,
     PartnershipUpdateRequest,
 )
 from app.models.partnership_model import Partnership
@@ -36,6 +37,47 @@ ALLOWED_PARTNER_TYPES_BY_CATEGORY = {
         "EDUCATION_TALENT_PARTNER",
         "COMMUNITY_INDUSTRY_ASSOCIATION_PARTNER",
     },
+}
+
+REQUIRED_COMPLETION_FIELDS_BY_PARTNER_TYPE = {
+    "TECHNOLOGY_PARTNER": {
+        "business_description",
+        "core_solution_category",
+        "partner_label",
+    },
+    "IMPLEMENTATION_PARTNER": {
+        "business_description",
+        "core_solution_category",
+    },
+    "TECHNOLOGY_DISTRIBUTOR": {
+        "product",
+    },
+    "RND_PARTNER": {
+        "business_description",
+    },
+    "REFERRAL_PARTNER": {
+        "business_description",
+    },
+    "RESELLER_PARTNER": {
+        "business_description",
+    },
+    "SOLUTION_PARTNER": {
+        "business_description",
+    },
+    "CONSULTING_PARTNER": {
+        "business_description",
+    },
+    "EDUCATION_TALENT_PARTNER": {
+        "business_description",
+    },
+    "COMMUNITY_INDUSTRY_ASSOCIATION_PARTNER": {
+        "business_description",
+    },
+}
+
+PARTNER_TYPES_REQUIRING_INITIATIVES = {
+    "RESELLER_PARTNER",
+    "IMPLEMENTATION_PARTNER",
 }
 
 class PartnershipUseCase:
@@ -233,8 +275,142 @@ class PartnershipUseCase:
             include_inactive=include_inactive,
         )
 
-    async def get_detail(self, partnership_id: UUID):
-        return await self._get_or_404(partnership_id)
+    def _get_completion_status(self, partnership):
+        partner_type_code = partnership.partner_type.partner_type_code
+
+        required_fields = {
+            "partner_identity.partner_type": partner_type_code,
+            "partner_identity.company_brand": partnership.company_brand,
+            "partner_identity.company_legal_name": partnership.company_legal_name,
+            "contacts.primary.name": next(
+                (
+                    contact.name
+                    for contact in partnership.contacts
+                    if contact.contact_type == "PRIMARY"
+                ),
+                None,
+            ),
+        }
+
+        conditional_fields = (
+            REQUIRED_COMPLETION_FIELDS_BY_PARTNER_TYPE.get(
+                partner_type_code,
+                set(),
+            )
+        )
+
+        for field in conditional_fields:
+            required_fields[f"partner_identity.{field}"] = getattr(
+                partnership,
+                field,
+                None,
+            )
+
+        if partner_type_code in PARTNER_TYPES_REQUIRING_INITIATIVES:
+            required_fields["initiatives"] = (
+                len(partnership.initiatives) > 0
+            )
+
+        missing_fields = [
+            field
+            for field, value in required_fields.items()
+            if (
+                value is None
+                or (isinstance(value, str) and not value.strip())
+                or (field == "initiatives" and not value)
+            )
+        ]
+
+        total_required_fields = len(required_fields)
+        completed_fields = total_required_fields - len(missing_fields)
+    
+
+        return {
+            "status": (
+                "COMPLETE"
+                if not missing_fields
+                else "INCOMPLETE"
+            ),
+            "completed_fields": completed_fields,
+            "total_required_fields": total_required_fields,
+            "missing_fields": missing_fields,
+        }
+
+    def get_completion_status(self, partnership):
+        return self._get_completion_status(partnership)
+
+    async def get_detail(
+        self,
+        partnership_id: UUID,
+    ) -> PartnershipDetailResponse:
+        partnership = await self._get_or_404(partnership_id)
+
+        partner_type = partnership.partner_type
+        partner_category = partner_type.partner_category
+
+        contacts = {
+            contact.contact_type: contact
+            for contact in partnership.contacts
+        }
+
+        return PartnershipDetailResponse(
+            id=partnership.id,
+
+            partner_identity={
+                "partner_category": {
+                    "id": partner_category.id,
+                    "code": partner_category.partner_category_code,
+                    "name": partner_category.partner_category_name,
+                    "description": partner_category.partner_category_description,
+                },
+                "partner_type": {
+                    "id": partner_type.id,
+                    "code": partner_type.partner_type_code,
+                    "name": partner_type.partner_type_name,
+                    "description": partner_type.partner_type_description,
+                },
+                "company_brand": partnership.company_brand,
+                "company_legal_name": partnership.company_legal_name,
+                "business_description": partnership.business_description,
+                "core_solution_category": partnership.core_solution_category,
+                "city": partnership.city,
+                "country": partnership.country,
+                "website": partnership.website,
+                "partner_label": partnership.partner_label,
+                "product": partnership.product,
+            },
+
+            partnership_status={
+                "register_status": partnership.register_status,
+            },
+
+            completion_status=self._get_completion_status(partnership),
+
+            contract={
+                "periods": partnership.contract_periods,
+                "documents": partnership.documents,
+            },
+
+            contacts={
+                "primary": contacts.get("PRIMARY"),
+                "secondary": contacts.get("SECONDARY"),
+            },
+
+            initiatives=[
+                {
+                    "id": initiative.id,
+                    "project": initiative.project,
+                    "product": initiative.product,
+                    "end_user": initiative.end_user,
+                    "contract_lead": initiative.contract_lead,
+                }
+                for initiative in partnership.initiatives
+            ],
+
+            resources={
+                "folder_link": partnership.folder_link,
+            },
+        )
 
     async def update(
         self,
@@ -455,6 +631,3 @@ class PartnershipUseCase:
             )
 
         return partnership
-
-
-
