@@ -10,6 +10,7 @@ import {
 import { cmsControlClass, cmsControlStateClass } from '../../utils/cmsForm'
 import { scrollCmsSectionIntoView } from '../../utils/cmsScroll'
 import { useCmsPartnershipAdd } from '../../composables/useCmsPartnershipAdd'
+import CmsDocumentationStatusCard from './CmsDocumentationStatusCard.vue'
 import CmsFormField from './CmsFormField.vue'
 import CmsFormSection from './CmsFormSection.vue'
 import CmsProductPicker from './CmsProductPicker.vue'
@@ -152,7 +153,7 @@ const focusFirstError = async (nextErrors: CmsFormErrors) => {
 }
 
 const handleSubmit = async (action: CmsContentSaveAction) => {
-  if (!submitPartnership(action)) {
+  if (!(await submitPartnership(action))) {
     await focusFirstError(errors.value)
     return
   }
@@ -252,7 +253,7 @@ const onPrimaryPhoneInput = (event: Event) => {
     </div>
 
     <div class="grid grid-cols-1 gap-4 xl:grid-cols-12 xl:items-start">
-      <aside class="hidden xl:col-span-2 xl:block xl:sticky xl:top-4 xl:self-start">
+      <aside class="hidden space-y-3 xl:col-span-2 xl:block xl:sticky xl:top-4 xl:self-start">
         <div class="rounded-xl border border-slate-200/80 bg-white p-2 shadow-xs">
           <p class="px-2 pb-2 pt-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
             Form Sections
@@ -275,6 +276,8 @@ const onPrimaryPhoneInput = (event: Event) => {
             </button>
           </nav>
         </div>
+
+        <CmsDocumentationStatusCard :status="documentationStatus" />
       </aside>
 
       <div class="min-w-0 space-y-4 xl:col-span-10">
@@ -448,12 +451,23 @@ const onPrimaryPhoneInput = (event: Event) => {
               />
             </CmsFormField>
 
-            <CmsFormField label="City, Country" html-for="add-partnership-city-country">
+            <CmsFormField label="City" html-for="add-partnership-city">
               <input
-                id="add-partnership-city-country"
-                v-model="form.cityCountry"
+                id="add-partnership-city"
+                v-model="form.city"
                 type="text"
-                placeholder="e.g. Jakarta, Indonesia"
+                placeholder="e.g. Jakarta"
+                class="h-9"
+                :class="[cmsControlClass, cmsControlStateClass(false)]"
+              />
+            </CmsFormField>
+
+            <CmsFormField label="Country" html-for="add-partnership-country">
+              <input
+                id="add-partnership-country"
+                v-model="form.country"
+                type="text"
+                placeholder="e.g. Indonesia"
                 class="h-9"
                 :class="[cmsControlClass, cmsControlStateClass(false)]"
               />
@@ -646,7 +660,7 @@ const onPrimaryPhoneInput = (event: Event) => {
             </CmsFormField>
 
             <CmsFormField
-              v-if="form.nda === 'yes'"
+              v-if="form.nda === 'Yes'"
               label="Link NDA"
               html-for="add-partnership-nda-link"
               full
@@ -683,7 +697,7 @@ const onPrimaryPhoneInput = (event: Event) => {
             </CmsFormField>
 
             <CmsFormField
-              v-if="form.pks === 'yes'"
+              v-if="form.pks === 'Yes'"
               label="Link PKS"
               html-for="add-partnership-pks-link"
               full
@@ -699,47 +713,6 @@ const onPrimaryPhoneInput = (event: Event) => {
                 @input="clearError('pksLink')"
               />
             </CmsFormField>
-
-            <div class="sm:col-span-2">
-              <div
-                class="flex items-start gap-2 rounded-xl border p-2.5"
-                :class="
-                  documentationStatus.complete
-                    ? 'border-emerald-200 bg-emerald-50'
-                    : 'border-amber-200 bg-amber-50'
-                "
-              >
-                <UIcon
-                  :name="
-                    documentationStatus.complete
-                      ? 'i-lucide-circle-check'
-                      : 'i-lucide-triangle-alert'
-                  "
-                  class="mt-0.5 h-4 w-4 shrink-0"
-                  :class="documentationStatus.complete ? 'text-emerald-600' : 'text-amber-600'"
-                />
-                <div class="min-w-0">
-                  <p
-                    class="text-[11px] font-semibold"
-                    :class="documentationStatus.complete ? 'text-emerald-700' : 'text-amber-700'"
-                  >
-                    {{
-                      documentationStatus.complete
-                        ? 'Documentation Complete'
-                        : 'Documentation Incomplete'
-                    }}
-                  </p>
-                  <ul
-                    v-if="!documentationStatus.complete"
-                    class="mt-1 list-disc space-y-0.5 pl-4 text-[10px] text-amber-700"
-                  >
-                    <li v-for="item in documentationStatus.missing" :key="item">
-                      {{ item }}
-                    </li>
-                  </ul>
-                </div>
-              </div>
-            </div>
           </CmsFormSection>
         </div>
 

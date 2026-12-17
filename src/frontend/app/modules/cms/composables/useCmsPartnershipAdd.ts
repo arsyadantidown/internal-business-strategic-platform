@@ -5,6 +5,11 @@ import { usePortfolioStore } from '~/modules/portofolio/stores/portofolio.store'
 import { useCustomerStore } from '~/modules/customer/stores/customer.store'
 
 import type {
+  PartnershipCreatePayload,
+  PartnershipAgreementPayload
+} from '../types/cms-partnership.types'
+
+import type {
   CmsContentSaveAction,
   CmsFilterOption,
   CmsFormErrors,
@@ -55,7 +60,8 @@ export interface CmsPartnershipAddForm {
   productDescription: string
   coreSolutionCategory: string
   partnerLabel: string
-  cityCountry: string
+  city: string
+  country: string
   website: string
   registerStatus: string
   autoRenewal: boolean
@@ -101,7 +107,8 @@ const emptyForm = (): CmsPartnershipAddForm => ({
   productDescription: '',
   coreSolutionCategory: '',
   partnerLabel: '',
-  cityCountry: '',
+  city: '',
+  country: '',
   website: '',
   registerStatus: '',
   autoRenewal: false,
@@ -254,13 +261,13 @@ export function useCmsPartnershipAdd() {
     if (!form.autoRenewal && (!form.startDate || !form.endDate)) {
       missing.push('Contract period (Start/End Date)')
     }
-    if (form.nda === 'no' && form.pks === 'no') {
+    if (form.nda === 'No' && form.pks === 'No') {
       missing.push('NDA or PKS agreement')
     }
-    if (form.nda === 'yes' && !form.ndaLink.trim()) {
+    if (form.nda === 'Yes' && !form.ndaLink.trim()) {
       missing.push('NDA link')
     }
-    if (form.pks === 'yes' && !form.pksLink.trim()) {
+    if (form.pks === 'Yes' && !form.pksLink.trim()) {
       missing.push('PKS link')
     }
     if (!documentFile.value && !form.folderLink.trim()) {
@@ -368,7 +375,7 @@ export function useCmsPartnershipAdd() {
   watch(
     () => form.nda,
     (value) => {
-      if (value === 'yes') return
+      if (value === 'Yes') return
       form.ndaLink = ''
       clearErrors(['ndaLink'])
     }
@@ -377,7 +384,7 @@ export function useCmsPartnershipAdd() {
   watch(
     () => form.pks,
     (value) => {
-      if (value === 'yes') return
+      if (value === 'Yes') return
       form.pksLink = ''
       clearErrors(['pksLink'])
     }
@@ -451,7 +458,7 @@ export function useCmsPartnershipAdd() {
     category: (form.partnerCategory || 'Technology Partner') as CmsPartnershipCategory,
     partnerType: (form.partnerType || 'Strategic Partner') as CmsPartnerType,
     industry: '',
-    location: form.cityCountry,
+    location: [form.city, form.country].filter(Boolean).join(', '),
     website: form.website,
     expertise: [],
     solutions: [],
@@ -463,44 +470,130 @@ export function useCmsPartnershipAdd() {
     visibility: 'Internal'
   })
 
-  const submitPartnership = (action: CmsContentSaveAction, onSuccess?: () => void): boolean => {
-    if (!validate()) return false
+  const buildCreatePayload = (): PartnershipCreatePayload => {
+    const agreements: PartnershipAgreementPayload[] = []
+    if (form.nda === 'Yes') {
+      agreements.push({
+        agreement_type: 'NDA',
+        status: 'ACTIVE',
+        file_url: form.ndaLink?.trim() || null,
+        previous_agreement_id: null
+      })
+    }
+    if (form.pks === 'Yes') {
+      agreements.push({
+        agreement_type: 'PKS',
+        status: 'ACTIVE',
+        file_url: form.pksLink?.trim() || null,
+        previous_agreement_id: null
+      })
+    }
 
-    const created = createContent('partnership', buildLegacyPayload(action))
+    const contract_periods =
+      !form.autoRenewal && form.startDate && form.endDate
+        ? [
+            {
+              start_date: form.startDate,
+              end_date: form.endDate,
+              contract_type: (form.contractType || 'NEW') as 'NEW' | 'RENEWAL',
+              exclusivity_status: (form.exclusivityStatus || 'NON_EXCLUSIVE') as
+                | 'NON_EXCLUSIVE'
+                | 'PROJECT_BASED_EXCLUSIVITY',
+              previous_period_id: null
+            }
+          ]
+        : []
 
-    resetFilters()
-    setPage(1)
+    const initiatives =
+      showInitiatives.value && form.initiative.projectName && form.initiative.endUserId
+        ? [
+            {
+              project_id: form.initiative.projectName,
+              product_id: form.initiative.productIds[0] || null,
+              end_user_id: form.initiative.endUserId,
+              contract_lead: (form.initiative.contractLead || 'PARTNER') as 'PARTNER' | 'BANGUNINDO'
+            }
+          ]
+        : []
 
-    toast.add({
-      title: 'Partnership content created',
-      description: `"${created.title}" was ${saveActionPast[action]} successfully.`,
-      color: 'success'
-    })
-
-    resetForm()
-    onSuccess?.()
-    return true
-  }
-
-  const loadOptions = async () => {
-    isLoadingOptions.value = true
-    try {
-      const [projects, customers, products] = await Promise.all([
-        partnershipLookupApi.getProjects(),
-        partnershipLookupApi.getCustomers(),
-        partnershipLookupApi.getProducts()
-      ])
-      projectOptions.value = projects
-      customerOptions.value = customers
-      productOptions.value = products
-    } catch (err) {
-      console.error('Failed to load partnership options:', err)
-    } finally {
-      isLoadingOptions.value = false
+    return {
+      partner_type_id: selectedPartnerTypeId.value,
+      company_brand: form.companyBrand.trim(),
+      company_legal_name: form.companyLegalName.trim(),
+      city: form.city.trim() || null,
+      country: form.country.trim() || null,
+      website: form.website.trim() || null,
+      folder_link: form.folderLink.trim() || null,
+      register_status: form.registerStatus,
+      business_description: showBusinessDescriptionField.value
+        ? form.businessDescription.trim() || null
+        : null,
+      core_solution_category: showCoreSolutionCategoryField.value
+        ? form.coreSolutionCategory.trim() || null
+        : null,
+      partner_label: showPartnerLabelField.value ? form.partnerLabel.trim() || null : null,
+      product: showProductDescriptionField.value ? form.productDescription.trim() || null : null,
+      primary_contact: {
+        name: form.primaryContact.name.trim() || '-',
+        honorific: form.primaryContact.salutation.trim() || null,
+        position: form.primaryContact.position.trim() || null,
+        phone_number: form.primaryContact.phone.trim() || null,
+        email: form.primaryContact.email.trim() || null
+      },
+      secondary_contact:
+        showSecondaryContactField.value && form.secondaryContact.name.trim()
+          ? {
+              name: form.secondaryContact.name.trim(),
+              honorific: form.secondaryContact.salutation.trim() || null,
+              position: form.secondaryContact.position.trim() || null,
+              phone_number: form.secondaryContact.phone.trim() || null,
+              email: form.secondaryContact.email.trim() || null
+            }
+          : null,
+      contract_periods,
+      agreements,
+      documents: [],
+      initiatives
     }
   }
 
-  onMounted(loadOptions)
+  const isSubmitting = computed(() => partnershipStore.isCreating)
+
+  const submitPartnership = async (_action: CmsContentSaveAction) => {
+    if (!validate()) return false
+
+    if (!selectedPartnerTypeId.value) {
+      toast.add({
+        title: 'Validasi gagal',
+        description: 'Partner Type tidak valid atau belum dipilih.',
+        color: 'warning'
+      })
+      return false
+    }
+
+    try {
+      const payload = buildCreatePayload()
+      const res = await partnershipStore.createPartnership(payload)
+      toast.add({
+        title: 'Berhasil',
+        description: res?.message || 'Partnership berhasil dibuat.',
+        color: 'success'
+      })
+      return true
+    } catch (err: any) {
+      const detail =
+        err?.response?.data?.detail ||
+        err?.response?.data?.message ||
+        err?.message ||
+        'Gagal membuat partnership.'
+      toast.add({
+        title: 'Gagal menyimpan partnership',
+        description: typeof detail === 'string' ? detail : JSON.stringify(detail),
+        color: 'error'
+      })
+      return false
+    }
+  }
 
   return {
     form,
@@ -546,6 +639,7 @@ export function useCmsPartnershipAdd() {
     isLoadingProjects,
     loadProjectOptions,
     endUserOptions,
-    isLoadingCustomers
+    isLoadingCustomers,
+    isSubmitting
   }
 }

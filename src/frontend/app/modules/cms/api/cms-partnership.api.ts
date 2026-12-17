@@ -2,7 +2,9 @@ import { apiClient } from '~/api/client'
 import { ENDPOINTS } from '~/api/endpoints'
 import type {
   PartnershipCategoriesResponse,
-  PartnershipCategoryItem
+  PartnershipCategoryItem,
+  PartnershipCreatePayload,
+  PartnershipCreateResponse
 } from '../types/cms-partnership.types'
 
 export const cmsPartnershipApi = {
@@ -11,5 +13,12 @@ export const cmsPartnershipApi = {
       ENDPOINTS.PARTNERSHIPS.CATEGORIES
     )
     return response.data.data || []
+  },
+  async createPartnership(payload: PartnershipCreatePayload): Promise<PartnershipCreateResponse> {
+    const response = await apiClient.post<PartnershipCreateResponse>(
+      ENDPOINTS.PARTNERSHIPS.BASE,
+      payload
+    )
+    return response.data
   }
 }

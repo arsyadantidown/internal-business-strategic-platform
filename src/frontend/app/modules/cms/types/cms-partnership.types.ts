@@ -18,3 +18,60 @@ export interface PartnershipCategoriesResponse {
   message: string
   data: PartnershipCategoryItem[]
 }
+
+export interface PartnershipContactPayload {
+  name: string
+  honorific?: string | null
+  position?: string | null
+  phone_number?: string | null
+  email?: string | null
+}
+
+export interface PartnershipContractPeriodPayload {
+  start_date: string
+  end_date: string
+  contract_type: 'NEW' | 'RENEWAL'
+  exclusivity_status: 'NON_EXCLUSIVE' | 'PROJECT_BASED_EXCLUSIVITY'
+  previous_period_id?: string | null
+}
+
+export interface PartnershipAgreementPayload {
+  agreement_type: 'NDA' | 'PKS'
+  status: 'NOT_STARTED' | 'ACTIVE' | 'EXPIRED' | 'TERMINATED'
+  file_url?: string | null
+  previous_agreement_id?: string | null
+}
+
+export interface PartnershipInitiativePayload {
+  project_id: string
+  product_id?: string | null
+  end_user_id: string
+  contract_lead: 'PARTNER' | 'BANGUNINDO'
+}
+
+export interface PartnershipCreatePayload {
+  partner_type_id: string
+  company_brand: string
+  company_legal_name: string
+  city?: string | null
+  country?: string | null
+  website?: string | null
+  folder_link?: string | null
+  register_status: string
+  business_description?: string | null
+  core_solution_category?: string | null
+  partner_label?: string | null
+  product?: string | null
+  primary_contact: PartnershipContactPayload
+  secondary_contact?: PartnershipContactPayload | null
+  contract_periods: PartnershipContractPeriodPayload[]
+  agreements: PartnershipAgreementPayload[]
+  documents: never[]
+  initiatives: PartnershipInitiativePayload[]
+}
+
+export interface PartnershipCreateResponse {
+  success: boolean
+  message: string
+  data: any
+}
