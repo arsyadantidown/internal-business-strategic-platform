@@ -1,6 +1,10 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, File, UploadFile
+from app.api.partnerships.agreement_file_usecase import (
+    PartnershipDocumentFileUseCase,
+)
+from app.core.gcs import ObjectStorage, get_storage
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.auth.permissions import require_permission
@@ -20,6 +24,15 @@ def get_partnership_use_case(
     db: AsyncSession = Depends(get_db),
 ) -> PartnershipUseCase:
     return PartnershipUseCase(PartnershipRepository(db))
+
+def get_document_file_use_case(
+    db: AsyncSession = Depends(get_db),
+    storage: ObjectStorage = Depends(get_storage),
+) -> PartnershipDocumentFileUseCase:
+    return PartnershipDocumentFileUseCase(
+        PartnershipRepository(db),
+        storage,
+    )
 
 @router.get("/categories")
 async def get_partnership_categories(
@@ -121,6 +134,75 @@ async def get_partnerships(
         ],
     )
 
+@router.post("/{partnership_id}/documents/{document_id}/file")
+async def upload_document_file(
+    partnership_id: UUID,
+    document_id: UUID,
+    file: UploadFile = File(...),
+    current_user: User = Depends(
+        require_permission("partnership.manage")
+    ),
+    use_case: PartnershipDocumentFileUseCase = Depends(
+        get_document_file_use_case
+    ),
+):
+    data = await use_case.upload(
+        partnership_id,
+        document_id,
+        fileobj=file.file,
+        filename=file.filename,
+        declared_type=file.content_type,
+    )
+
+    return success_response(
+        message="File Document berhasil diunggah.",
+        data=data,
+    )
+
+
+@router.get("/{partnership_id}/documents/{document_id}/download")
+async def download_document_file(
+    partnership_id: UUID,
+    document_id: UUID,
+    current_user: User = Depends(
+        require_permission("partnership.view")
+    ),
+    use_case: PartnershipDocumentFileUseCase = Depends(
+        get_document_file_use_case
+    ),
+):
+    data = await use_case.download_link(
+        partnership_id,
+        document_id,
+    )
+
+    return success_response(
+        message="Link download Document berhasil dibuat.",
+        data=data,
+    )
+
+
+@router.delete("/{partnership_id}/documents/{document_id}/file")
+async def delete_document_file(
+    partnership_id: UUID,
+    document_id: UUID,
+    current_user: User = Depends(
+        require_permission("partnership.manage")
+    ),
+    use_case: PartnershipDocumentFileUseCase = Depends(
+        get_document_file_use_case
+    ),
+):
+    data = await use_case.delete_file(
+        partnership_id,
+        document_id,
+    )
+
+    return success_response(
+        message=data["message"],
+        data=None,
+    )
+
 @router.get("/{partnership_id}")
 async def get_partnership_detail(
     partnership_id: UUID,
@@ -174,10 +256,6 @@ async def get_partnership_detail(
             "contract_periods": [
                 {
                     "id": str(period.id),
-                    "previous_period_id": (
-                        str(period.previous_period_id)
-                        if period.previous_period_id else None
-                    ),
                     "start_date": period.start_date.isoformat(),
                     "end_date": period.end_date.isoformat(),
                     "contract_type": period.contract_type,
@@ -185,35 +263,17 @@ async def get_partnership_detail(
                 }
                 for period in item.contract_periods
             ],
-            "agreements": [
-                {
-                    "id": str(agreement.id),
-                    "previous_agreement_id": (
-                        str(agreement.previous_agreement_id)
-                        if agreement.previous_agreement_id else None
-                    ),
-                    "agreement_type": agreement.agreement_type,
-                    "status": agreement.status,
-                    "start_date": (
-                        agreement.start_date.isoformat()
-                        if agreement.start_date else None
-                    ),
-                    "end_date": (
-                        agreement.end_date.isoformat()
-                        if agreement.end_date else None
-                    ),
-                    "file_url": agreement.file_url,
-                }
-                for agreement in item.agreements
-            ],
             "documents": [
                 {
                     "id": str(document.id),
-                    "file_name": document.file_name,
+                    "document_type": document.document_type,
                     "file_url": document.file_url,
+                    "file_name": document.file_name,
+                    "file_key": document.file_key,
                     "mime_type": document.mime_type,
                     "file_size": document.file_size,
                     "notes": document.notes,
+                    "has_uploaded_file": bool(document.file_key),
                     "uploaded_at": (
                         document.uploaded_at.isoformat()
                         if document.uploaded_at else None

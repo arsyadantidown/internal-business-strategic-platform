@@ -3,7 +3,6 @@ from uuid import UUID
 
 from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import selectinload
 
 from app.api.partnerships.repository import PartnershipRepository
 from app.api.partnerships.schema import (
@@ -15,7 +14,6 @@ from app.models.partnership_contact_model import PartnershipContact
 from app.models.partnership_contract_period_model import (
     PartnershipContractPeriod,
 )
-from app.models.partnership_agreement_model import PartnershipAgreement
 from app.models.partnership_document_model import PartnershipDocument
 from app.models.partnership_initiative_model import PartnershipInitiative
 
@@ -192,14 +190,6 @@ class PartnershipUseCase:
                     detail="Contract Period awal harus bertipe NEW",
                 )
 
-        # Agreement baru tidak boleh menunjuk agreement sebelumnya.
-        for agreement in data.agreements:
-            if agreement.previous_agreement_id is not None:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Agreement awal tidak boleh memiliki previous_agreement_id",
-                )
-
         # Validasi Initiative.
         for initiative in data.initiatives:
             if not await self.repository.project_exists(
@@ -254,9 +244,14 @@ class PartnershipUseCase:
     ):
         partnership = await self._get_or_404(partnership_id)
 
-        update_data = data.model_dump(exclude_unset=True)
+        new_documents = data.documents or []
 
-        if not update_data:
+        update_data = data.model_dump(
+            exclude_unset=True,
+            exclude={"documents"},
+        )
+
+        if not update_data and not new_documents:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Tidak ada data yang diperbarui",
@@ -314,6 +309,17 @@ class PartnershipUseCase:
                     partnership.partner_type_id = value
                 else:
                     setattr(partnership, field, value)
+
+            if new_documents:
+                partnership.documents.extend(
+                    PartnershipDocument(
+                        document_type=document.document_type,
+                        file_url=document.file_url,
+                        notes=document.notes,
+                        uploaded_by=current_user_id,
+                    )
+                    for document in new_documents
+                )
 
             partnership.updated_by = current_user_id
 
@@ -415,23 +421,10 @@ class PartnershipUseCase:
                 for period in data.contract_periods
             ]
 
-            partnership.agreements = [
-                PartnershipAgreement(
-                    agreement_type=agreement.agreement_type,
-                    status=agreement.status,
-                    start_date=agreement.start_date,
-                    end_date=agreement.end_date,
-                    file_url=agreement.file_url,
-                )
-                for agreement in data.agreements
-            ]
-
             partnership.documents = [
                 PartnershipDocument(
-                    file_name=document.file_name,
+                    document_type=document.document_type,
                     file_url=document.file_url,
-                    mime_type=document.mime_type,
-                    file_size=document.file_size,
                     notes=document.notes,
                     uploaded_by=current_user_id,
                 )

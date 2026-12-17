@@ -47,20 +47,14 @@ RegisterStatus = Literal[
 ContractType = Literal["NEW", "RENEWAL"]
 
 ExclusivityStatus = Literal[
+    "EXCLUSIVE",
     "NON_EXCLUSIVE",
     "PROJECT_BASED_EXCLUSIVITY",
 ]
 
 ContactType = Literal["PRIMARY", "SECONDARY"]
 
-AgreementType = Literal["NDA", "PKS"]
-
-AgreementStatus = Literal[
-    "NOT_STARTED",
-    "ACTIVE",
-    "EXPIRED",
-    "TERMINATED",
-]
+DocumentType = Literal["NDA", "PKS"]
 
 ContractLead = Literal["PARTNER", "BANGUNINDO"]
 
@@ -76,46 +70,24 @@ class PartnershipContractPeriodInput(StrictModel):
     end_date: date
     contract_type: ContractType
     exclusivity_status: ExclusivityStatus
-    previous_period_id: UUID | None = None
 
     @model_validator(mode="after")
     def validate_period(self):
         if self.end_date <= self.start_date:
             raise ValueError("end_date harus setelah start_date")
 
-        if self.contract_type == "NEW" and self.previous_period_id is not None:
-            raise ValueError("Kontrak NEW tidak boleh memiliki previous_period_id")
-
-        if self.contract_type == "RENEWAL" and self.previous_period_id is None:
-            raise ValueError("Kontrak RENEWAL wajib memiliki previous_period_id")
-
-        return self
-
-class PartnershipAgreementInput(StrictModel):
-    agreement_type: AgreementType
-    status: AgreementStatus = "NOT_STARTED"
-    start_date: date | None = None
-    end_date: date | None = None
-    file_url: _optional(1000) = None
-    previous_agreement_id: UUID | None = None
-
-    @model_validator(mode="after")
-    def validate_agreement(self):
-        if (
-            self.start_date is not None
-            and self.end_date is not None
-            and self.end_date <= self.start_date
-        ):
-            raise ValueError("end_date harus setelah start_date")
-
         return self
 
 class PartnershipDocumentInput(StrictModel):
-    file_name: _required(255)
-    file_url: _required(1000)
-    mime_type: _optional(150) = None
-    file_size: int | None = Field(default=None, ge=0)
+    document_type: DocumentType
+    file_url: _optional(1000) = None
     notes: _optional() = None
+
+    @model_validator(mode="after")
+    def validate_document(self):
+        if not self.file_url:
+            raise ValueError("file_url wajib diisi untuk dokumen berbentuk link")
+        return self
 
 class PartnershipInitiativeInput(StrictModel):
     project_id: UUID
@@ -147,10 +119,6 @@ class PartnershipCreateRequest(StrictModel):
         default_factory=list,
         max_length=50,
     )
-    agreements: list[PartnershipAgreementInput] = Field(
-        default_factory=list,
-        max_length=20,
-    )
     documents: list[PartnershipDocumentInput] = Field(
         default_factory=list,
         max_length=100,
@@ -177,3 +145,8 @@ class PartnershipUpdateRequest(StrictModel):
     core_solution_category: _optional(150) = None
     partner_label: _optional(150) = None
     product: _optional() = None
+
+    documents: list[PartnershipDocumentInput] | None = Field(
+    default=None,
+    max_length=100,
+    )

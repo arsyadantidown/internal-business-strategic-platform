@@ -118,14 +118,6 @@ class Partnership(Base):
         lazy="raise",
     )
 
-    agreements = relationship(
-        "PartnershipAgreement",
-        back_populates="partnership",
-        cascade="all, delete-orphan",
-        order_by="PartnershipAgreement.agreement_type",
-        lazy="raise",
-    )
-
     documents = relationship(
         "PartnershipDocument",
         back_populates="partnership",
