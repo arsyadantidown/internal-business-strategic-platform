@@ -1,4 +1,7 @@
+import uuid
+
 from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import ARRAY, UUID, aggregate_order_by
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.customer_model import Customer
@@ -12,14 +15,21 @@ class CustomerRepository:
     def __init__(self, db: AsyncSession):
         self.db = db
 
-    async def get_distinct_values(self, column, search: str | None = None) -> list[str]:
+    async def get_distinct_values(
+        self, column, search: str | None = None
+    ) -> list[tuple[str, uuid.UUID]]:
         """Satu nilai per kelompok, memakai penulisan yang paling sering dipakai
         (seri: penulisan yang urut abjad lebih dulu). Hanya dari project yang belum dihapus."""
         key = _group_key(column).label("group_key")
         value = func.trim(column).label("value")
+        # id customer dari project terbaru yang memakai penulisan ini.
+        latest_id = func.array_agg(
+            aggregate_order_by(Customer.id, Customer.created_at.desc()),
+            type_=ARRAY(UUID(as_uuid=True)),
+        )[1].label("id")
 
         counted = (
-            select(key, value, func.count().label("total"))
+            select(key, value, latest_id, func.count().label("total"))
             .select_from(Customer)
             .join(Project, Project.id == Customer.project_id)
             .where(
@@ -38,6 +48,7 @@ class CustomerRepository:
         ranked = select(
             counted.c.group_key,
             counted.c.value,
+            counted.c.id,
             func.row_number()
             .over(
                 partition_by=counted.c.group_key,
@@ -47,14 +58,15 @@ class CustomerRepository:
         ).subquery()
 
         result = await self.db.execute(
-            select(ranked.c.value)
+            select(ranked.c.value, ranked.c.id)
             .where(ranked.c.rank == 1)
             .order_by(ranked.c.group_key.asc())
         )
-        return list(result.scalars().all())
+        return [(row.value, row.id) for row in result]
 
-    async def get_names(self, search: str | None = None) -> list[str]:
+    async def get_names(self, search: str | None = None) -> list[tuple[str, uuid.UUID]]:
         return await self.get_distinct_values(Customer.customer_name, search)
 
     async def get_locations(self) -> list[str]:
-        return await self.get_distinct_values(Customer.customer_location)
+        rows = await self.get_distinct_values(Customer.customer_location)
+        return [value for value, _ in rows]
