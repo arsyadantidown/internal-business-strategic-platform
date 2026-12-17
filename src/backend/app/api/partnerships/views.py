@@ -1,6 +1,7 @@
+from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi import APIRouter, Depends, File, Query, UploadFile
 from app.api.partnerships.agreement_file_usecase import (
     PartnershipDocumentFileUseCase,
 )
@@ -97,6 +98,9 @@ async def create_partnership(
 async def get_partnerships(
     search: str | None = None,
     include_inactive: bool = False,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(10, ge=1, le=100),
+    completion_status: Literal["COMPLETE", "INCOMPLETE"] | None = None,
     current_user: User = Depends(
         require_permission("partnership.view")
     ),
@@ -104,36 +108,42 @@ async def get_partnerships(
         get_partnership_use_case
     ),
 ):
-    data = await use_case.list_partnerships(
+    result = await use_case.list_partnerships(
         search=search,
         include_inactive=include_inactive,
+        page=page,
+        page_size=page_size,
+        completion_status=completion_status,
     )
 
     return success_response(
         message="Data partnership berhasil diambil.",
-        data=[
-            {
-                "id": str(item.id),
-                "partner_id": str(item.partner_id),
-                "company_brand": item.company_brand,
-                "company_legal_name": item.company_legal_name,
-                "partner_type": (
-                    item.partner_type.partner_type_name
-                    if item.partner_type
-                    else None
-                ),
-                "city": item.city,
-                "country": item.country,
-                "register_status": item.register_status,
-                "is_active": (
-                    item.partner.is_active
-                    if item.partner
-                    else False
-                ),
-                "completion_status": use_case.get_completion_status(item),
-            }
-            for item in data
-        ],
+        data={
+            "items": [
+                {
+                    "id": str(item["partnership"].id),
+                    "partner_id": str(item["partnership"].partner_id),
+                    "company_brand": item["partnership"].company_brand,
+                    "company_legal_name": item["partnership"].company_legal_name,
+                    "partner_type": (
+                        item["partnership"].partner_type.partner_type_name
+                        if item["partnership"].partner_type
+                        else None
+                    ),
+                    "city": item["partnership"].city,
+                    "country": item["partnership"].country,
+                    "register_status": item["partnership"].register_status,
+                    "is_active": (
+                        item["partnership"].partner.is_active
+                        if item["partnership"].partner
+                        else False
+                    ),
+                    "completion_status": item["completion_status"],
+                }
+                for item in result["items"]
+            ],
+            "pagination": result["pagination"],
+        },
     )
 
 @router.post("/{partnership_id}/documents/{document_id}/file")

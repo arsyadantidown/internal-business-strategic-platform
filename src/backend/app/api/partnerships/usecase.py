@@ -269,11 +269,48 @@ class PartnershipUseCase:
         self,
         search: str | None = None,
         include_inactive: bool = False,
+        page: int = 1,
+        page_size: int = 10,
+        completion_status: str | None = None,
     ):
-        return await self.repository.get_all(
+        partnerships = await self.repository.get_all(
             search=search,
             include_inactive=include_inactive,
         )
+
+        results = [
+            {
+                "partnership": partnership,
+                "completion_status": self._get_completion_status(
+                    partnership
+                ),
+            }
+            for partnership in partnerships
+        ]
+
+        if completion_status:
+            results = [
+                item
+                for item in results
+                if item["completion_status"]["status"] == completion_status
+            ]
+
+        total = len(results)
+
+        start = (page - 1) * page_size
+        end = start + page_size
+
+        return {
+            "items": results[start:end],
+            "pagination": {
+                "page": page,
+                "page_size": page_size,
+                "total": total,
+                "total_pages": (
+                    (total + page_size - 1) // page_size
+                ),
+            },
+        }
 
     def _get_completion_status(self, partnership):
         partner_type_code = partnership.partner_type.partner_type_code
