@@ -25,6 +25,13 @@ from app.models.project_tech_stack_model import ProjectTechStack
 from app.models.project_partner_model import ProjectPartner
 from app.models.project_success_metric_model import ProjectSuccessMetric
 from app.models.project_file_model import ProjectFile
+from app.models.partner_category_model import PartnerCategory
+from app.models.partner_type_model import PartnerType
+from app.models.partnership_model import Partnership
+from app.models.partnership_contact_model import PartnershipContact
+from app.models.partnership_contract_period_model import PartnershipContractPeriod
+from app.models.partnership_document_model import PartnershipDocument
+from app.models.partnership_initiative_model import PartnershipInitiative
 
 __all__ = [
     "Base",
@@ -54,4 +61,11 @@ __all__ = [
     "ProjectPartner",
     "ProjectSuccessMetric",
     "ProjectFile",
+    "PartnerCategory",
+    "PartnerType",
+    "Partnership",
+    "PartnershipContact",
+    "PartnershipContractPeriod",
+    "PartnershipDocument",
+    "PartnershipInitiative",
 ]
