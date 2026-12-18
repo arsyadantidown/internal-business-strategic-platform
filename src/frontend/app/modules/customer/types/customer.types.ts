@@ -1,4 +1,5 @@
 export interface CustomerNameItem {
+  id: string
   customer_name: string
 }
 
@@ -22,4 +23,9 @@ export interface CustomerLocationsResponse {
 
 export interface CustomerSearchParams {
   search?: string
+}
+
+export interface CustomerOption {
+  label: string
+  value: string
 }
