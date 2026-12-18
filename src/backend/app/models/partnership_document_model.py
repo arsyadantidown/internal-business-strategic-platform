@@ -2,9 +2,11 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
+    CheckConstraint,
     DateTime,
     ForeignKey,
     Index,
+    Integer,
     String,
     Text,
     func,
@@ -14,8 +16,24 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
 
+
 class PartnershipDocument(Base):
     __tablename__ = "partnership_documents"
+
+    __table_args__ = (
+        CheckConstraint(
+            "document_type IN ('NDA', 'PKS')",
+            name="ck_partnership_documents_type",
+        ),
+        CheckConstraint(
+            """
+            (file_url IS NOT NULL AND length(trim(file_url)) > 0)
+            OR
+            (file_key IS NOT NULL AND length(trim(file_key)) > 0)
+            """,
+            name="ck_partnership_documents_file_or_url",
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
@@ -28,16 +46,15 @@ class PartnershipDocument(Base):
         nullable=False,
     )
 
-    file_name: Mapped[str] = mapped_column(
-        String(255),
+    document_type: Mapped[str] = mapped_column(
+        String(10),
         nullable=False,
     )
-    file_url: Mapped[str] = mapped_column(
-        String(1000),
-        nullable=False,
-    )
+    file_name: Mapped[str | None] = mapped_column(String(255))
+    file_url: Mapped[str | None] = mapped_column(String(1000))
+    file_key: Mapped[str | None] = mapped_column(String(1000))
     mime_type: Mapped[str | None] = mapped_column(String(150))
-    file_size: Mapped[int | None] = mapped_column()
+    file_size: Mapped[int | None] = mapped_column(Integer)
     notes: Mapped[str | None] = mapped_column(Text)
 
     uploaded_at: Mapped[datetime] = mapped_column(
@@ -60,6 +77,7 @@ class PartnershipDocument(Base):
         foreign_keys=[uploaded_by],
         lazy="raise",
     )
+
 
 Index(
     "ix_partnership_documents_partnership_id",

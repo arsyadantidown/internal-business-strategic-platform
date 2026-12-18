@@ -28,13 +28,8 @@ class PartnershipContractPeriod(Base):
             name="ck_partnership_contract_periods_contract_type",
         ),
         CheckConstraint(
-            "exclusivity_status IN ('NON_EXCLUSIVE', 'PROJECT_BASED_EXCLUSIVITY')",
+            "exclusivity_status IN ('EXCLUSIVE', 'NON_EXCLUSIVE', 'PROJECT_BASED_EXCLUSIVITY')",
             name="ck_partnership_contract_periods_exclusivity_status",
-        ),
-        CheckConstraint(
-            "(contract_type = 'NEW' AND previous_period_id IS NULL) OR "
-            "(contract_type = 'RENEWAL' AND previous_period_id IS NOT NULL)",
-            name="ck_partnership_contract_periods_previous_period",
         ),
     )
 
@@ -47,10 +42,6 @@ class PartnershipContractPeriod(Base):
         UUID(as_uuid=True),
         ForeignKey("partnerships.id", ondelete="RESTRICT"),
         nullable=False,
-    )
-    previous_period_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey("partnership_contract_periods.id", ondelete="RESTRICT"),
     )
 
     start_date: Mapped[date] = mapped_column(Date, nullable=False)
@@ -81,19 +72,8 @@ class PartnershipContractPeriod(Base):
         back_populates="contract_periods",
         lazy="raise",
     )
-    previous_period = relationship(
-        "PartnershipContractPeriod",
-        remote_side="PartnershipContractPeriod.id",
-        foreign_keys=[previous_period_id],
-        lazy="raise",
-    )
 
 Index(
     "ix_partnership_contract_periods_partnership_id",
     PartnershipContractPeriod.partnership_id,
-)
-
-Index(
-    "ix_partnership_contract_periods_previous_period_id",
-    PartnershipContractPeriod.previous_period_id,
 )
