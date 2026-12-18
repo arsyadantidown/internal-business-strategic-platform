@@ -94,3 +94,8 @@ export interface PartnershipListResponse {
   data: PartnershipListItem[]
   meta: unknown | null
 }
+export interface PartnershipDeleteResponse {
+  success: boolean
+  message: string
+  data?: unknown
+}

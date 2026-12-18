@@ -435,7 +435,7 @@ export function useCmsContent(initialKind: CmsContentKind = 'portfolio') {
     addActivity({ kind, type, contentTitle: title, detail })
   }
 
-  const deleteContent = (kind: CmsContentKind, id: string): CmsContent | null => {
+  const deleteContent = async (kind: CmsContentKind, id: string): Promise<CmsContent | null> => {
     if (kind === 'portfolio') {
       const target = portfolioContents.value.find((content) => content.id === id)
       if (!target) return null
@@ -453,6 +453,7 @@ export function useCmsContent(initialKind: CmsContentKind = 'portfolio') {
     const target = partnershipContents.value.find((content) => content.id === id)
     if (!target) return null
 
+    await partnershipStore.deletePartnership(id)
     partnershipContents.value = partnershipContents.value.filter((content) => content.id !== id)
     addActivity({
       kind: 'partnership',

@@ -13,6 +13,7 @@ export const useCmsPartnershipStore = defineStore('cms-partnership', () => {
   const partnerships = ref<PartnershipListItem[]>([])
   const isLoadingPartnerships = ref(false)
   const isCreating = ref(false)
+  const isDeleting = ref(false)
 
   const createPartnership = async (payload: PartnershipCreatePayload) => {
     isCreating.value = true
@@ -40,6 +41,17 @@ export const useCmsPartnershipStore = defineStore('cms-partnership', () => {
     }
   }
 
+  const deletePartnership = async (id: string) => {
+    isDeleting.value = true
+    try {
+      const response = await cmsPartnershipApi.deletePartnership(id)
+      partnerships.value = partnerships.value.filter((item) => item.id !== id)
+      return response
+    } finally {
+      isDeleting.value = false
+    }
+  }
+
   return {
     isCreating,
     createPartnership,
@@ -48,6 +60,8 @@ export const useCmsPartnershipStore = defineStore('cms-partnership', () => {
     fetchCategories,
     partnerships,
     isLoadingPartnerships,
-    fetchPartnerships
+    fetchPartnerships,
+    isDeleting,
+    deletePartnership
   }
 })

@@ -188,7 +188,7 @@ const handleDeleteConfirm = async () => {
   }
   // 2. Jika partnership (masih lokal)
   else {
-    const deleted = deleteContent(target.kind, target.id)
+    const deleted = await deleteContent(target.kind, target.id)
     if (deleted) {
       toast.add({
         title: 'Content deleted',
