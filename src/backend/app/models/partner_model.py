@@ -26,7 +26,6 @@ class Partner(Base):
         server_default=text("true"),
     )
 
-
 Index(
     "uq_partners_partner_name_lower",
     func.lower(Partner.partner_name),
