@@ -63,6 +63,19 @@ const {
   isLoadingCustomers
 } = useCmsPartnershipAdd()
 
+const ndaFile = ref<File | null>(null)
+const pksFile = ref<File | null>(null)
+
+const handleAgreementFileChange = (event: Event, type: 'nda' | 'pks') => {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0] ?? null
+  if (type === 'nda') {
+    ndaFile.value = file
+  } else {
+    pksFile.value = file
+  }
+}
+
 const sectionLinks = [
   { id: 'partner-classification', label: 'Partner Classification', icon: 'i-lucide-tags' },
   { id: 'basic-info', label: 'Basic Info', icon: 'i-lucide-info' },
@@ -676,6 +689,35 @@ const onPrimaryPhoneInput = (event: Event) => {
                 @input="clearError('ndaLink')"
               />
             </CmsFormField>
+            <CmsFormField
+              v-if="form.nda === 'Yes'"
+              label="Upload File NDA"
+              html-for="add-partnership-nda-file"
+              full
+            >
+              <div class="flex flex-col gap-1.5">
+                <input
+                  id="add-partnership-nda-file"
+                  type="file"
+                  accept=".pdf,.doc,.docx"
+                  class="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-blue-700 hover:file:bg-blue-100 cursor-pointer"
+                  @change="handleAgreementFileChange($event, 'nda')"
+                />
+                <div
+                  v-if="ndaFile"
+                  class="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-700"
+                >
+                  <span class="truncate">{{ ndaFile.name }}</span>
+                  <button
+                    type="button"
+                    class="ml-2 text-rose-500 hover:text-rose-700 font-semibold cursor-pointer"
+                    @click="ndaFile = null"
+                  >
+                    Remove
+                  </button>
+                </div>
+              </div>
+            </CmsFormField>
 
             <CmsFormField label="PKS" html-for="add-partnership-pks" full>
               <div class="flex h-9 items-center gap-4">
@@ -712,6 +754,36 @@ const onPrimaryPhoneInput = (event: Event) => {
                 :class="[cmsControlClass, cmsControlStateClass(Boolean(errors.pksLink))]"
                 @input="clearError('pksLink')"
               />
+            </CmsFormField>
+
+            <CmsFormField
+              v-if="form.pks === 'Yes'"
+              label="Upload File PKS"
+              html-for="add-partnership-pks-file"
+              full
+            >
+              <div class="flex flex-col gap-1.5">
+                <input
+                  id="add-partnership-pks-file"
+                  type="file"
+                  accept=".pdf,.doc,.docx"
+                  class="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-blue-700 hover:file:bg-blue-100 cursor-pointer"
+                  @change="handleAgreementFileChange($event, 'pks')"
+                />
+                <div
+                  v-if="pksFile"
+                  class="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-700"
+                >
+                  <span class="truncate">{{ pksFile.name }}</span>
+                  <button
+                    type="button"
+                    class="ml-2 text-rose-500 hover:text-rose-700 font-semibold cursor-pointer"
+                    @click="pksFile = null"
+                  >
+                    Remove
+                  </button>
+                </div>
+              </div>
             </CmsFormField>
           </CmsFormSection>
         </div>
