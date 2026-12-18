@@ -92,7 +92,11 @@ const avatarClass = (name: string) => {
           <tr
             v-for="content in contents"
             :key="content.id"
-            class="transition-colors hover:bg-slate-50/70"
+            :class="
+              content.kind === 'partnership' && content.completionStatus === 'INCOMPLETE'
+                ? 'bg-rose-50/80 hover:bg-rose-100/70'
+                : 'hover:bg-slate-50/70'
+            "
           >
             <template v-if="content.kind === 'portfolio'">
               <!-- Content Title & Summary -->
