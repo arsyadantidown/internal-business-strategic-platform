@@ -3,11 +3,11 @@ from uuid import UUID
 
 from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import selectinload
 
 from app.api.partnerships.repository import PartnershipRepository
 from app.api.partnerships.schema import (
     PartnershipCreateRequest,
+    PartnershipDetailResponse,
     PartnershipUpdateRequest,
 )
 from app.models.partnership_model import Partnership
@@ -15,7 +15,6 @@ from app.models.partnership_contact_model import PartnershipContact
 from app.models.partnership_contract_period_model import (
     PartnershipContractPeriod,
 )
-from app.models.partnership_agreement_model import PartnershipAgreement
 from app.models.partnership_document_model import PartnershipDocument
 from app.models.partnership_initiative_model import PartnershipInitiative
 
@@ -38,6 +37,47 @@ ALLOWED_PARTNER_TYPES_BY_CATEGORY = {
         "EDUCATION_TALENT_PARTNER",
         "COMMUNITY_INDUSTRY_ASSOCIATION_PARTNER",
     },
+}
+
+REQUIRED_COMPLETION_FIELDS_BY_PARTNER_TYPE = {
+    "TECHNOLOGY_PARTNER": {
+        "business_description",
+        "core_solution_category",
+        "partner_label",
+    },
+    "IMPLEMENTATION_PARTNER": {
+        "business_description",
+        "core_solution_category",
+    },
+    "TECHNOLOGY_DISTRIBUTOR": {
+        "product",
+    },
+    "RND_PARTNER": {
+        "business_description",
+    },
+    "REFERRAL_PARTNER": {
+        "business_description",
+    },
+    "RESELLER_PARTNER": {
+        "business_description",
+    },
+    "SOLUTION_PARTNER": {
+        "business_description",
+    },
+    "CONSULTING_PARTNER": {
+        "business_description",
+    },
+    "EDUCATION_TALENT_PARTNER": {
+        "business_description",
+    },
+    "COMMUNITY_INDUSTRY_ASSOCIATION_PARTNER": {
+        "business_description",
+    },
+}
+
+PARTNER_TYPES_REQUIRING_INITIATIVES = {
+    "RESELLER_PARTNER",
+    "IMPLEMENTATION_PARTNER",
 }
 
 class PartnershipUseCase:
@@ -192,14 +232,6 @@ class PartnershipUseCase:
                     detail="Contract Period awal harus bertipe NEW",
                 )
 
-        # Agreement baru tidak boleh menunjuk agreement sebelumnya.
-        for agreement in data.agreements:
-            if agreement.previous_agreement_id is not None:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Agreement awal tidak boleh memiliki previous_agreement_id",
-                )
-
         # Validasi Initiative.
         for initiative in data.initiatives:
             if not await self.repository.project_exists(
@@ -237,14 +269,185 @@ class PartnershipUseCase:
         self,
         search: str | None = None,
         include_inactive: bool = False,
+        page: int = 1,
+        page_size: int = 10,
+        completion_status: str | None = None,
     ):
-        return await self.repository.get_all(
+        partnerships = await self.repository.get_all(
             search=search,
             include_inactive=include_inactive,
         )
 
-    async def get_detail(self, partnership_id: UUID):
-        return await self._get_or_404(partnership_id)
+        results = [
+            {
+                "partnership": partnership,
+                "completion_status": self._get_completion_status(
+                    partnership
+                ),
+            }
+            for partnership in partnerships
+        ]
+
+        if completion_status:
+            results = [
+                item
+                for item in results
+                if item["completion_status"]["status"] == completion_status
+            ]
+
+        total = len(results)
+
+        start = (page - 1) * page_size
+        end = start + page_size
+
+        return {
+            "items": results[start:end],
+            "pagination": {
+                "page": page,
+                "page_size": page_size,
+                "total": total,
+                "total_pages": (
+                    (total + page_size - 1) // page_size
+                ),
+            },
+        }
+
+    def _get_completion_status(self, partnership):
+        partner_type_code = partnership.partner_type.partner_type_code
+
+        required_fields = {
+            "partner_identity.partner_type": partner_type_code,
+            "partner_identity.company_brand": partnership.company_brand,
+            "partner_identity.company_legal_name": partnership.company_legal_name,
+            "contacts.primary.name": next(
+                (
+                    contact.name
+                    for contact in partnership.contacts
+                    if contact.contact_type == "PRIMARY"
+                ),
+                None,
+            ),
+        }
+
+        conditional_fields = (
+            REQUIRED_COMPLETION_FIELDS_BY_PARTNER_TYPE.get(
+                partner_type_code,
+                set(),
+            )
+        )
+
+        for field in conditional_fields:
+            required_fields[f"partner_identity.{field}"] = getattr(
+                partnership,
+                field,
+                None,
+            )
+
+        if partner_type_code in PARTNER_TYPES_REQUIRING_INITIATIVES:
+            required_fields["initiatives"] = (
+                len(partnership.initiatives) > 0
+            )
+
+        missing_fields = [
+            field
+            for field, value in required_fields.items()
+            if (
+                value is None
+                or (isinstance(value, str) and not value.strip())
+                or (field == "initiatives" and not value)
+            )
+        ]
+
+        total_required_fields = len(required_fields)
+        completed_fields = total_required_fields - len(missing_fields)
+    
+
+        return {
+            "status": (
+                "COMPLETE"
+                if not missing_fields
+                else "INCOMPLETE"
+            ),
+            "completed_fields": completed_fields,
+            "total_required_fields": total_required_fields,
+            "missing_fields": missing_fields,
+        }
+
+    def get_completion_status(self, partnership):
+        return self._get_completion_status(partnership)
+
+    async def get_detail(
+        self,
+        partnership_id: UUID,
+    ) -> PartnershipDetailResponse:
+        partnership = await self._get_or_404(partnership_id)
+
+        partner_type = partnership.partner_type
+        partner_category = partner_type.partner_category
+
+        contacts = {
+            contact.contact_type: contact
+            for contact in partnership.contacts
+        }
+
+        return PartnershipDetailResponse(
+            id=partnership.id,
+
+            partner_identity={
+                "partner_category": {
+                    "id": partner_category.id,
+                    "code": partner_category.partner_category_code,
+                    "name": partner_category.partner_category_name,
+                    "description": partner_category.partner_category_description,
+                },
+                "partner_type": {
+                    "id": partner_type.id,
+                    "code": partner_type.partner_type_code,
+                    "name": partner_type.partner_type_name,
+                    "description": partner_type.partner_type_description,
+                },
+                "company_brand": partnership.company_brand,
+                "company_legal_name": partnership.company_legal_name,
+                "business_description": partnership.business_description,
+                "core_solution_category": partnership.core_solution_category,
+                "city": partnership.city,
+                "country": partnership.country,
+                "website": partnership.website,
+                "partner_label": partnership.partner_label,
+                "product": partnership.product,
+            },
+
+            partnership_status={
+                "register_status": partnership.register_status,
+            },
+
+            completion_status=self._get_completion_status(partnership),
+
+            contract={
+                "periods": partnership.contract_periods,
+                "documents": partnership.documents,
+            },
+
+            contacts={
+                "primary": contacts.get("PRIMARY"),
+                "secondary": contacts.get("SECONDARY"),
+            },
+
+            initiatives=[
+                {
+                    "id": initiative.id,
+                    "project": initiative.project,
+                    "product": initiative.product,
+                    "end_user": initiative.end_user,
+                    "contract_lead": initiative.contract_lead,
+                }
+                for initiative in partnership.initiatives
+            ],
+
+            resources={
+                "folder_link": partnership.folder_link,
+            },
+        )
 
     async def update(
         self,
@@ -254,9 +457,14 @@ class PartnershipUseCase:
     ):
         partnership = await self._get_or_404(partnership_id)
 
-        update_data = data.model_dump(exclude_unset=True)
+        new_documents = data.documents or []
 
-        if not update_data:
+        update_data = data.model_dump(
+            exclude_unset=True,
+            exclude={"documents"},
+        )
+
+        if not update_data and not new_documents:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Tidak ada data yang diperbarui",
@@ -314,6 +522,17 @@ class PartnershipUseCase:
                     partnership.partner_type_id = value
                 else:
                     setattr(partnership, field, value)
+
+            if new_documents:
+                partnership.documents.extend(
+                    PartnershipDocument(
+                        document_type=document.document_type,
+                        file_url=document.file_url,
+                        notes=document.notes,
+                        uploaded_by=current_user_id,
+                    )
+                    for document in new_documents
+                )
 
             partnership.updated_by = current_user_id
 
@@ -415,23 +634,10 @@ class PartnershipUseCase:
                 for period in data.contract_periods
             ]
 
-            partnership.agreements = [
-                PartnershipAgreement(
-                    agreement_type=agreement.agreement_type,
-                    status=agreement.status,
-                    start_date=agreement.start_date,
-                    end_date=agreement.end_date,
-                    file_url=agreement.file_url,
-                )
-                for agreement in data.agreements
-            ]
-
             partnership.documents = [
                 PartnershipDocument(
-                    file_name=document.file_name,
+                    document_type=document.document_type,
                     file_url=document.file_url,
-                    mime_type=document.mime_type,
-                    file_size=document.file_size,
                     notes=document.notes,
                     uploaded_by=current_user_id,
                 )
@@ -462,6 +668,3 @@ class PartnershipUseCase:
             )
 
         return partnership
-
-
-

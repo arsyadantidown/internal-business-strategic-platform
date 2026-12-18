@@ -11,7 +11,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
 
@@ -50,6 +50,11 @@ class PartnerType(Base):
         nullable=False,
         default=True,
         server_default=text("true"),
+    )
+
+    partner_category = relationship(
+        "PartnerCategory",
+        lazy="raise",
     )
 
 Index(

@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -36,6 +36,9 @@ def _required(max_length: int):
 class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+class ResponseModel(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
 RegisterStatus = Literal[
     "Need Renewal",
     "Complete",
@@ -47,20 +50,14 @@ RegisterStatus = Literal[
 ContractType = Literal["NEW", "RENEWAL"]
 
 ExclusivityStatus = Literal[
+    "EXCLUSIVE",
     "NON_EXCLUSIVE",
     "PROJECT_BASED_EXCLUSIVITY",
 ]
 
 ContactType = Literal["PRIMARY", "SECONDARY"]
 
-AgreementType = Literal["NDA", "PKS"]
-
-AgreementStatus = Literal[
-    "NOT_STARTED",
-    "ACTIVE",
-    "EXPIRED",
-    "TERMINATED",
-]
+DocumentType = Literal["NDA", "PKS"]
 
 ContractLead = Literal["PARTNER", "BANGUNINDO"]
 
@@ -76,45 +73,17 @@ class PartnershipContractPeriodInput(StrictModel):
     end_date: date
     contract_type: ContractType
     exclusivity_status: ExclusivityStatus
-    previous_period_id: UUID | None = None
 
     @model_validator(mode="after")
     def validate_period(self):
         if self.end_date <= self.start_date:
             raise ValueError("end_date harus setelah start_date")
 
-        if self.contract_type == "NEW" and self.previous_period_id is not None:
-            raise ValueError("Kontrak NEW tidak boleh memiliki previous_period_id")
-
-        if self.contract_type == "RENEWAL" and self.previous_period_id is None:
-            raise ValueError("Kontrak RENEWAL wajib memiliki previous_period_id")
-
-        return self
-
-class PartnershipAgreementInput(StrictModel):
-    agreement_type: AgreementType
-    status: AgreementStatus = "NOT_STARTED"
-    start_date: date | None = None
-    end_date: date | None = None
-    file_url: _optional(1000) = None
-    previous_agreement_id: UUID | None = None
-
-    @model_validator(mode="after")
-    def validate_agreement(self):
-        if (
-            self.start_date is not None
-            and self.end_date is not None
-            and self.end_date <= self.start_date
-        ):
-            raise ValueError("end_date harus setelah start_date")
-
         return self
 
 class PartnershipDocumentInput(StrictModel):
-    file_name: _required(255)
-    file_url: _required(1000)
-    mime_type: _optional(150) = None
-    file_size: int | None = Field(default=None, ge=0)
+    document_type: DocumentType
+    file_url: _optional(1000) = None
     notes: _optional() = None
 
 class PartnershipInitiativeInput(StrictModel):
@@ -147,10 +116,6 @@ class PartnershipCreateRequest(StrictModel):
         default_factory=list,
         max_length=50,
     )
-    agreements: list[PartnershipAgreementInput] = Field(
-        default_factory=list,
-        max_length=20,
-    )
     documents: list[PartnershipDocumentInput] = Field(
         default_factory=list,
         max_length=100,
@@ -177,3 +142,113 @@ class PartnershipUpdateRequest(StrictModel):
     core_solution_category: _optional(150) = None
     partner_label: _optional(150) = None
     product: _optional() = None
+
+    documents: list[PartnershipDocumentInput] | None = Field(
+        default=None,
+        max_length=100,
+    )
+
+class PartnerCategoryResponse(ResponseModel):
+    id: UUID
+    code: str
+    name: str
+    description: str | None = None
+
+class PartnerTypeResponse(ResponseModel):
+    id: UUID
+    code: str
+    name: str
+    description: str | None = None
+
+class PartnerIdentityResponse(ResponseModel):
+    partner_category: PartnerCategoryResponse
+    partner_type: PartnerTypeResponse
+
+    company_brand: str
+    company_legal_name: str
+    business_description: str | None = None
+    core_solution_category: str | None = None
+    city: str | None = None
+    country: str | None = None
+    website: str | None = None
+    partner_label: str | None = None
+    product: str | None = None
+
+class PartnershipStatusResponse(ResponseModel):
+    register_status: RegisterStatus
+
+
+class ContractPeriodResponse(ResponseModel):
+    id: UUID
+    start_date: date
+    end_date: date
+    contract_type: ContractType
+    exclusivity_status: ExclusivityStatus
+
+class PartnershipDocumentResponse(ResponseModel):
+    id: UUID
+    document_type: DocumentType
+    file_name: str | None = None
+    file_url: str | None = None
+    mime_type: str | None = None
+    file_size: int | None = None
+    notes: str | None = None
+    uploaded_at: datetime
+
+class PartnershipContractResponse(ResponseModel):
+    periods: list[ContractPeriodResponse]
+    documents: list[PartnershipDocumentResponse]
+
+class PartnershipContactResponse(ResponseModel):
+    id: UUID
+    name: str
+    honorific: str | None = None
+    position: str | None = None
+    phone_number: str | None = None
+    email: str | None = None
+
+class PartnershipContactsResponse(ResponseModel):
+    primary: PartnershipContactResponse | None = None
+    secondary: PartnershipContactResponse | None = None
+
+
+class InitiativeProjectResponse(ResponseModel):
+    id: UUID
+    project_code: str
+    project_name: str
+
+class InitiativeProductResponse(ResponseModel):
+    id: UUID
+    product_name: str
+    product_description: str | None = None
+
+
+class InitiativeEndUserResponse(ResponseModel):
+    id: UUID
+    customer_name: str
+
+class PartnershipInitiativeResponse(ResponseModel):
+    id: UUID
+    project: InitiativeProjectResponse | None = None
+    product: InitiativeProductResponse | None = None
+    end_user: InitiativeEndUserResponse | None = None
+    contract_lead: ContractLead
+
+class PartnershipResourcesResponse(ResponseModel):
+    folder_link: str | None = None
+
+class PartnershipCompletionStatusResponse(ResponseModel):
+    status: Literal["COMPLETE", "INCOMPLETE"]
+    completed_fields: int
+    total_required_fields: int
+    missing_fields: list[str]
+
+class PartnershipDetailResponse(ResponseModel):
+    id: UUID
+    partner_identity: PartnerIdentityResponse
+    partnership_status: PartnershipStatusResponse
+    completion_status: PartnershipCompletionStatusResponse
+    contract: PartnershipContractResponse
+    contacts: PartnershipContactsResponse
+    initiatives: list[PartnershipInitiativeResponse]
+    resources: PartnershipResourcesResponse
