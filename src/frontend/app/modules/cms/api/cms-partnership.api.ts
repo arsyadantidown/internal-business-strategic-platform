@@ -7,7 +7,9 @@ import type {
   PartnershipCreateResponse,
   PartnershipListItem,
   PartnershipListResponse,
-  PartnershipDeleteResponse
+  PartnershipDeleteResponse,
+  PartnershipListParams,
+  PartnershipPagination
 } from '../types/cms-partnership.types'
 
 export const cmsPartnershipApi = {
@@ -24,9 +26,18 @@ export const cmsPartnershipApi = {
     )
     return response.data
   },
-  async getPartnerships(): Promise<PartnershipListItem[]> {
-    const response = await apiClient.get<PartnershipListResponse>(ENDPOINTS.PARTNERSHIPS.BASE)
-    return response.data.data || []
+  async getPartnerships(
+    params?: PartnershipListParams
+  ): Promise<{ items: PartnershipListItem[]; pagination: PartnershipPagination }> {
+    const response = await apiClient.get<PartnershipListResponse>(ENDPOINTS.PARTNERSHIPS.BASE, {
+      params
+    })
+    return (
+      response.data.data || {
+        items: [],
+        pagination: { page: 1, page_size: 10, total: 0, total_pages: 1 }
+      }
+    )
   },
   async deletePartnership(id: string): Promise<PartnershipDeleteResponse> {
     const response = await apiClient.delete<PartnershipDeleteResponse>(

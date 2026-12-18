@@ -105,7 +105,7 @@ const mapPartnershipToCmsContent = (item: PartnershipListItem): CmsPartnershipCo
     country: item.country || '-',
     registerStatus: item.register_status,
     activeStatus: item.is_active ? 'Active' : 'Inactive',
-    completionStatus: '-'
+    completionStatus: item.completion_status?.status === 'COMPLETE' ? 'Completed' : 'Incomplete'
   }
 }
 
@@ -148,7 +148,11 @@ export function useCmsContent(initialKind: CmsContentKind = 'portfolio') {
   }
 
   const loadPartnershipData = async () => {
-    await partnershipStore.fetchPartnerships()
+    await partnershipStore.fetchPartnerships({
+      page: currentPage.value,
+      page_size: pageSize.value,
+      search: filters.value.search.trim() || undefined
+    })
     partnershipContents.value = partnershipStore.partnerships.map(mapPartnershipToCmsContent)
   }
   // Sinkronisasi data dari portfolioStore ke local portfolioContents
@@ -255,18 +259,30 @@ export function useCmsContent(initialKind: CmsContentKind = 'portfolio') {
 
         const matchesActiveStatus =
           !filters.value.activeStatus || content.activeStatus === filters.value.activeStatus
-        return matchesSearch && matchesActiveStatus
+        const matchesCompletionStatus =
+          !filters.value.completionStatus ||
+          content.completionStatus === filters.value.completionStatus
+        return matchesSearch && matchesActiveStatus && matchesCompletionStatus
       })
       .sort((first, second) => second.updatedAt.localeCompare(first.updatedAt))
   })
 
-  const totalResults = computed(() => filteredContents.value.length)
+  const totalResults = computed(() =>
+    activeKind.value === 'partnership'
+      ? partnershipStore.partnershipPagination.total
+      : filteredContents.value.length
+  )
 
   const totalPages = computed(() =>
-    Math.max(1, Math.ceil(filteredContents.value.length / pageSize.value))
+    activeKind.value === 'partnership'
+      ? Math.max(1, partnershipStore.partnershipPagination.total_pages)
+      : Math.max(1, Math.ceil(filteredContents.value.length / pageSize.value))
   )
 
   const paginatedContents = computed(() => {
+    if (activeKind.value === 'partnership') {
+      return filteredContents.value
+    }
     const start = (currentPage.value - 1) * pageSize.value
     return filteredContents.value.slice(start, start + pageSize.value)
   })
@@ -477,11 +493,13 @@ export function useCmsContent(initialKind: CmsContentKind = 'portfolio') {
 
   const setPage = (page: number) => {
     currentPage.value = Math.min(Math.max(1, page), totalPages.value)
+    if (activeKind.value === 'partnership') loadPartnershipData()
   }
 
   const setPageSize = (size: number) => {
     pageSize.value = size
     currentPage.value = 1
+    if (activeKind.value === 'partnership') loadPartnershipData()
   }
 
   watch(

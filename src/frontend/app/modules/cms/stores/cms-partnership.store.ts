@@ -4,7 +4,9 @@ import { cmsPartnershipApi } from '../api/cms-partnership.api'
 import type {
   PartnershipCategoryItem,
   PartnershipCreatePayload,
-  PartnershipListItem
+  PartnershipListItem,
+  PartnershipListParams,
+  PartnershipPagination
 } from '../types/cms-partnership.types'
 
 export const useCmsPartnershipStore = defineStore('cms-partnership', () => {
@@ -14,6 +16,13 @@ export const useCmsPartnershipStore = defineStore('cms-partnership', () => {
   const isLoadingPartnerships = ref(false)
   const isCreating = ref(false)
   const isDeleting = ref(false)
+
+  const partnershipPagination = ref<PartnershipPagination>({
+    page: 1,
+    page_size: 10,
+    total: 0,
+    total_pages: 1
+  })
 
   const createPartnership = async (payload: PartnershipCreatePayload) => {
     isCreating.value = true
@@ -32,10 +41,12 @@ export const useCmsPartnershipStore = defineStore('cms-partnership', () => {
       isLoadingCategories.value = false
     }
   }
-  const fetchPartnerships = async () => {
+  const fetchPartnerships = async (params?: PartnershipListParams) => {
     isLoadingPartnerships.value = true
     try {
-      partnerships.value = await cmsPartnershipApi.getPartnerships()
+      const result = await cmsPartnershipApi.getPartnerships(params)
+      partnerships.value = result.items
+      partnershipPagination.value = result.pagination
     } finally {
       isLoadingPartnerships.value = false
     }
@@ -62,6 +73,7 @@ export const useCmsPartnershipStore = defineStore('cms-partnership', () => {
     isLoadingPartnerships,
     fetchPartnerships,
     isDeleting,
-    deletePartnership
+    deletePartnership,
+    partnershipPagination
   }
 })

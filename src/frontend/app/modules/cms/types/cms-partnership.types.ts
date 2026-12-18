@@ -76,6 +76,26 @@ export interface PartnershipCreateResponse {
   data: any
 }
 
+export interface PartnershipCompletionStatus {
+  status: 'COMPLETE' | 'INCOMPLETE' | string
+  completed_fields: number
+  total_required_fields: number
+  missing_fields: string[]
+}
+
+export interface PartnershipPagination {
+  page: number
+  page_size: number
+  total: number
+  total_pages: number
+}
+
+export interface PartnershipListParams {
+  page?: number
+  page_size?: number
+  search?: string
+}
+
 export interface PartnershipListItem {
   id: string
   partner_id: string
@@ -86,12 +106,16 @@ export interface PartnershipListItem {
   country: string | null
   register_status: string
   is_active: boolean
+  completion_status?: PartnershipCompletionStatus
 }
 
 export interface PartnershipListResponse {
   success: boolean
   message: string
-  data: PartnershipListItem[]
+  data: {
+    items: PartnershipListItem[]
+    pagination: PartnershipPagination
+  }
   meta: unknown | null
 }
 export interface PartnershipDeleteResponse {
