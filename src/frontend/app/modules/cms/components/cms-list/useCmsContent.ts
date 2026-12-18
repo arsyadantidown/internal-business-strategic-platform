@@ -16,6 +16,8 @@ import { isCmsScheduleDue } from '../../utils/cmsFormat'
 import { useCmsAuditTrail } from '../../composables/useCmsAuditTrail'
 import { usePortfolioStore } from '~/modules/portofolio/stores/portofolio.store'
 import type { ProjectItem } from '~/modules/portofolio/types/types'
+import { useCmsPartnershipStore } from '../../stores/cms-partnership.store'
+import type { PartnershipListItem } from '../../types/cms-partnership.types'
 
 const STORAGE_KEY = 'ibsp:cms-content:v3'
 const SCHEDULE_INTERVAL_MS = 60_000
@@ -71,11 +73,48 @@ const mapProjectToCmsPortfolio = (project: ProjectItem): CmsPortfolioContent => 
   }
 }
 
+const mapPartnershipToCmsContent = (item: PartnershipListItem): CmsPartnershipContent => {
+  return {
+    id: item.id,
+    kind: 'partnership',
+    title: item.company_brand,
+    summary: item.company_legal_name,
+    status: 'Published',
+    author: '-',
+    featured: false,
+    publishedAt: null,
+    scheduledAt: null,
+    createdAt: '',
+    updatedAt: '',
+    category: 'Technology Partner',
+    partnerType: item.partner_type as any,
+    industry: '-',
+    location: [item.city, item.country].filter(Boolean).join(', ') || '-',
+    website: '',
+    expertise: [],
+    solutions: [],
+    overview: '',
+    collaborationScope: '',
+    benefits: [],
+    logo: '',
+    relatedPortfolio: [],
+    visibility: 'Internal',
+    companyBrand: item.company_brand,
+    companyLegalName: item.company_legal_name,
+    city: item.city || '-',
+    country: item.country || '-',
+    registerStatus: item.register_status,
+    activeStatus: item.is_active ? 'Active' : 'Inactive',
+    completionStatus: '-'
+  }
+}
+
 export function useCmsContent(initialKind: CmsContentKind = 'portfolio') {
   const portfolioStore = usePortfolioStore()
+  const partnershipStore = useCmsPartnershipStore()
   const activeKind = ref<CmsContentKind>(initialKind)
   const portfolioContents = ref<CmsPortfolioContent[]>([])
-  const partnershipContents = ref<CmsPartnershipContent[]>(clonePartnershipContents())
+  const partnershipContents = ref<CmsPartnershipContent[]>([])
   const { activities, addActivity } = useCmsAuditTrail()
   const filters = ref<CmsFilters>(createCmsFilters())
   const currentPage = ref(1)
@@ -108,6 +147,10 @@ export function useCmsContent(initialKind: CmsContentKind = 'portfolio') {
     })
   }
 
+  const loadPartnershipData = async () => {
+    await partnershipStore.fetchPartnerships()
+    partnershipContents.value = partnershipStore.partnerships.map(mapPartnershipToCmsContent)
+  }
   // Sinkronisasi data dari portfolioStore ke local portfolioContents
   watch(
     () => portfolioStore.projects,
@@ -194,20 +237,25 @@ export function useCmsContent(initialKind: CmsContentKind = 'portfolio') {
                 content.serviceType
               ]
             : [
-                content.title,
-                content.summary,
-                content.website,
-                content.industry,
-                content.location,
-                content.category,
-                content.partnerType
+                content.companyBrand,
+                content.companyLegalName,
+                content.partnerType,
+                content.city,
+                content.country,
+                content.registerStatus
               ]
 
         const matchesSearch =
           !keyword || searchable.some((value) => (value || '').toLowerCase().includes(keyword))
 
-        const matchesStatus = !filters.value.status || content.status === filters.value.status
-        return matchesSearch && matchesStatus
+        if (content.kind === 'portfolio') {
+          const matchesStatus = !filters.value.status || content.status === filters.value.status
+          return matchesSearch && matchesStatus
+        }
+
+        const matchesActiveStatus =
+          !filters.value.activeStatus || content.activeStatus === filters.value.activeStatus
+        return matchesSearch && matchesActiveStatus
       })
       .sort((first, second) => second.updatedAt.localeCompare(first.updatedAt))
   })
@@ -421,7 +469,9 @@ export function useCmsContent(initialKind: CmsContentKind = 'portfolio') {
 
   const resetFilters = () => {
     filters.value = createCmsFilters()
-    loadPortfolioData()
+    if (activeKind.value === 'portfolio') {
+      loadPortfolioData()
+    }
   }
 
   const setPage = (page: number) => {
@@ -441,6 +491,13 @@ export function useCmsContent(initialKind: CmsContentKind = 'portfolio') {
     { deep: true }
   )
 
+  watch(activeKind, (kind) => {
+    if (kind === 'portfolio') {
+      loadPortfolioData()
+    } else {
+      loadPartnershipData()
+    }
+  })
   // Watcher filters: debounce untuk search, dan trigger loadPortfolioData saat filter dropdown berubah
   let searchDebounceTimer: ReturnType<typeof setTimeout> | undefined
   watch(
@@ -539,25 +596,10 @@ export function useCmsContent(initialKind: CmsContentKind = 'portfolio') {
   }
 
   onMounted(() => {
-    // Ambil data project nyata dari backend
-    loadPortfolioData()
-
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY)
-      if (raw) {
-        const parsed = JSON.parse(raw) as {
-          partnershipContents?: CmsPartnershipContent[]
-        }
-        if (Array.isArray(parsed.partnershipContents)) {
-          partnershipContents.value = parsed.partnershipContents.map(normalizeContent)
-        }
-      }
-    } catch {
-      // Keep seeded data
-    } finally {
-      isHydrated.value = true
-      applyDueSchedules()
-      scheduleTimer = setInterval(applyDueSchedules, SCHEDULE_INTERVAL_MS)
+    if (activeKind.value === 'portfolio') {
+      loadPortfolioData()
+    } else {
+      loadPartnershipData()
     }
   })
 
@@ -582,7 +624,11 @@ export function useCmsContent(initialKind: CmsContentKind = 'portfolio') {
     totalPages,
     startItem,
     endItem,
-    isLoading: computed(() => portfolioStore.isLoading),
+    isLoading: computed(() =>
+      activeKind.value === 'portfolio'
+        ? portfolioStore.isLoading
+        : partnershipStore.isLoadingPartnerships
+    ),
     createContent,
     updateContent,
     deleteContent,

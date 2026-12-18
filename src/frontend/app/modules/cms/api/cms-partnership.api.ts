@@ -4,7 +4,9 @@ import type {
   PartnershipCategoriesResponse,
   PartnershipCategoryItem,
   PartnershipCreatePayload,
-  PartnershipCreateResponse
+  PartnershipCreateResponse,
+  PartnershipListItem,
+  PartnershipListResponse
 } from '../types/cms-partnership.types'
 
 export const cmsPartnershipApi = {
@@ -20,5 +22,9 @@ export const cmsPartnershipApi = {
       payload
     )
     return response.data
+  },
+  async getPartnerships(): Promise<PartnershipListItem[]> {
+    const response = await apiClient.get<PartnershipListResponse>(ENDPOINTS.PARTNERSHIPS.BASE)
+    return response.data.data || []
   }
 }

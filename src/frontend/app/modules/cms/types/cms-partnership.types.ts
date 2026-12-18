@@ -75,3 +75,22 @@ export interface PartnershipCreateResponse {
   message: string
   data: any
 }
+
+export interface PartnershipListItem {
+  id: string
+  partner_id: string
+  company_brand: string
+  company_legal_name: string
+  partner_type: string
+  city: string | null
+  country: string | null
+  register_status: string
+  is_active: boolean
+}
+
+export interface PartnershipListResponse {
+  success: boolean
+  message: string
+  data: PartnershipListItem[]
+  meta: unknown | null
+}

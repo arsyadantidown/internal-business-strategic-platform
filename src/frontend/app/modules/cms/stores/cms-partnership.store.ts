@@ -3,12 +3,15 @@ import { ref } from 'vue'
 import { cmsPartnershipApi } from '../api/cms-partnership.api'
 import type {
   PartnershipCategoryItem,
-  PartnershipCreatePayload
+  PartnershipCreatePayload,
+  PartnershipListItem
 } from '../types/cms-partnership.types'
 
 export const useCmsPartnershipStore = defineStore('cms-partnership', () => {
   const categories = ref<PartnershipCategoryItem[]>([])
   const isLoadingCategories = ref(false)
+  const partnerships = ref<PartnershipListItem[]>([])
+  const isLoadingPartnerships = ref(false)
   const isCreating = ref(false)
 
   const createPartnership = async (payload: PartnershipCreatePayload) => {
@@ -28,12 +31,23 @@ export const useCmsPartnershipStore = defineStore('cms-partnership', () => {
       isLoadingCategories.value = false
     }
   }
+  const fetchPartnerships = async () => {
+    isLoadingPartnerships.value = true
+    try {
+      partnerships.value = await cmsPartnershipApi.getPartnerships()
+    } finally {
+      isLoadingPartnerships.value = false
+    }
+  }
 
   return {
     isCreating,
     createPartnership,
     categories,
     isLoadingCategories,
-    fetchCategories
+    fetchCategories,
+    partnerships,
+    isLoadingPartnerships,
+    fetchPartnerships
   }
 })

@@ -79,7 +79,7 @@ const avatarClass = (name: string) => {
       <tbody class="divide-y divide-slate-100">
         <!-- Loading State Row -->
         <tr v-if="isLoading">
-          <td :colspan="kind === 'portfolio' ? 6 : 9" class="px-6 py-12 text-center">
+          <td :colspan="kind === 'portfolio' ? 6 : 11" class="px-6 py-12 text-center">
             <div class="flex flex-col items-center justify-center gap-2">
               <UIcon name="i-lucide-loader-2" class="h-6 w-6 animate-spin text-blue-600" />
               <p class="text-xs font-medium text-slate-500">Loading {{ kind }} data...</p>
@@ -277,7 +277,7 @@ const avatarClass = (name: string) => {
 
           <!-- Empty State -->
           <tr v-if="contents.length === 0">
-            <td colspan="6" class="px-6 py-16 text-center">
+            <td :colspan="kind === 'portfolio' ? 6 : 11" class="px-6 py-16 text-center">
               <div class="flex flex-col items-center justify-center max-w-sm mx-auto text-center">
                 <div
                   class="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400 mb-3"
