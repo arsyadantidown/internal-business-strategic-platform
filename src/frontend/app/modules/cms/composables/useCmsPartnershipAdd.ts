@@ -6,7 +6,7 @@ import { useCustomerStore } from '~/modules/customer/stores/customer.store'
 
 import type {
   PartnershipCreatePayload,
-  PartnershipAgreementPayload
+  PartnershipDocumentPayload
 } from '../types/cms-partnership.types'
 
 import type {
@@ -153,12 +153,7 @@ export function useCmsPartnershipAdd() {
   const customerStore = useCustomerStore()
   const projectPage = ref(1)
 
-  const endUserOptions = computed(() =>
-    customerStore.customerNames.map((name) => ({
-      label: name,
-      value: name
-    }))
-  )
+  const endUserOptions = computed(() => customerStore.customerNameOptions)
 
   const isLoadingCustomers = computed(() => customerStore.isLoadingNames)
 
@@ -168,7 +163,10 @@ export function useCmsPartnershipAdd() {
       if (!newProjectId) return
       const selectedProject = portofolioStore.projects.find((p) => p.id === newProjectId)
       if (selectedProject?.client) {
-        form.initiative.endUserId = selectedProject.client
+        const matched = customerStore.customerNameOptions.find(
+          (opt) => opt.label.toLowerCase() === selectedProject.client.toLowerCase()
+        )
+        form.initiative.endUserId = matched ? matched.value : ''
       }
     }
   )
@@ -195,8 +193,8 @@ export function useCmsPartnershipAdd() {
     if (productStore.allItems.length === 0) {
       await productStore.fetchProducts()
     }
-    if (customerStore.customerNames.length === 0) {
-      await customerStore.fetchCustomerNames()
+    if (customerStore.customerNameOptions.length === 0) {
+      await customerStore.fetchCustomerNameOptions()
     }
     await loadProjectOptions(1)
   })
@@ -471,21 +469,19 @@ export function useCmsPartnershipAdd() {
   })
 
   const buildCreatePayload = (): PartnershipCreatePayload => {
-    const agreements: PartnershipAgreementPayload[] = []
+    const documents: PartnershipDocumentPayload[] = []
     if (form.nda === 'Yes') {
-      agreements.push({
-        agreement_type: 'NDA',
-        status: 'ACTIVE',
+      documents.push({
+        document_type: 'NDA',
         file_url: form.ndaLink?.trim() || null,
-        previous_agreement_id: null
+        notes: null
       })
     }
     if (form.pks === 'Yes') {
-      agreements.push({
-        agreement_type: 'PKS',
-        status: 'ACTIVE',
+      documents.push({
+        document_type: 'PKS',
         file_url: form.pksLink?.trim() || null,
-        previous_agreement_id: null
+        notes: null
       })
     }
 
@@ -495,11 +491,11 @@ export function useCmsPartnershipAdd() {
             {
               start_date: form.startDate,
               end_date: form.endDate,
-              contract_type: (form.contractType || 'NEW') as 'NEW' | 'RENEWAL',
+              contract_type: (form.newRenewal || 'NEW') as 'NEW' | 'RENEWAL',
               exclusivity_status: (form.exclusivityStatus || 'NON_EXCLUSIVE') as
                 | 'NON_EXCLUSIVE'
-                | 'PROJECT_BASED_EXCLUSIVITY',
-              previous_period_id: null
+                | 'PROJECT_BASED_EXCLUSIVITY'
+                | 'EXCLUSIVE'
             }
           ]
         : []
@@ -551,8 +547,8 @@ export function useCmsPartnershipAdd() {
             }
           : null,
       contract_periods,
-      agreements,
-      documents: [],
+
+      documents,
       initiatives
     }
   }

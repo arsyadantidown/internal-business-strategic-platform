@@ -31,15 +31,13 @@ export interface PartnershipContractPeriodPayload {
   start_date: string
   end_date: string
   contract_type: 'NEW' | 'RENEWAL'
-  exclusivity_status: 'NON_EXCLUSIVE' | 'PROJECT_BASED_EXCLUSIVITY'
-  previous_period_id?: string | null
+  exclusivity_status: 'EXCLUSIVE' | 'NON_EXCLUSIVE' | 'PROJECT_BASED_EXCLUSIVITY'
 }
 
-export interface PartnershipAgreementPayload {
-  agreement_type: 'NDA' | 'PKS'
-  status: 'NOT_STARTED' | 'ACTIVE' | 'EXPIRED' | 'TERMINATED'
+export interface PartnershipDocumentPayload {
+  document_type: 'NDA' | 'PKS'
   file_url?: string | null
-  previous_agreement_id?: string | null
+  notes?: string | null
 }
 
 export interface PartnershipInitiativePayload {
@@ -65,8 +63,8 @@ export interface PartnershipCreatePayload {
   primary_contact: PartnershipContactPayload
   secondary_contact?: PartnershipContactPayload | null
   contract_periods: PartnershipContractPeriodPayload[]
-  agreements: PartnershipAgreementPayload[]
-  documents: never[]
+
+  documents: PartnershipDocumentPayload[]
   initiatives: PartnershipInitiativePayload[]
 }
 
