@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -189,12 +189,27 @@ class PartnershipRepository:
         return result.scalar_one_or_none()
 
     async def create_partner(self, partner_name: str):
+        partner_name = partner_name.strip()
+
+        result = await self.db.execute(
+            select(Partner).where(
+                func.lower(Partner.partner_name) == partner_name.lower()
+            )
+        )
+
+        partner = result.scalar_one_or_none()
+
+        if partner is not None:
+            return partner
+
         partner = Partner(
-            partner_name=partner_name.strip(),
+            partner_name=partner_name,
             is_active=True,
         )
+
         self.db.add(partner)
         await self.db.flush()
+
         return partner
 
     async def create(self, partnership: Partnership):

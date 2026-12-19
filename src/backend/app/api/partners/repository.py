@@ -42,14 +42,14 @@ class PartnerRepository:
         result = await self.db.execute(
             query.order_by(Partner.partner_name.asc())
         )
-
-        return result.scalars().all()
+        return result.scalars().unique().all()
 
     async def get_by_id(self, partner_id: UUID):
         result = await self.db.execute(
             select(Partner).where(Partner.id == partner_id)
         )
         return result.scalar_one_or_none()
+    
     async def get_projects(self, partner_id: UUID):
         result = await self.db.execute(
             select(Project, ProjectPartner)
@@ -67,7 +67,6 @@ class PartnerRepository:
                 Project.id.asc(),
             )
         )
-
         return result.unique().all()
 
     async def get_by_name(self, partner_name: str):
