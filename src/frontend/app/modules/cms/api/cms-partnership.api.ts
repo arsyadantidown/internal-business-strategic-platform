@@ -9,7 +9,9 @@ import type {
   PartnershipListResponse,
   PartnershipDeleteResponse,
   PartnershipListParams,
-  PartnershipPagination
+  PartnershipPagination,
+  PartnershipDetailData,
+  PartnershipDetailResponse
 } from '../types/cms-partnership.types'
 
 export const cmsPartnershipApi = {
@@ -39,6 +41,13 @@ export const cmsPartnershipApi = {
       }
     )
   },
+  async getPartnershipDetail(id: string): Promise<PartnershipDetailData> {
+    const response = await apiClient.get<PartnershipDetailResponse>(
+      ENDPOINTS.PARTNERSHIPS.DETAIL(id)
+    )
+    return response.data.data
+  },
+
   async deletePartnership(id: string): Promise<PartnershipDeleteResponse> {
     const response = await apiClient.delete<PartnershipDeleteResponse>(
       ENDPOINTS.PARTNERSHIPS.DETAIL(id)

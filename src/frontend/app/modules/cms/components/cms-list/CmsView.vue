@@ -20,6 +20,8 @@ import CmsContentPanel from './CmsContentPanel.vue'
 import CmsPortfolioFormModal from '../cms-form/CmsPortfolioFormModal.vue'
 import CmsPartnershipFormModal from '../cms-form/CmsPartnershipFormModal.vue'
 import CmsContentDetailModal from '../cms-detail/CmsContentDetailModal.vue'
+import CmsPartnershipDetailModal from '../cms-detail/CmsPartnershipDetailModal.vue'
+import { useCmsPartnershipStore } from '../../stores/cms-partnership.store'
 import CmsDeleteDialog from '../cms-delete/CmsDeleteDialog.vue'
 import CmsPortfolioImportModal from '../cms-form/CmsPortfolioImportModal.vue'
 
@@ -62,6 +64,9 @@ const selectedContent = ref<CmsContent | null>(null)
 const editingContent = ref<CmsContent | null>(null)
 const isImportModalOpen = ref(false)
 
+const partnershipStore = useCmsPartnershipStore()
+const isPartnershipDetailOpen = ref(false)
+
 const editingPortfolio = computed(() =>
   editingContent.value?.kind === 'portfolio' ? editingContent.value : null
 )
@@ -79,8 +84,12 @@ const openCreate = () => {
     }
   })
 }
-
 const openDetail = (content: CmsContent) => {
+  if (content.kind === 'partnership') {
+    isPartnershipDetailOpen.value = true
+    partnershipStore.fetchPartnershipDetail(content.id)
+    return
+  }
   selectedContent.value = content
   isDetailOpen.value = true
 }
@@ -283,6 +292,13 @@ const closePartnershipForm = () => {
       :content="selectedContent"
       @close="handleDetailClose"
       @edit="openEdit"
+    />
+
+    <CmsPartnershipDetailModal
+      :open="isPartnershipDetailOpen"
+      :detail="partnershipStore.partnershipDetail"
+      :is-loading="partnershipStore.isLoadingDetail"
+      @close="isPartnershipDetailOpen = false"
     />
 
     <CmsDeleteDialog

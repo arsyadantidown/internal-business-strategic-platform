@@ -121,3 +121,64 @@ export interface PartnershipDeleteResponse {
   message: string
   data?: unknown
 }
+
+export interface PartnershipDetailData {
+  id: string
+  partner_identity: {
+    partner_category: { id: string; code: string; name: string; description: string | null }
+    partner_type: { id: string; code: string; name: string; description: string | null }
+    company_brand: string
+    company_legal_name: string
+    business_description: string | null
+    core_solution_category: string | null
+    city: string | null
+    country: string | null
+    website: string | null
+    partner_label: string | null
+    product: string | null
+  }
+  partnership_status: {
+    register_status: string
+  }
+  completion_status: PartnershipCompletionStatus
+  contract: {
+    periods: Array<{
+      id: string
+      start_date: string
+      end_date: string
+      contract_type: string
+      exclusivity_status: string
+    }>
+    documents: Array<{
+      id: string
+      document_type: string
+      file_name: string | null
+      file_url: string | null
+      mime_type: string | null
+      file_size: number | null
+      notes: string | null
+      uploaded_at: string
+    }>
+  }
+  contacts: {
+    primary: (PartnershipContactPayload & { id: string }) | null
+    secondary: (PartnershipContactPayload & { id: string; company_name?: string | null }) | null
+  }
+  initiatives: Array<{
+    id: string
+    project: { id: string; project_code: string; project_name: string }
+    product: { id: string; product_name: string; product_description: string } | null
+    end_user: { id: string; customer_name: string }
+    contract_lead: string
+  }>
+  resources: {
+    folder_link: string | null
+  }
+}
+
+export interface PartnershipDetailResponse {
+  success: boolean
+  message: string
+  data: PartnershipDetailData
+  meta: unknown | null
+}
