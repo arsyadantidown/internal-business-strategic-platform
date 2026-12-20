@@ -168,6 +168,15 @@ export function useCmsContent(initialKind: CmsContentKind = 'portfolio') {
     { immediate: true }
   )
 
+  // Sinkronisasi data dari partnershipStore ke local partnershipContents
+  watch(
+    () => partnershipStore.partnerships,
+    (items) => {
+      partnershipContents.value = items ? items.map(mapPartnershipToCmsContent) : []
+    },
+    { immediate: true }
+  )
+
   const contents = computed<CmsContent[]>(() =>
     activeKind.value === 'portfolio' ? portfolioContents.value : partnershipContents.value
   )

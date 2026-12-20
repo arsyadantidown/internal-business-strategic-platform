@@ -11,7 +11,9 @@ import type {
   PartnershipListParams,
   PartnershipPagination,
   PartnershipDetailData,
-  PartnershipDetailResponse
+  PartnershipDetailResponse,
+  PartnershipUpdatePayload,
+  PartnershipUpdateResponse
 } from '../types/cms-partnership.types'
 
 export const cmsPartnershipApi = {
@@ -46,6 +48,25 @@ export const cmsPartnershipApi = {
       ENDPOINTS.PARTNERSHIPS.DETAIL(id)
     )
     return response.data.data
+  },
+
+  async updatePartnership(
+    id: string,
+    payload: PartnershipUpdatePayload
+  ): Promise<PartnershipUpdateResponse> {
+    const response = await apiClient.patch<PartnershipUpdateResponse>(
+      ENDPOINTS.PARTNERSHIPS.DETAIL(id),
+      payload
+    )
+    return response.data
+  },
+
+  async togglePartnershipActive(id: string, isActive: boolean): Promise<PartnershipUpdateResponse> {
+    const response = await apiClient.patch<PartnershipUpdateResponse>(
+      ENDPOINTS.PARTNERSHIPS.DETAIL(id),
+      { is_active: isActive }
+    )
+    return response.data
   },
 
   async deletePartnership(id: string): Promise<PartnershipDeleteResponse> {

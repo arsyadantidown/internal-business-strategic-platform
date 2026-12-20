@@ -7,7 +7,8 @@ import type {
   PartnershipListItem,
   PartnershipListParams,
   PartnershipPagination,
-  PartnershipDetailData
+  PartnershipDetailData,
+  PartnershipUpdatePayload
 } from '../types/cms-partnership.types'
 
 export const useCmsPartnershipStore = defineStore('cms-partnership', () => {
@@ -19,6 +20,20 @@ export const useCmsPartnershipStore = defineStore('cms-partnership', () => {
   const isDeleting = ref(false)
   const partnershipDetail = ref<PartnershipDetailData | null>(null)
   const isLoadingDetail = ref(false)
+  const isUpdating = ref(false)
+
+  const updatePartnership = async (id: string, payload: PartnershipUpdatePayload) => {
+    isUpdating.value = true
+    try {
+      const response = await cmsPartnershipApi.updatePartnership(id, payload)
+      if (response.data) {
+        partnershipDetail.value = response.data
+      }
+      return response
+    } finally {
+      isUpdating.value = false
+    }
+  }
 
   const fetchPartnershipDetail = async (id: string) => {
     isLoadingDetail.value = true
@@ -76,6 +91,19 @@ export const useCmsPartnershipStore = defineStore('cms-partnership', () => {
     }
   }
 
+  const togglePartnershipActive = async (id: string, isActive: boolean) => {
+    isUpdating.value = true
+    try {
+      const response = await cmsPartnershipApi.togglePartnershipActive(id, isActive)
+      partnerships.value = partnerships.value.map((item) =>
+        item.id === id ? { ...item, is_active: isActive } : item
+      )
+      return response
+    } finally {
+      isUpdating.value = false
+    }
+  }
+
   return {
     isCreating,
     createPartnership,
@@ -90,6 +118,9 @@ export const useCmsPartnershipStore = defineStore('cms-partnership', () => {
     partnershipPagination,
     isLoadingDetail,
     partnershipDetail,
-    fetchPartnershipDetail
+    fetchPartnershipDetail,
+    isUpdating,
+    updatePartnership,
+    togglePartnershipActive
   }
 })

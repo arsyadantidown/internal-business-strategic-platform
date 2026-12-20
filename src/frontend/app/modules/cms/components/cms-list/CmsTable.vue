@@ -14,7 +14,7 @@ interface Props {
 defineProps<Props>()
 
 const emit = defineEmits<{
-  (e: 'view' | 'edit' | 'delete', content: CmsContent): void
+  (e: 'view' | 'edit' | 'delete' | 'toggle-active', content: CmsContent): void
 }>()
 const { dayjs, formatDate } = useAppDate() // <-- Ambil helper dari composable
 // Helper format jam yang aman dengan dayjs
@@ -274,6 +274,20 @@ const avatarClass = (name: string) => {
                   @click="emit('delete', content)"
                 >
                   <UIcon name="i-lucide-trash-2" class="h-3.5 w-3.5" />
+                </button>
+
+                <button
+                  v-if="content.kind === 'partnership'"
+                  type="button"
+                  class="ml-1 inline-flex items-center rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors cursor-pointer"
+                  :class="
+                    content.activeStatus === 'Active'
+                      ? 'border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100'
+                      : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                  "
+                  @click="emit('toggle-active', content)"
+                >
+                  {{ content.activeStatus === 'Active' ? 'Deactivate' : 'Activate' }}
                 </button>
               </div>
             </td>

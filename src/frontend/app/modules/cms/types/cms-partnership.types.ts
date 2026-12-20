@@ -182,3 +182,25 @@ export interface PartnershipDetailResponse {
   data: PartnershipDetailData
   meta: unknown | null
 }
+
+export interface PartnershipUpdatePayload {
+  partner_type_id: string
+  company_brand: string
+  company_legal_name: string
+  city?: string | null
+  country?: string | null
+  website?: string | null
+  folder_link?: string | null
+  register_status: string
+  business_description?: string | null
+  core_solution_category?: string | null
+  partner_label?: string | null
+  product?: string | null
+  documents: PartnershipDocumentPayload[]
+}
+
+export interface PartnershipUpdateResponse {
+  success: boolean
+  message: string
+  data: PartnershipDetailData
+}

@@ -1,0 +1,813 @@
+<script setup lang="ts">
+import { computed, reactive, ref, watch } from 'vue'
+import type {
+  PartnershipDetailData,
+  PartnershipDocumentPayload,
+  PartnershipUpdatePayload
+} from '../../types/cms-partnership.types'
+import {
+  cmsContractLeadOptions,
+  cmsExclusivityStatusOptions,
+  cmsNewRenewalOptions,
+  cmsRegisterStatusOptions,
+  getPrimaryContactLabel,
+  getSecondaryContactLabel,
+  showBusinessDescription,
+  showCoreSolutionCategory,
+  showInitiativesSection,
+  showPartnerLabel,
+  showProductDescription,
+  showSecondaryCompanyName,
+  showSecondaryContact
+} from '../../data/partnership.data'
+
+type EditTab = 'overview' | 'contract' | 'initiatives' | 'contacts'
+
+interface Props {
+  open: boolean
+  detail: PartnershipDetailData | null
+  isSubmitting?: boolean
+}
+
+const props = defineProps<Props>()
+
+const emit = defineEmits<{
+  (e: 'close'): void
+  (e: 'submit', payload: { id: string; data: PartnershipUpdatePayload }): void
+}>()
+
+const activeTab = ref<EditTab>('overview')
+const validationError = ref<string | null>(null)
+
+const form = reactive({
+  // Basic Info
+  company_brand: '',
+  company_legal_name: '',
+  city: '',
+  country: '',
+  website: '',
+  folder_link: '',
+  register_status: 'On Progress',
+  business_description: '',
+  core_solution_category: '',
+  partner_label: '',
+  product: '',
+
+  // Contract Period (UI ready - menunggu endpoint PATCH terpisah)
+  start_date: '',
+  end_date: '',
+  contract_type: 'NEW',
+  exclusivity_status: 'NON_EXCLUSIVE',
+
+  // Documents (NDA & PKS)
+  has_nda: false,
+  nda_file_url: '',
+  has_pks: false,
+  pks_file_url: '',
+
+  // Initiatives (UI ready - menunggu endpoint PATCH terpisah)
+  initiatives: [] as Array<{
+    id: string
+    project_name: string
+    product_name: string
+    end_user_name: string
+    contract_lead: string
+  }>,
+
+  // Primary Contact (UI ready - menunggu endpoint PATCH terpisah)
+  primary_contact: {
+    name: '',
+    honorific: '',
+    position: '',
+    phone_number: '',
+    email: ''
+  },
+
+  // Secondary Contact (UI ready - menunggu endpoint PATCH terpisah)
+  secondary_contact: {
+    name: '',
+    honorific: '',
+    company_name: '',
+    position: '',
+    phone_number: '',
+    email: ''
+  },
+
+  // Notes
+  notes: ''
+})
+
+const partnerTypeName = computed(() => props.detail?.partner_identity.partner_type.name || '')
+const partnerCategoryName = computed(
+  () => props.detail?.partner_identity.partner_category.name || ''
+)
+const isComplete = computed(() => props.detail?.completion_status?.status === 'COMPLETE')
+
+const isInitiativeVisible = computed(() => showInitiativesSection(partnerTypeName.value))
+const isSecondaryVisible = computed(() => showSecondaryContact(partnerTypeName.value))
+
+const tabs = computed(() => {
+  const list: Array<{ key: EditTab; label: string }> = [
+    { key: 'overview', label: 'Overview' },
+    { key: 'contract', label: 'Contract & Legal' }
+  ]
+  if (isInitiativeVisible.value) {
+    list.push({ key: 'initiatives', label: 'Initiatives' })
+  }
+  list.push({ key: 'contacts', label: 'Contacts & Docs' })
+  return list
+})
+
+const showSection = (tab: Exclude<EditTab, 'overview'>) =>
+  activeTab.value === 'overview' || activeTab.value === tab
+
+const hydrateForm = (detail: PartnershipDetailData | null) => {
+  validationError.value = null
+  activeTab.value = 'overview'
+  if (!detail) return
+
+  const period = detail.contract.periods[0]
+  const ndaDoc = detail.contract.documents.find((d) => d.document_type === 'NDA')
+  const pksDoc = detail.contract.documents.find((d) => d.document_type === 'PKS')
+
+  form.company_brand = detail.partner_identity.company_brand || ''
+  form.company_legal_name = detail.partner_identity.company_legal_name || ''
+  form.city = detail.partner_identity.city || ''
+  form.country = detail.partner_identity.country || ''
+  form.website = detail.partner_identity.website || ''
+  form.folder_link = detail.resources.folder_link || ''
+  form.register_status = detail.partnership_status.register_status || 'On Progress'
+  form.business_description = detail.partner_identity.business_description || ''
+  form.core_solution_category = detail.partner_identity.core_solution_category || ''
+  form.partner_label = detail.partner_identity.partner_label || ''
+  form.product = detail.partner_identity.product || ''
+
+  form.start_date = period?.start_date || ''
+  form.end_date = period?.end_date || ''
+  form.contract_type = period?.contract_type || 'NEW'
+  form.exclusivity_status = period?.exclusivity_status || 'NON_EXCLUSIVE'
+
+  form.has_nda = Boolean(ndaDoc && (ndaDoc.file_url || ndaDoc.file_name))
+  form.nda_file_url = ndaDoc?.file_url || ''
+  form.has_pks = Boolean(pksDoc && (pksDoc.file_url || pksDoc.file_name))
+  form.pks_file_url = pksDoc?.file_url || ''
+
+  form.initiatives = detail.initiatives.map((item) => ({
+    id: item.id,
+    project_name: item.project.project_name || '',
+    product_name: item.product?.product_name || '',
+    end_user_name: item.end_user.customer_name || '',
+    contract_lead: item.contract_lead || 'PARTNER'
+  }))
+
+  form.primary_contact = {
+    name: detail.contacts.primary?.name || '',
+    honorific: detail.contacts.primary?.honorific || '',
+    position: detail.contacts.primary?.position || '',
+    phone_number: detail.contacts.primary?.phone_number || '',
+    email: detail.contacts.primary?.email || ''
+  }
+
+  form.secondary_contact = {
+    name: detail.contacts.secondary?.name || '',
+    honorific: detail.contacts.secondary?.honorific || '',
+    company_name: detail.contacts.secondary?.company_name || '',
+    position: detail.contacts.secondary?.position || '',
+    phone_number: detail.contacts.secondary?.phone_number || '',
+    email: detail.contacts.secondary?.email || ''
+  }
+
+  form.notes = ndaDoc?.notes || pksDoc?.notes || ''
+}
+
+watch(
+  () => [props.open, props.detail],
+  ([isOpen, nextDetail]) => {
+    if (isOpen) {
+      hydrateForm(nextDetail as PartnershipDetailData | null)
+    }
+  },
+  { immediate: true }
+)
+
+const nullIfEmpty = (val: string) => {
+  const trimmed = val.trim()
+  return trimmed === '' ? null : trimmed
+}
+
+const handleSubmit = () => {
+  if (!props.detail) return
+  validationError.value = null
+
+  if (!form.company_brand.trim() || !form.company_legal_name.trim()) {
+    validationError.value = 'Company Brand dan Company Legal Name wajib diisi.'
+    return
+  }
+
+  if (form.has_nda && !form.nda_file_url.trim()) {
+    validationError.value = 'Data masih kosong, harap lengkapi link dokumen NDA.'
+    return
+  }
+
+  if (form.has_pks && !form.pks_file_url.trim()) {
+    validationError.value = 'Data masih kosong, harap lengkapi link dokumen PKS.'
+    return
+  }
+
+  const documents: PartnershipDocumentPayload[] = []
+  const noteVal = nullIfEmpty(form.notes)
+
+  if (form.has_nda) {
+    documents.push({
+      document_type: 'NDA',
+      file_url: nullIfEmpty(form.nda_file_url),
+      notes: noteVal
+    })
+  }
+
+  if (form.has_pks) {
+    documents.push({
+      document_type: 'PKS',
+      file_url: nullIfEmpty(form.pks_file_url),
+      notes: noteVal
+    })
+  }
+
+  // Payload mengikuti kontrak PATCH Swagger saat ini
+  const payload: PartnershipUpdatePayload = {
+    partner_type_id: props.detail.partner_identity.partner_type.id,
+    company_brand: form.company_brand.trim(),
+    company_legal_name: form.company_legal_name.trim(),
+    city: nullIfEmpty(form.city),
+    country: nullIfEmpty(form.country),
+    website: nullIfEmpty(form.website),
+    folder_link: nullIfEmpty(form.folder_link),
+    register_status: form.register_status,
+    business_description: showBusinessDescription(partnerTypeName.value)
+      ? nullIfEmpty(form.business_description)
+      : null,
+    core_solution_category: showCoreSolutionCategory(partnerTypeName.value)
+      ? nullIfEmpty(form.core_solution_category)
+      : null,
+    partner_label: showPartnerLabel(partnerTypeName.value) ? nullIfEmpty(form.partner_label) : null,
+    product: showProductDescription(partnerTypeName.value) ? nullIfEmpty(form.product) : null,
+    documents
+  }
+
+  emit('submit', { id: props.detail.id, data: payload })
+}
+
+const inputClass =
+  'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 outline-none transition-colors focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15'
+const labelClass = 'mb-1 block text-[11px] font-semibold text-slate-700'
+</script>
+
+<template>
+  <div
+    v-if="open && detail"
+    class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/60 p-3 font-sans backdrop-blur-sm sm:p-5"
+    @click.self="!isSubmitting && emit('close')"
+  >
+    <div
+      class="relative flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+    >
+      <!-- Hero Header -->
+      <div
+        class="bg-gradient-to-br from-slate-950 via-blue-950 to-blue-800 px-6 pb-5 pt-5 text-white"
+      >
+        <div class="flex items-start justify-between gap-4">
+          <div class="min-w-0">
+            <p class="text-[10px] font-semibold uppercase tracking-widest text-blue-200/80">
+              EDIT PARTNERSHIP • {{ detail.id }}
+            </p>
+            <h3 class="mt-0.5 truncate text-xl font-bold tracking-tight text-white">
+              Edit Partnership Data
+            </h3>
+            <p class="mt-0.5 truncate text-xs text-blue-100/80">
+              {{ detail.partner_identity.company_legal_name }} ({{
+                detail.partner_identity.company_brand
+              }})
+            </p>
+
+            <div class="mt-2.5 flex flex-wrap items-center gap-2">
+              <span
+                class="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-amber-200"
+              >
+                <UIcon name="i-lucide-pencil" class="h-3 w-3" />
+                Edit Mode
+              </span>
+              <span
+                class="inline-flex items-center rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-[11px] font-medium text-blue-50"
+              >
+                {{ partnerCategoryName }}
+              </span>
+              <span
+                class="inline-flex items-center rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-[11px] font-medium text-blue-50"
+              >
+                {{ partnerTypeName }}
+              </span>
+              <span
+                class="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold"
+                :class="
+                  isComplete
+                    ? 'border-emerald-400/40 bg-emerald-500/20 text-emerald-200'
+                    : 'border-rose-400/40 bg-rose-500/20 text-rose-200'
+                "
+              >
+                <UIcon
+                  :name="isComplete ? 'i-lucide-check-circle-2' : 'i-lucide-alert-triangle'"
+                  class="h-3 w-3"
+                />
+                {{ isComplete ? 'Complete' : 'Incomplete' }}
+              </span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-blue-100/80 transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
+            :disabled="isSubmitting"
+            aria-label="Close edit modal"
+            @click="emit('close')"
+          >
+            <UIcon name="i-lucide-x" class="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+
+      <!-- Tabs Bar -->
+      <div class="flex items-center gap-6 border-b border-slate-200 bg-white px-6">
+        <button
+          v-for="tab in tabs"
+          :key="tab.key"
+          type="button"
+          class="relative py-3 text-xs font-semibold transition-colors cursor-pointer"
+          :class="
+            activeTab === tab.key
+              ? 'text-blue-600 after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-blue-600'
+              : 'text-slate-500 hover:text-slate-800'
+          "
+          @click="activeTab = tab.key"
+        >
+          {{ tab.label }}
+        </button>
+      </div>
+
+      <!-- Body -->
+      <form
+        class="flex-1 overflow-y-auto bg-slate-50/70 p-6 space-y-4"
+        @submit.prevent="handleSubmit"
+      >
+        <div
+          v-if="validationError"
+          class="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700"
+        >
+          <UIcon name="i-lucide-alert-triangle" class="h-4 w-4 shrink-0" />
+          {{ validationError }}
+        </div>
+
+        <!-- 1. Basic Info -->
+        <section
+          v-if="activeTab === 'overview'"
+          class="rounded-xl border border-slate-200 bg-white p-5 space-y-4"
+        >
+          <div class="flex items-center gap-2">
+            <span class="h-4 w-1 rounded-full bg-blue-600" />
+            <UIcon name="i-lucide-info" class="h-4 w-4 text-slate-500" />
+            <h4 class="text-sm font-bold text-slate-900">Basic Info</h4>
+          </div>
+
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label :class="labelClass">Company Brand <span class="text-rose-500">*</span></label>
+              <input v-model="form.company_brand" type="text" :class="inputClass" required />
+            </div>
+            <div>
+              <label :class="labelClass"
+                >Company Legal Name <span class="text-rose-500">*</span></label
+              >
+              <input v-model="form.company_legal_name" type="text" :class="inputClass" required />
+            </div>
+
+            <div v-if="showBusinessDescription(partnerTypeName)" class="sm:col-span-2">
+              <label :class="labelClass">Business Description</label>
+              <textarea v-model="form.business_description" rows="2" :class="inputClass" />
+            </div>
+
+            <div v-if="showCoreSolutionCategory(partnerTypeName)" class="sm:col-span-2">
+              <label :class="labelClass">
+                Core Solution Category
+                <span class="ml-1 text-[10px] font-normal text-blue-600"
+                  >(Tech &amp; Implementation Only)</span
+                >
+              </label>
+              <textarea v-model="form.core_solution_category" rows="2" :class="inputClass" />
+            </div>
+
+            <div v-if="showProductDescription(partnerTypeName)" class="sm:col-span-2">
+              <label :class="labelClass">
+                Product
+                <span class="ml-1 text-[10px] font-normal text-blue-600"
+                  >(Tech Distributor Only)</span
+                >
+              </label>
+              <input
+                v-model="form.product"
+                type="text"
+                placeholder="Masukkan produk untuk Technology Distributor"
+                :class="inputClass"
+              />
+            </div>
+
+            <div>
+              <label :class="labelClass">City</label>
+              <input v-model="form.city" type="text" :class="inputClass" />
+            </div>
+            <div>
+              <label :class="labelClass">Country</label>
+              <input v-model="form.country" type="text" :class="inputClass" />
+            </div>
+
+            <div>
+              <label :class="labelClass">Website</label>
+              <input
+                v-model="form.website"
+                type="text"
+                placeholder="https://..."
+                :class="inputClass"
+              />
+            </div>
+            <div>
+              <label :class="labelClass"
+                >Register Status <span class="text-rose-500">*</span></label
+              >
+              <select v-model="form.register_status" :class="inputClass">
+                <option v-for="opt in cmsRegisterStatusOptions" :key="opt.value" :value="opt.value">
+                  {{ opt.label }}
+                </option>
+              </select>
+            </div>
+
+            <div v-if="showPartnerLabel(partnerTypeName)" class="sm:col-span-2">
+              <label :class="labelClass">
+                Partner Label
+                <span class="ml-1 text-[10px] font-normal text-blue-600">(Tech Partner Only)</span>
+              </label>
+              <input v-model="form.partner_label" type="text" :class="inputClass" />
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. Contract & Legal -->
+        <section
+          v-if="showSection('contract')"
+          class="rounded-xl border border-slate-200 bg-white p-5 space-y-4"
+        >
+          <div class="flex items-center gap-2">
+            <span class="h-4 w-1 rounded-full bg-blue-600" />
+            <UIcon name="i-lucide-file-signature" class="h-4 w-4 text-slate-500" />
+            <h4 class="text-sm font-bold text-slate-900">Contract &amp; Legal</h4>
+          </div>
+
+          <!-- Contract Period -->
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label :class="labelClass">Start Date</label>
+              <input v-model="form.start_date" type="date" :class="inputClass" />
+            </div>
+            <div>
+              <label :class="labelClass">End Date</label>
+              <input v-model="form.end_date" type="date" :class="inputClass" />
+            </div>
+            <div>
+              <label :class="labelClass">New / Renewal</label>
+              <select v-model="form.contract_type" :class="inputClass">
+                <option v-for="opt in cmsNewRenewalOptions" :key="opt.value" :value="opt.value">
+                  {{ opt.label }}
+                </option>
+              </select>
+            </div>
+            <div>
+              <label :class="labelClass">Exclusivity Status</label>
+              <select v-model="form.exclusivity_status" :class="inputClass">
+                <option
+                  v-for="opt in cmsExclusivityStatusOptions"
+                  :key="opt.value"
+                  :value="opt.value"
+                >
+                  {{ opt.label }}
+                </option>
+              </select>
+            </div>
+          </div>
+
+          <!-- NDA -->
+          <div class="space-y-2 rounded-lg border border-slate-100 bg-slate-50/60 p-3.5">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold text-slate-700">NDA Agreement</label>
+              <div class="flex items-center gap-4 text-xs">
+                <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input v-model="form.has_nda" type="radio" :value="true" />
+                  Yes
+                </label>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input v-model="form.has_nda" type="radio" :value="false" />
+                  No
+                </label>
+              </div>
+            </div>
+            <div v-if="form.has_nda" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label :class="labelClass">NDA Document Link</label>
+                <input
+                  v-model="form.nda_file_url"
+                  type="text"
+                  placeholder="https://drive.google.com/..."
+                  :class="[
+                    inputClass,
+                    !form.nda_file_url.trim() ? 'border-rose-300 bg-rose-50/60' : ''
+                  ]"
+                />
+                <p
+                  v-if="!form.nda_file_url.trim()"
+                  class="mt-1 text-[11px] font-medium text-rose-600"
+                >
+                  Data masih kosong, harap lengkapi link dokumen NDA.
+                </p>
+              </div>
+              <div>
+                <label :class="labelClass">Upload NDA File</label>
+                <div
+                  class="flex items-center justify-center rounded-lg border border-dashed border-slate-300 bg-white px-3 py-2 text-[11px] text-slate-400"
+                >
+                  Upload file segera hadir (PDF, max 10MB)
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- PKS -->
+          <div class="space-y-2 rounded-lg border border-slate-100 bg-slate-50/60 p-3.5">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold text-slate-700">PKS Agreement</label>
+              <div class="flex items-center gap-4 text-xs">
+                <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input v-model="form.has_pks" type="radio" :value="true" />
+                  Yes
+                </label>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input v-model="form.has_pks" type="radio" :value="false" />
+                  No
+                </label>
+              </div>
+            </div>
+            <div v-if="form.has_pks" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label :class="labelClass">PKS Document Link</label>
+                <input
+                  v-model="form.pks_file_url"
+                  type="text"
+                  placeholder="https://drive.google.com/..."
+                  :class="[
+                    inputClass,
+                    !form.pks_file_url.trim() ? 'border-rose-300 bg-rose-50/60' : ''
+                  ]"
+                />
+                <p
+                  v-if="!form.pks_file_url.trim()"
+                  class="mt-1 text-[11px] font-medium text-rose-600"
+                >
+                  Data masih kosong, harap lengkapi link dokumen PKS.
+                </p>
+              </div>
+              <div>
+                <label :class="labelClass">Upload PKS File</label>
+                <div
+                  class="flex items-center justify-center rounded-lg border border-dashed border-slate-300 bg-white px-3 py-2 text-[11px] text-slate-400"
+                >
+                  Upload file segera hadir (PDF, max 10MB)
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. Initiatives (Reseller & Implementation Only) -->
+        <section
+          v-if="isInitiativeVisible && showSection('initiatives')"
+          class="rounded-xl border border-slate-200 bg-white p-5 space-y-4"
+        >
+          <div class="flex items-center gap-2">
+            <span class="h-4 w-1 rounded-full bg-blue-600" />
+            <UIcon name="i-lucide-rocket" class="h-4 w-4 text-slate-500" />
+            <h4 class="text-sm font-bold text-slate-900">Initiatives</h4>
+            <span
+              class="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700"
+            >
+              Reseller &amp; Implementation Only
+            </span>
+          </div>
+
+          <div v-if="form.initiatives.length" class="space-y-3">
+            <div
+              v-for="init in form.initiatives"
+              :key="init.id"
+              class="grid grid-cols-1 gap-4 rounded-lg border border-slate-100 bg-slate-50/60 p-4 sm:grid-cols-2"
+            >
+              <div>
+                <label :class="labelClass">Project Name</label>
+                <input v-model="init.project_name" type="text" :class="inputClass" />
+              </div>
+              <div>
+                <label :class="labelClass">Produk Bangunindo</label>
+                <input v-model="init.product_name" type="text" :class="inputClass" />
+              </div>
+              <div>
+                <label :class="labelClass">End User</label>
+                <input v-model="init.end_user_name" type="text" :class="inputClass" />
+              </div>
+              <div>
+                <label :class="labelClass">Contract Lead</label>
+                <select v-model="init.contract_lead" :class="inputClass">
+                  <option v-for="opt in cmsContractLeadOptions" :key="opt.value" :value="opt.value">
+                    {{ opt.label }}
+                  </option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <div
+            v-else
+            class="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700"
+          >
+            Data masih kosong, tipe partner ini wajib memiliki minimal 1 data initiative.
+          </div>
+        </section>
+
+        <!-- 4. Primary & Secondary Contacts -->
+        <div
+          v-if="showSection('contacts')"
+          class="grid grid-cols-1 gap-4"
+          :class="isSecondaryVisible ? 'lg:grid-cols-2' : ''"
+        >
+          <!-- Primary Contact -->
+          <section class="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
+            <div class="flex items-center gap-2">
+              <span class="h-4 w-1 rounded-full bg-blue-600" />
+              <UIcon name="i-lucide-user" class="h-4 w-4 text-slate-500" />
+              <h4 class="text-sm font-bold text-slate-900">
+                {{ getPrimaryContactLabel(partnerTypeName) }}
+              </h4>
+            </div>
+
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label :class="labelClass">Name</label>
+                <input v-model="form.primary_contact.name" type="text" :class="inputClass" />
+              </div>
+              <div>
+                <label :class="labelClass">Honorific</label>
+                <input
+                  v-model="form.primary_contact.honorific"
+                  type="text"
+                  placeholder="Mr. / Ms."
+                  :class="inputClass"
+                />
+              </div>
+              <div>
+                <label :class="labelClass">Position</label>
+                <input v-model="form.primary_contact.position" type="text" :class="inputClass" />
+              </div>
+              <div>
+                <label :class="labelClass">Phone Number</label>
+                <input
+                  v-model="form.primary_contact.phone_number"
+                  type="text"
+                  :class="inputClass"
+                />
+              </div>
+              <div class="sm:col-span-2">
+                <label :class="labelClass">Email</label>
+                <input v-model="form.primary_contact.email" type="email" :class="inputClass" />
+              </div>
+            </div>
+          </section>
+
+          <!-- Secondary Contact -->
+          <section
+            v-if="isSecondaryVisible"
+            class="rounded-xl border border-slate-200 bg-white p-5 space-y-3"
+          >
+            <div class="flex items-center gap-2">
+              <span class="h-4 w-1 rounded-full bg-blue-600" />
+              <UIcon name="i-lucide-users" class="h-4 w-4 text-slate-500" />
+              <h4 class="text-sm font-bold text-slate-900">
+                {{ getSecondaryContactLabel(partnerTypeName) }}
+              </h4>
+            </div>
+
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label :class="labelClass">Name</label>
+                <input v-model="form.secondary_contact.name" type="text" :class="inputClass" />
+              </div>
+              <div>
+                <label :class="labelClass">Honorific</label>
+                <input
+                  v-model="form.secondary_contact.honorific"
+                  type="text"
+                  placeholder="Mr. / Ms."
+                  :class="inputClass"
+                />
+              </div>
+              <div v-if="showSecondaryCompanyName(partnerTypeName)" class="sm:col-span-2">
+                <label :class="labelClass">Company Name</label>
+                <input
+                  v-model="form.secondary_contact.company_name"
+                  type="text"
+                  :class="inputClass"
+                />
+              </div>
+              <div>
+                <label :class="labelClass">Position</label>
+                <input v-model="form.secondary_contact.position" type="text" :class="inputClass" />
+              </div>
+              <div>
+                <label :class="labelClass">Phone Number</label>
+                <input
+                  v-model="form.secondary_contact.phone_number"
+                  type="text"
+                  :class="inputClass"
+                />
+              </div>
+              <div class="sm:col-span-2">
+                <label :class="labelClass">Email</label>
+                <input v-model="form.secondary_contact.email" type="email" :class="inputClass" />
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- 5. Documents & Notes -->
+        <section
+          v-if="showSection('contacts')"
+          class="rounded-xl border border-slate-200 bg-white p-5 space-y-4"
+        >
+          <div class="flex items-center gap-2">
+            <span class="h-4 w-1 rounded-full bg-blue-600" />
+            <UIcon name="i-lucide-paperclip" class="h-4 w-4 text-slate-500" />
+            <h4 class="text-sm font-bold text-slate-900">Documents &amp; Notes</h4>
+          </div>
+
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label :class="labelClass">Folder Link</label>
+              <input
+                v-model="form.folder_link"
+                type="text"
+                placeholder="https://drive.google.com/drive/folders/..."
+                :class="inputClass"
+              />
+            </div>
+            <div>
+              <label :class="labelClass">Notes</label>
+              <textarea
+                v-model="form.notes"
+                rows="2"
+                placeholder="Catatan tambahan terkait dokumen NDA/PKS..."
+                :class="inputClass"
+              />
+            </div>
+          </div>
+        </section>
+      </form>
+
+      <!-- Footer -->
+      <div
+        class="flex items-center justify-end gap-2.5 border-t border-slate-200 bg-white px-6 py-3.5"
+      >
+        <button
+          type="button"
+          class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 cursor-pointer"
+          :disabled="isSubmitting"
+          @click="emit('close')"
+        >
+          Batal
+        </button>
+        <button
+          type="button"
+          class="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
+          :disabled="isSubmitting"
+          @click="handleSubmit"
+        >
+          <UIcon
+            :name="isSubmitting ? 'i-lucide-loader-2' : 'i-lucide-save'"
+            class="h-3.5 w-3.5"
+            :class="isSubmitting ? 'animate-spin' : ''"
+          />
+          Simpan Perubahan
+        </button>
+      </div>
+    </div>
+  </div>
+</template>

@@ -24,6 +24,11 @@ import CmsPartnershipDetailModal from '../cms-detail/CmsPartnershipDetailModal.v
 import { useCmsPartnershipStore } from '../../stores/cms-partnership.store'
 import CmsDeleteDialog from '../cms-delete/CmsDeleteDialog.vue'
 import CmsPortfolioImportModal from '../cms-form/CmsPortfolioImportModal.vue'
+import CmsPartnershipEditModal from '../cms-form/CmsPartnershipEditModal.vue'
+import type {
+  PartnershipDetailData,
+  PartnershipUpdatePayload
+} from '../../types/cms-partnership.types'
 
 interface Props {
   initialKind?: CmsContentKind
@@ -59,6 +64,7 @@ const {
 const isPortfolioFormOpen = ref(false)
 const isPartnershipFormOpen = ref(false)
 const isDetailOpen = ref(false)
+
 const isDeleteOpen = ref(false)
 const selectedContent = ref<CmsContent | null>(null)
 const editingContent = ref<CmsContent | null>(null)
@@ -66,6 +72,9 @@ const isImportModalOpen = ref(false)
 
 const partnershipStore = useCmsPartnershipStore()
 const isPartnershipDetailOpen = ref(false)
+
+const isPartnershipEditOpen = ref(false)
+const editingPartnershipDetail = ref<PartnershipDetailData | null>(null)
 
 const editingPortfolio = computed(() =>
   editingContent.value?.kind === 'portfolio' ? editingContent.value : null
@@ -94,14 +103,54 @@ const openDetail = (content: CmsContent) => {
   isDetailOpen.value = true
 }
 
-const openEdit = (content: CmsContent) => {
+const openEdit = async (content: CmsContent) => {
   editingContent.value = content
   isDetailOpen.value = false
 
   if (content.kind === 'portfolio') {
     isPortfolioFormOpen.value = true
-  } else {
-    isPartnershipFormOpen.value = true
+    return
+  }
+
+  // Partnership: ambil data detail terbaru dari API lalu buka modal edit
+  await partnershipStore.fetchPartnershipDetail(content.id)
+  editingPartnershipDetail.value = partnershipStore.partnershipDetail
+  isPartnershipEditOpen.value = true
+}
+
+const openEditFromDetail = (detail: PartnershipDetailData) => {
+  isPartnershipDetailOpen.value = false
+  editingPartnershipDetail.value = detail
+  isPartnershipEditOpen.value = true
+}
+
+const handleSubmitPartnershipEdit = async ({
+  id,
+  data
+}: {
+  id: string
+  data: PartnershipUpdatePayload
+}) => {
+  try {
+    await partnershipStore.updatePartnership(id, data)
+    toast.add({
+      title: 'Partnership updated',
+      description: 'Data partnership berhasil diperbarui.',
+      color: 'success'
+    })
+    isPartnershipEditOpen.value = false
+    editingPartnershipDetail.value = null
+    await partnershipStore.fetchPartnerships({
+      page: currentPage.value,
+      page_size: pageSize.value,
+      search: filters.value.search ? filters.value.search.trim() : undefined
+    })
+  } catch (error: any) {
+    toast.add({
+      title: 'Update failed',
+      description: error?.response?.data?.message || 'Gagal memperbarui data partnership.',
+      color: 'error'
+    })
   }
 }
 
@@ -236,6 +285,26 @@ const closePartnershipForm = () => {
   isPartnershipFormOpen.value = false
   editingContent.value = null
 }
+
+const handleTogglePartnershipActive = async (content: CmsContent) => {
+  if (content.kind !== 'partnership') return
+  const nextActive = content.activeStatus !== 'Active'
+
+  try {
+    await partnershipStore.togglePartnershipActive(content.id, nextActive)
+    toast.add({
+      title: nextActive ? 'Partnership activated' : 'Partnership deactivated',
+      description: `"${content.title}" berhasil di-${nextActive ? 'aktifkan' : 'nonaktifkan'}.`,
+      color: 'success'
+    })
+  } catch (error: any) {
+    toast.add({
+      title: 'Update status failed',
+      description: error?.response?.data?.message || 'Gagal mengubah status aktif partnership.',
+      color: 'error'
+    })
+  }
+}
 </script>
 
 <template>
@@ -265,6 +334,7 @@ const closePartnershipForm = () => {
       @view="openDetail"
       @edit="openEdit"
       @delete="openRequestDelete"
+      @toggle-active="handleTogglePartnershipActive"
     />
 
     <CmsPortfolioFormModal
@@ -299,8 +369,16 @@ const closePartnershipForm = () => {
       :detail="partnershipStore.partnershipDetail"
       :is-loading="partnershipStore.isLoadingDetail"
       @close="isPartnershipDetailOpen = false"
+      @edit="openEditFromDetail"
     />
 
+    <CmsPartnershipEditModal
+      :open="isPartnershipEditOpen"
+      :detail="editingPartnershipDetail"
+      :is-submitting="partnershipStore.isUpdating"
+      @close="isPartnershipEditOpen = false"
+      @submit="handleSubmitPartnershipEdit"
+    />
     <CmsDeleteDialog
       :is-open="isDeleteOpen"
       :content="selectedContent"
