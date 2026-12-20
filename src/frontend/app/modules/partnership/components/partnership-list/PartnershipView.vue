@@ -1,56 +1,18 @@
 ﻿<script setup lang="ts">
-import { computed, ref } from 'vue'
-import { partners as allPartners, partnershipStats } from './partnership.data'
+import { computed } from 'vue'
+import { partners as allPartners } from './partnership.data'
 import { downloadPartnersCsv, usePartnershipList } from './usePartnershipList'
 import PartnershipPageHeader from './PartnershipPageHeader.vue'
-import PartnershipStats from './PartnershipStats.vue'
 import PartnershipFilters from './PartnershipFilters.vue'
-import PartnershipMoreFilters from './PartnershipMoreFilters.vue'
 import PartnershipTable from './PartnershipTable.vue'
 import PartnershipPagination from './PartnershipPagination.vue'
 
 const toast = useToast()
 
-const {
-  filters,
-  advanced,
-  currentPage,
-  pageSize,
-  filteredPartners,
-  paginatedPartners,
-  advancedActiveCount,
-  setPage,
-  setPageSize,
-  resetFilters,
-  resetAdvanced,
-  applyAdvanced
-} = usePartnershipList()
+const { filters, currentPage, pageSize, filteredPartners, paginatedPartners, setPage, setPageSize, resetFilters } =
+  usePartnershipList()
 
-const isMoreFiltersOpen = ref(false)
-
-const updateFilters = (value: typeof filters.value) => {
-  filters.value = value
-}
-
-const toggleMoreFilters = () => {
-  isMoreFiltersOpen.value = !isMoreFiltersOpen.value
-}
-
-const handleApplyAdvanced = (value: typeof advanced.value) => {
-  applyAdvanced(value)
-  isMoreFiltersOpen.value = false
-  toast.add({
-    title: 'Filters applied',
-    description: `${filteredPartners.value.length} partner(s) match the current filters.`,
-    color: 'primary'
-  })
-}
-
-const handleResetAll = () => {
-  resetFilters()
-  resetAdvanced()
-  isMoreFiltersOpen.value = false
-}
+const totalResults = computed(() => filteredPartners.value.length)
 
 const handleExport = (scope: 'filtered' | 'all') => {
   const rows = scope === 'filtered' ? filteredPartners.value : allPartners
@@ -61,38 +23,20 @@ const handleExport = (scope: 'filtered' | 'all') => {
     color: 'success'
   })
 }
-
-const totalResults = computed(() => filteredPartners.value.length)
 </script>
 
 <template>
   <div class="space-y-4 pb-10">
-    <PartnershipPageHeader
-      @export="handleExport"
-    />
-
-    <PartnershipStats :stats="partnershipStats" />
+    <PartnershipPageHeader @export="handleExport" />
 
     <PartnershipFilters
       :model-value="filters"
-      :advanced-active-count="advancedActiveCount"
-      @update:model-value="updateFilters"
-      @toggle-more="toggleMoreFilters"
-      @reset="handleResetAll"
-    />
-
-    <PartnershipMoreFilters
-      v-if="isMoreFiltersOpen"
-      :model-value="advanced"
-      @apply="handleApplyAdvanced"
-      @close="isMoreFiltersOpen = false"
+      @update:model-value="(value) => (filters = value)"
+      @reset="resetFilters"
     />
 
     <PartnershipTable :partners="paginatedPartners">
-      <template
-        v-if="totalResults > 0"
-        #footer
-      >
+      <template v-if="totalResults > 0" #footer>
         <PartnershipPagination
           :current-page="currentPage"
           :page-size="pageSize"
