@@ -1,108 +1,120 @@
 <script setup lang="ts">
-import type { PartnerDetailItem } from '../../types/detail.types'
+import { computed } from 'vue'
+import type { PartnershipDetailData } from '~/modules/cms/types/cms-partnership.types'
+import { showPartnerLabel } from '~/modules/cms/data/partnership.data'
 
 interface Props {
-  partner: PartnerDetailItem
+  detail: PartnershipDetailData
 }
 
-defineProps<Props>()
+const props = defineProps<Props>()
 
 const emit = defineEmits<{
-  (e: 'edit'): void
+  (e: 'back'): void
 }>()
+
+const partnerTypeName = computed(() => props.detail.partner_identity.partner_type.name || '')
+const isComplete = computed(() => props.detail.completion_status?.status === 'COMPLETE')
+
+const initials = computed(() => {
+  const name =
+    props.detail.partner_identity.company_brand ||
+    props.detail.partner_identity.company_legal_name ||
+    'PT'
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0]?.toUpperCase() || '')
+    .join('')
+})
 </script>
 
 <template>
-  <div class="space-y-3">
+  <header class="space-y-4">
     <!-- Breadcrumb -->
-    <nav class="flex items-center gap-2 text-xs font-medium text-slate-500">
-      <NuxtLink to="/partnership" class="hover:text-blue-600 transition-colors">
-        Partnership
-      </NuxtLink>
-      <UIcon name="i-lucide-chevron-right" class="h-3 w-3 text-slate-400" />
-      <NuxtLink to="/partnership" class="hover:text-blue-600 transition-colors">
-        All Partners
-      </NuxtLink>
-      <UIcon name="i-lucide-chevron-right" class="h-3 w-3 text-slate-400" />
-      <span class="font-semibold text-slate-800">
-        {{ partner.code }}
+    <nav class="flex items-center gap-1.5 text-xs text-slate-500">
+      <span>Partnership</span>
+      <UIcon name="i-lucide-chevron-right" class="h-3.5 w-3.5 text-slate-400" />
+      <span>Partner Directory</span>
+      <UIcon name="i-lucide-chevron-right" class="h-3.5 w-3.5 text-slate-400" />
+      <span class="font-medium text-slate-800">
+        {{ detail.partner_identity.company_legal_name }}
       </span>
     </nav>
 
-    <!-- Partner Hero Identity Header (Transparan, Tanpa Box Putih) -->
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pt-1">
-      <!-- Sisi Kiri: Logo + Info -->
-      <div class="flex items-center gap-4">
-        <!-- Logo Box Putih Kecil -->
+    <!-- Main Header Row -->
+    <div class="flex flex-wrap items-start justify-between gap-4">
+      <div class="flex min-w-0 items-center gap-4">
         <div
-          class="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 bg-white p-2 shadow-2xs"
+          class="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-lg font-bold text-white shadow-sm"
         >
-          <img :src="partner.logo" :alt="partner.name" class="h-full w-full object-contain" />
+          {{ initials }}
         </div>
 
-        <!-- Detail Text & Tags -->
-        <div class="space-y-1">
-          <p class="text-[11px] font-semibold text-slate-400 leading-none">
-            {{ partner.code }}
+        <div class="min-w-0">
+          <p class="text-[11px] font-medium text-slate-400">
+            {{ detail.id }}
+          </p>
+          <h1 class="truncate text-xl font-bold tracking-tight text-slate-900">
+            {{ detail.partner_identity.company_legal_name }}
+          </h1>
+          <p class="truncate text-xs text-slate-500">
+            {{ detail.partner_identity.company_brand }}
           </p>
 
-          <div class="flex flex-wrap items-center gap-2">
-            <h1 class="text-xl font-bold tracking-tight text-slate-900 leading-none">
-              {{ partner.name }}
-            </h1>
+          <!-- Badges -->
+          <div class="mt-2 flex flex-wrap items-center gap-2">
             <span
-              class="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.2 text-[11px] font-semibold text-emerald-700"
+              class="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold"
+              :class="
+                isComplete
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                  : 'border-rose-200 bg-rose-50 text-rose-700'
+              "
             >
-              {{ partner.status }}
+              <span
+                class="h-1.5 w-1.5 rounded-full"
+                :class="isComplete ? 'bg-emerald-500' : 'bg-rose-500'"
+              />
+              {{
+                detail.partnership_status.register_status ||
+                (isComplete ? 'Complete' : 'Incomplete')
+              }}
             </span>
-          </div>
 
-          <p class="text-xs font-medium text-slate-500">
-            {{ partner.legalName }}
-          </p>
+            <span
+              class="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700"
+            >
+              <UIcon name="i-lucide-star" class="h-3 w-3" />
+              {{ detail.partner_identity.partner_category.name }}
+            </span>
 
-          <!-- Badges & Tags -->
-          <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
             <span
-              class="rounded-md bg-blue-50 border border-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-600"
+              class="inline-flex items-center rounded-full border border-purple-200 bg-purple-50 px-2.5 py-0.5 text-[11px] font-semibold text-purple-700"
             >
-              {{ partner.category }}
+              {{ partnerTypeName }}
             </span>
+
             <span
-              v-for="tag in partner.tags"
-              :key="tag"
-              class="rounded-md bg-white border border-slate-200/80 px-2 py-0.5 text-[10px] font-medium text-slate-600 shadow-2xs"
+              v-if="showPartnerLabel(partnerTypeName) && detail.partner_identity.partner_label"
+              class="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700"
             >
-              {{ tag }}
-            </span>
-            <span
-              class="rounded-md bg-white border border-slate-200/80 px-2 py-0.5 text-[10px] font-semibold text-slate-500 shadow-2xs"
-            >
-              +2
+              {{ detail.partner_identity.partner_label }}
+              <span class="font-normal text-slate-500">Partner Label</span>
             </span>
           </div>
         </div>
       </div>
 
-      <!-- Sisi Kanan: Action Buttons -->
-      <div class="flex items-center gap-2 self-start sm:self-center">
-        <button
-          type="button"
-          class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 cursor-pointer"
-          @click="emit('edit')"
-        >
-          <UIcon name="i-lucide-edit" class="h-3.5 w-3.5 text-slate-500" />
-          <span>Edit Partner</span>
-        </button>
-
-        <button
-          type="button"
-          class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 cursor-pointer"
-        >
-          <span>More Actions</span>
-          <UIcon name="i-lucide-chevron-down" class="h-3.5 w-3.5 text-slate-400" />
-        </button>
-      </div>
+      <button
+        type="button"
+        class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 cursor-pointer"
+        @click="emit('back')"
+      >
+        <UIcon name="i-lucide-arrow-left" class="h-3.5 w-3.5" />
+        Back to Directory
+      </button>
     </div>
-  </div>
+  </header>
 </template>
