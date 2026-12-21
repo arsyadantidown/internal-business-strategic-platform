@@ -34,7 +34,8 @@ class PartnershipRepository:
                     PartnerType.partner_category
                 ),
                 selectinload(Partnership.contacts),
-                selectinload(Partnership.initiatives),
+                selectinload(Partnership.created_by_user),
+                selectinload(Partnership.updated_by_user),
             )
         )
 
