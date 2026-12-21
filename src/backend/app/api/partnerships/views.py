@@ -133,6 +133,16 @@ async def get_partnerships(
                     "city": item["partnership"].city,
                     "country": item["partnership"].country,
                     "register_status": item["partnership"].register_status,
+                    "created_by": (
+                        item["partnership"].created_by_user.full_name
+                        if item["partnership"].created_by_user
+                        else None
+                    ),
+                    "updated_by": (
+                        item["partnership"].updated_by_user.full_name
+                        if item["partnership"].updated_by_user
+                        else None
+                    ),
                     "is_active": (
                         item["partnership"].partner.is_active
                         if item["partnership"].partner
