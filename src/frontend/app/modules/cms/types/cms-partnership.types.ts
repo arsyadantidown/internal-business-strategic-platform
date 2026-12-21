@@ -184,19 +184,19 @@ export interface PartnershipDetailResponse {
 }
 
 export interface PartnershipUpdatePayload {
-  partner_type_id: string
-  company_brand: string
-  company_legal_name: string
+  partner_type_id?: string
+  company_brand?: string
+  company_legal_name?: string
   city?: string | null
   country?: string | null
   website?: string | null
   folder_link?: string | null
-  register_status: string
+  register_status?: string
   business_description?: string | null
   core_solution_category?: string | null
   partner_label?: string | null
   product?: string | null
-  documents: PartnershipDocumentPayload[]
+  documents?: PartnershipDocumentPayload[]
 }
 
 export interface PartnershipUpdateResponse {

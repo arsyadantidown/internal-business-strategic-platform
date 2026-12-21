@@ -178,6 +178,9 @@ const hydrateForm = (detail: PartnershipDetailData | null) => {
   }
 
   form.notes = ndaDoc?.notes || pksDoc?.notes || ''
+
+  isNdaRemoved.value = false
+  isPksRemoved.value = false
 }
 
 watch(
@@ -193,6 +196,26 @@ watch(
 const nullIfEmpty = (val: string) => {
   const trimmed = val.trim()
   return trimmed === '' ? null : trimmed
+}
+
+const existingNdaDoc = computed(
+  () => props.detail?.contract.documents.find((d) => d.document_type === 'NDA') ?? null
+)
+const existingPksDoc = computed(
+  () => props.detail?.contract.documents.find((d) => d.document_type === 'PKS') ?? null
+)
+
+const isNdaRemoved = ref(false)
+const isPksRemoved = ref(false)
+
+const clearNdaDoc = () => {
+  form.nda_file_url = ''
+  isNdaRemoved.value = true
+}
+
+const clearPksDoc = () => {
+  form.pks_file_url = ''
+  isPksRemoved.value = true
 }
 
 const handleSubmit = () => {
@@ -214,44 +237,94 @@ const handleSubmit = () => {
     return
   }
 
-  const documents: PartnershipDocumentPayload[] = []
+  const orig = props.detail.partner_identity
+  const origStatus = props.detail.partnership_status.register_status
+  const origFolderLink = props.detail.resources.folder_link || null
+
+  const payload: PartnershipUpdatePayload = {}
+
+  const setIfChanged = <K extends keyof PartnershipUpdatePayload>(
+    key: K,
+    nextVal: PartnershipUpdatePayload[K],
+    prevVal: PartnershipUpdatePayload[K]
+  ) => {
+    if (nextVal !== prevVal) {
+      payload[key] = nextVal
+    }
+  }
+
+  setIfChanged('company_brand', form.company_brand.trim(), orig.company_brand || '')
+  setIfChanged('company_legal_name', form.company_legal_name.trim(), orig.company_legal_name || '')
+  setIfChanged('city', nullIfEmpty(form.city), orig.city || null)
+  setIfChanged('country', nullIfEmpty(form.country), orig.country || null)
+  setIfChanged('website', nullIfEmpty(form.website), orig.website || null)
+  setIfChanged('folder_link', nullIfEmpty(form.folder_link), origFolderLink)
+  setIfChanged('register_status', form.register_status, origStatus || '')
+
+  if (showBusinessDescription(partnerTypeName.value)) {
+    setIfChanged(
+      'business_description',
+      nullIfEmpty(form.business_description),
+      orig.business_description || null
+    )
+  }
+
+  if (showCoreSolutionCategory(partnerTypeName.value)) {
+    setIfChanged(
+      'core_solution_category',
+      nullIfEmpty(form.core_solution_category),
+      orig.core_solution_category || null
+    )
+  }
+
+  if (showPartnerLabel(partnerTypeName.value)) {
+    setIfChanged('partner_label', nullIfEmpty(form.partner_label), orig.partner_label || null)
+  }
+
+  if (showProductDescription(partnerTypeName.value)) {
+    setIfChanged('product', nullIfEmpty(form.product), orig.product || null)
+  }
+
+  // Bandingkan dokumen NDA & PKS secara terpisah — hanya kirim yang benar-benar berubah
+  const origNda = props.detail.contract.documents.find((d) => d.document_type === 'NDA')
+  const origPks = props.detail.contract.documents.find((d) => d.document_type === 'PKS')
   const noteVal = nullIfEmpty(form.notes)
+  const changedDocuments: PartnershipDocumentPayload[] = []
 
   if (form.has_nda) {
-    documents.push({
-      document_type: 'NDA',
-      file_url: nullIfEmpty(form.nda_file_url),
-      notes: noteVal
-    })
+    const nextNdaUrl = nullIfEmpty(form.nda_file_url)
+    const origNdaUrl = origNda?.file_url || null
+    const origNdaNotes = origNda?.notes || null
+    if (nextNdaUrl !== origNdaUrl || noteVal !== origNdaNotes) {
+      changedDocuments.push({
+        document_type: 'NDA',
+        file_url: nextNdaUrl,
+        notes: noteVal
+      })
+    }
   }
 
   if (form.has_pks) {
-    documents.push({
-      document_type: 'PKS',
-      file_url: nullIfEmpty(form.pks_file_url),
-      notes: noteVal
-    })
+    const nextPksUrl = nullIfEmpty(form.pks_file_url)
+    const origPksUrl = origPks?.file_url || null
+    const origPksNotes = origPks?.notes || null
+    if (nextPksUrl !== origPksUrl || noteVal !== origPksNotes) {
+      changedDocuments.push({
+        document_type: 'PKS',
+        file_url: nextPksUrl,
+        notes: noteVal
+      })
+    }
   }
 
-  // Payload mengikuti kontrak PATCH Swagger saat ini
-  const payload: PartnershipUpdatePayload = {
-    partner_type_id: props.detail.partner_identity.partner_type.id,
-    company_brand: form.company_brand.trim(),
-    company_legal_name: form.company_legal_name.trim(),
-    city: nullIfEmpty(form.city),
-    country: nullIfEmpty(form.country),
-    website: nullIfEmpty(form.website),
-    folder_link: nullIfEmpty(form.folder_link),
-    register_status: form.register_status,
-    business_description: showBusinessDescription(partnerTypeName.value)
-      ? nullIfEmpty(form.business_description)
-      : null,
-    core_solution_category: showCoreSolutionCategory(partnerTypeName.value)
-      ? nullIfEmpty(form.core_solution_category)
-      : null,
-    partner_label: showPartnerLabel(partnerTypeName.value) ? nullIfEmpty(form.partner_label) : null,
-    product: showProductDescription(partnerTypeName.value) ? nullIfEmpty(form.product) : null,
-    documents
+  if (changedDocuments.length > 0) {
+    payload.documents = changedDocuments
+  }
+
+  // Jika tidak ada field yang berubah, tutup modal tanpa hit API
+  if (Object.keys(payload).length === 0) {
+    emit('close')
+    return
   }
 
   emit('submit', { id: props.detail.id, data: payload })
@@ -516,31 +589,75 @@ const labelClass = 'mb-1 block text-[11px] font-semibold text-slate-700'
                 </label>
               </div>
             </div>
-            <div v-if="form.has_nda" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label :class="labelClass">NDA Document Link</label>
-                <input
-                  v-model="form.nda_file_url"
-                  type="text"
-                  placeholder="https://drive.google.com/..."
-                  :class="[
-                    inputClass,
-                    !form.nda_file_url.trim() ? 'border-rose-300 bg-rose-50/60' : ''
-                  ]"
-                />
-                <p
-                  v-if="!form.nda_file_url.trim()"
-                  class="mt-1 text-[11px] font-medium text-rose-600"
+            <div v-if="form.has_nda" class="space-y-3">
+              <!-- Card File / Link Eksisting dari Get Detail -->
+              <div
+                v-if="
+                  existingNdaDoc &&
+                  !isNdaRemoved &&
+                  (existingNdaDoc.file_name || existingNdaDoc.file_url)
+                "
+                class="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5"
+              >
+                <div class="flex min-w-0 items-center gap-2.5">
+                  <div
+                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-rose-50 text-rose-500"
+                  >
+                    <UIcon name="i-lucide-file-text" class="h-4 w-4" />
+                  </div>
+                  <div class="min-w-0">
+                    <p class="truncate text-xs font-semibold text-slate-800">
+                      {{ existingNdaDoc.file_name || 'Tautan Dokumen NDA' }}
+                    </p>
+                    <a
+                      v-if="existingNdaDoc.file_url"
+                      :href="existingNdaDoc.file_url"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="block truncate text-[11px] text-blue-600 hover:underline"
+                    >
+                      {{ existingNdaDoc.file_url }}
+                    </a>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                  title="Hapus dokumen NDA"
+                  @click="clearNdaDoc"
                 >
-                  Data masih kosong, harap lengkapi link dokumen NDA.
-                </p>
+                  <UIcon name="i-lucide-trash-2" class="h-3.5 w-3.5" />
+                </button>
               </div>
-              <div>
-                <label :class="labelClass">Upload NDA File</label>
-                <div
-                  class="flex items-center justify-center rounded-lg border border-dashed border-slate-300 bg-white px-3 py-2 text-[11px] text-slate-400"
-                >
-                  Upload file segera hadir (PDF, max 10MB)
+
+              <!-- Input Link Baru -->
+              <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label :class="labelClass">NDA Document Link</label>
+                  <input
+                    v-model="form.nda_file_url"
+                    type="text"
+                    placeholder="https://drive.google.com/..."
+                    :class="[
+                      inputClass,
+                      !form.nda_file_url.trim() ? 'border-rose-300 bg-rose-50/60' : ''
+                    ]"
+                    @input="isNdaRemoved = false"
+                  />
+                  <p
+                    v-if="!form.nda_file_url.trim()"
+                    class="mt-1 text-[11px] font-medium text-rose-600"
+                  >
+                    Data masih kosong, harap lengkapi link dokumen NDA.
+                  </p>
+                </div>
+                <div>
+                  <label :class="labelClass">Upload NDA File</label>
+                  <div
+                    class="flex items-center justify-center rounded-lg border border-dashed border-slate-300 bg-white px-3 py-2 text-[11px] text-slate-400"
+                  >
+                    Upload file segera hadir (PDF, max 10MB)
+                  </div>
                 </div>
               </div>
             </div>
@@ -561,31 +678,75 @@ const labelClass = 'mb-1 block text-[11px] font-semibold text-slate-700'
                 </label>
               </div>
             </div>
-            <div v-if="form.has_pks" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label :class="labelClass">PKS Document Link</label>
-                <input
-                  v-model="form.pks_file_url"
-                  type="text"
-                  placeholder="https://drive.google.com/..."
-                  :class="[
-                    inputClass,
-                    !form.pks_file_url.trim() ? 'border-rose-300 bg-rose-50/60' : ''
-                  ]"
-                />
-                <p
-                  v-if="!form.pks_file_url.trim()"
-                  class="mt-1 text-[11px] font-medium text-rose-600"
+            <div v-if="form.has_pks" class="space-y-3">
+              <!-- Card File / Link Eksisting dari Get Detail -->
+              <div
+                v-if="
+                  existingNdaDoc &&
+                  !isNdaRemoved &&
+                  (existingNdaDoc.file_name || existingNdaDoc.file_url)
+                "
+                class="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5"
+              >
+                <div class="flex min-w-0 items-center gap-2.5">
+                  <div
+                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-rose-50 text-rose-500"
+                  >
+                    <UIcon name="i-lucide-file-text" class="h-4 w-4" />
+                  </div>
+                  <div class="min-w-0">
+                    <p class="truncate text-xs font-semibold text-slate-800">
+                      {{ existingNdaDoc.file_name || 'Tautan Dokumen NDA' }}
+                    </p>
+                    <a
+                      v-if="existingNdaDoc.file_url"
+                      :href="existingNdaDoc.file_url"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="block truncate text-[11px] text-blue-600 hover:underline"
+                    >
+                      {{ existingPksDoc.file_url }}
+                    </a>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                  title="Hapus dokumen PKS"
+                  @click="clearPksDoc"
                 >
-                  Data masih kosong, harap lengkapi link dokumen PKS.
-                </p>
+                  <UIcon name="i-lucide-trash-2" class="h-3.5 w-3.5" />
+                </button>
               </div>
-              <div>
-                <label :class="labelClass">Upload PKS File</label>
-                <div
-                  class="flex items-center justify-center rounded-lg border border-dashed border-slate-300 bg-white px-3 py-2 text-[11px] text-slate-400"
-                >
-                  Upload file segera hadir (PDF, max 10MB)
+
+              <!-- Input Link Baru -->
+              <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label :class="labelClass">PKS Document Link</label>
+                  <input
+                    v-model="form.pks_file_url"
+                    type="text"
+                    placeholder="https://drive.google.com/..."
+                    :class="[
+                      inputClass,
+                      !form.pks_file_url.trim() ? 'border-rose-300 bg-rose-50/60' : ''
+                    ]"
+                    @input="isPksRemoved = false"
+                  />
+                  <p
+                    v-if="!form.pks_file_url.trim()"
+                    class="mt-1 text-[11px] font-medium text-rose-600"
+                  >
+                    Data masih kosong, harap lengkapi link dokumen PKS.
+                  </p>
+                </div>
+                <div>
+                  <label :class="labelClass">Upload PKS File</label>
+                  <div
+                    class="flex items-center justify-center rounded-lg border border-dashed border-slate-300 bg-white px-3 py-2 text-[11px] text-slate-400"
+                  >
+                    Upload file segera hadir (PDF, max 10MB)
+                  </div>
                 </div>
               </div>
             </div>
