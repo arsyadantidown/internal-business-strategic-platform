@@ -125,6 +125,7 @@ class PartnershipCreateRequest(StrictModel):
         max_length=100,
     )
 
+
 class PartnershipUpdateRequest(StrictModel):
     partner_type_id: UUID | None = None
     is_active: bool | None = None
@@ -144,10 +145,22 @@ class PartnershipUpdateRequest(StrictModel):
     partner_label: _optional(150) = None
     product: _optional() = None
 
+    primary_contact: PartnershipContactInput | None = None
+    secondary_contact: PartnershipContactInput | None = None
+
+    contract_periods: list[PartnershipContractPeriodInput] | None = Field(
+        default=None,
+        max_length=50,
+    )
+    initiatives: list[PartnershipInitiativeInput] | None = Field(
+        default=None,
+        max_length=100,
+    )
     documents: list[PartnershipDocumentInput] | None = Field(
         default=None,
         max_length=100,
     )
+
 
 class PartnerCategoryResponse(ResponseModel):
     id: UUID
