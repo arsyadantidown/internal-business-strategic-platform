@@ -27,7 +27,6 @@ class Partnership(Base):
         UUID(as_uuid=True),
         ForeignKey("partners.id", ondelete="RESTRICT"),
         nullable=False,
-        unique=True,
     )
 
     partner = relationship(
