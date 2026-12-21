@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import { useToast } from '#imports'
 import { computed, reactive, ref, watch } from 'vue'
 import type {
   PartnershipDetailData,
   PartnershipDocumentPayload,
   PartnershipUpdatePayload
 } from '../../types/cms-partnership.types'
+
+import { useCmsPartnershipStore } from '../../stores/cms-partnership.store'
 import {
   cmsContractLeadOptions,
   cmsExclusivityStatusOptions,
@@ -30,6 +33,38 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+
+const partnershipStore = useCmsPartnershipStore()
+
+const apiDocuments = computed(() =>
+  (props.detail?.contract.documents ?? []).filter((doc) => Boolean(doc.file_name || doc.file_url))
+)
+
+const isDeletingDocument = (documentId: string) =>
+  partnershipStore.deletingDocumentId === documentId
+
+const toast = useToast()
+
+const handleDeleteDocumentFile = async (documentId: string) => {
+  if (!props.detail) return
+  validationError.value = null
+  try {
+    await partnershipStore.deleteDocumentFile(props.detail.id, documentId)
+    toast.add({
+      title: 'Berhasil',
+      description: 'Dokumen berhasil dihapus.',
+      color: 'success'
+    })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Gagal menghapus file dokumen.'
+    validationError.value = message
+    toast.add({
+      title: 'Gagal menghapus dokumen',
+      description: message,
+      color: 'error'
+    })
+  }
+}
 
 const emit = defineEmits<{
   (e: 'close'): void
@@ -682,9 +717,9 @@ const labelClass = 'mb-1 block text-[11px] font-semibold text-slate-700'
               <!-- Card File / Link Eksisting dari Get Detail -->
               <div
                 v-if="
-                  existingNdaDoc &&
-                  !isNdaRemoved &&
-                  (existingNdaDoc.file_name || existingNdaDoc.file_url)
+                  existingPksDoc &&
+                  !isPksRemoved &&
+                  (existingPksDoc.file_name || existingPksDoc.file_url)
                 "
                 class="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5"
               >
@@ -696,11 +731,11 @@ const labelClass = 'mb-1 block text-[11px] font-semibold text-slate-700'
                   </div>
                   <div class="min-w-0">
                     <p class="truncate text-xs font-semibold text-slate-800">
-                      {{ existingNdaDoc.file_name || 'Tautan Dokumen NDA' }}
+                      {{ existingPksDoc.file_name || 'Tautan Dokumen PKS' }}
                     </p>
                     <a
-                      v-if="existingNdaDoc.file_url"
-                      :href="existingNdaDoc.file_url"
+                      v-if="existingPksDoc.file_url"
+                      :href="existingPksDoc.file_url"
                       target="_blank"
                       rel="noopener noreferrer"
                       class="block truncate text-[11px] text-blue-600 hover:underline"
@@ -910,6 +945,7 @@ const labelClass = 'mb-1 block text-[11px] font-semibold text-slate-700'
         </div>
 
         <!-- 5. Documents & Notes -->
+        <!-- 5. Documents & Notes -->
         <section
           v-if="showSection('contacts')"
           class="rounded-xl border border-slate-200 bg-white p-5 space-y-4"
@@ -919,6 +955,55 @@ const labelClass = 'mb-1 block text-[11px] font-semibold text-slate-700'
             <UIcon name="i-lucide-paperclip" class="h-4 w-4 text-slate-500" />
             <h4 class="text-sm font-bold text-slate-900">Documents &amp; Notes</h4>
           </div>
+
+          <!-- List Dokumen dari API -->
+          <div v-if="apiDocuments.length" class="space-y-2">
+            <div
+              v-for="doc in apiDocuments"
+              :key="doc.id"
+              class="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-2.5"
+            >
+              <div class="flex min-w-0 items-center gap-2.5">
+                <div
+                  class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-rose-50 text-rose-500"
+                >
+                  <UIcon name="i-lucide-file-text" class="h-4 w-4" />
+                </div>
+                <div class="min-w-0">
+                  <p class="truncate text-xs font-semibold text-slate-800">
+                    {{ doc.file_name || `Dokumen ${doc.document_type}` }}
+                  </p>
+                  <a
+                    v-if="doc.file_url"
+                    :href="doc.file_url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="block truncate text-[11px] text-blue-600 hover:underline"
+                  >
+                    {{ doc.file_url }}
+                  </a>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50 cursor-pointer"
+                :disabled="isDeletingDocument(doc.id)"
+                :title="`Hapus dokumen ${doc.document_type}`"
+                @click="handleDeleteDocumentFile(doc.id)"
+              >
+                <UIcon
+                  :name="isDeletingDocument(doc.id) ? 'i-lucide-loader-2' : 'i-lucide-trash-2'"
+                  class="h-3.5 w-3.5"
+                  :class="isDeletingDocument(doc.id) ? 'animate-spin' : ''"
+                />
+              </button>
+            </div>
+          </div>
+
+          <p v-else class="text-xs text-slate-400">
+            Belum ada dokumen terunggah untuk partnership ini.
+          </p>
 
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>

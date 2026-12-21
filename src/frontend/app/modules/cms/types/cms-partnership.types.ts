@@ -122,6 +122,23 @@ export interface PartnershipDeleteResponse {
   data?: unknown
 }
 
+export interface PartnershipDocumentItem {
+  id: string
+  document_type: string
+  file_name: string | null
+  file_url: string | null
+  mime_type: string | null
+  file_size: number | null
+  notes: string | null
+  uploaded_at: string
+}
+
+export interface PartnershipDocumentDeleteResponse {
+  success: boolean
+  message: string
+  data?: unknown
+}
+
 export interface PartnershipDetailData {
   id: string
   partner_identity: {
@@ -149,16 +166,7 @@ export interface PartnershipDetailData {
       contract_type: string
       exclusivity_status: string
     }>
-    documents: Array<{
-      id: string
-      document_type: string
-      file_name: string | null
-      file_url: string | null
-      mime_type: string | null
-      file_size: number | null
-      notes: string | null
-      uploaded_at: string
-    }>
+    documents: PartnershipDocumentItem[]
   }
   contacts: {
     primary: (PartnershipContactPayload & { id: string }) | null

@@ -8,6 +8,7 @@ import type {
   PartnershipListItem,
   PartnershipListResponse,
   PartnershipDeleteResponse,
+  PartnershipDocumentDeleteResponse,
   PartnershipListParams,
   PartnershipPagination,
   PartnershipDetailData,
@@ -72,6 +73,15 @@ export const cmsPartnershipApi = {
   async deletePartnership(id: string): Promise<PartnershipDeleteResponse> {
     const response = await apiClient.delete<PartnershipDeleteResponse>(
       ENDPOINTS.PARTNERSHIPS.DETAIL(id)
+    )
+    return response.data
+  },
+  async deleteDocumentFile(
+    partnershipId: string,
+    documentId: string
+  ): Promise<PartnershipDocumentDeleteResponse> {
+    const response = await apiClient.delete<PartnershipDocumentDeleteResponse>(
+      ENDPOINTS.PARTNERSHIPS.DELETE_DOCUMENT_FILE(partnershipId, documentId)
     )
     return response.data
   }

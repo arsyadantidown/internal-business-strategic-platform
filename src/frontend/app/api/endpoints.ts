@@ -74,6 +74,8 @@ export const ENDPOINTS = {
   PARTNERSHIPS: {
     BASE: '/api/v1/partnerships',
     CATEGORIES: '/api/v1/partnerships/categories',
-    DETAIL: (id: string) => `/api/v1/partnerships/${id}`
+    DETAIL: (id: string) => `/api/v1/partnerships/${id}`,
+    DELETE_DOCUMENT_FILE: (partnershipId: string, documentId: string) =>
+      `/api/v1/partnerships/${partnershipId}/documents/${documentId}/file`
   }
 } as const
