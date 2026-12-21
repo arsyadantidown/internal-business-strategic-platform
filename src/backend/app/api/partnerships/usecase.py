@@ -446,8 +446,10 @@ class PartnershipUseCase:
 
             resources={
                 "folder_link": partnership.folder_link,
+                "notes": partnership.resources_notes,
             },
         )
+
 
     async def update(
         self,
@@ -461,10 +463,55 @@ class PartnershipUseCase:
 
         update_data = data.model_dump(
             exclude_unset=True,
-            exclude={"documents"},
+            exclude={
+                "documents",
+                "primary_contact",
+                "secondary_contact",
+                "contract_periods",
+                "initiatives",
+                "resources",
+            },
         )
 
-        if not update_data and not new_documents:
+        has_primary_contact = "primary_contact" in data.model_fields_set
+        has_secondary_contact = "secondary_contact" in data.model_fields_set
+        has_contract_periods = "contract_periods" in data.model_fields_set
+        has_initiatives = "initiatives" in data.model_fields_set
+        has_resources = "resources" in data.model_fields_set
+
+        if has_primary_contact and data.primary_contact is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Primary Contact tidak boleh kosong",
+            )
+
+        if has_contract_periods and data.contract_periods is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Contract Periods tidak boleh null. Gunakan [] untuk menghapus.",
+            )
+
+        if has_initiatives and data.initiatives is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Initiatives tidak boleh null. Gunakan [] untuk menghapus.",
+            )
+
+        if has_resources and data.resources is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Resources tidak boleh null",
+            )
+
+        if not (
+            update_data
+            or new_documents
+            or has_primary_contact
+            or has_secondary_contact
+            or has_contract_periods
+            or has_initiatives
+            or has_resources
+        ):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Tidak ada data yang diperbarui",
@@ -509,20 +556,147 @@ class PartnershipUseCase:
                 ),
             )
 
-        conditional_data.initiatives = []
+        effective_initiatives = (
+            data.initiatives
+            if has_initiatives
+            else partnership.initiatives
+        )
+
+        conditional_data.initiatives = effective_initiatives
 
         self._validate_conditional_fields(
             partner_type,
             conditional_data,
         )
 
+        # Validasi initiative jika dikirim.
+        if has_initiatives:
+            for initiative in data.initiatives:
+                if not await self.repository.project_exists(
+                    initiative.project_id
+                ):
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail="Project pada Initiative tidak ditemukan",
+                    )
+
+                customer = await self.repository.get_customer_for_project(
+                    initiative.end_user_id,
+                    initiative.project_id,
+                )
+
+                if customer is None:
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail="End User tidak terdaftar pada Project yang dipilih",
+                    )
+
+                if initiative.product_id is not None:
+                    if not await self.repository.product_exists(
+                        initiative.product_id
+                    ):
+                        raise HTTPException(
+                            status_code=status.HTTP_400_BAD_REQUEST,
+                            detail="Product pada Initiative tidak ditemukan",
+                        )
+
         try:
+            # Update field Partnership dan Partner.
             for field, value in update_data.items():
                 if field == "partner_type_id":
                     partnership.partner_type_id = value
+                elif field == "is_active":
+                    partnership.partner.is_active = value
                 else:
                     setattr(partnership, field, value)
 
+            # Update Resources hanya untuk field yang dikirim.
+            if has_resources:
+                resources_data = data.resources.model_dump(
+                    exclude_unset=True,
+                )
+
+                if "folder_link" in resources_data:
+                    partnership.folder_link = resources_data["folder_link"]
+
+                if "notes" in resources_data:
+                    partnership.resources_notes = resources_data["notes"]
+
+            # Update Primary Contact.
+            if has_primary_contact:
+                primary = next(
+                    (
+                        contact
+                        for contact in partnership.contacts
+                        if contact.contact_type == "PRIMARY"
+                    ),
+                    None,
+                )
+
+                if primary is None:
+                    primary = PartnershipContact(
+                        contact_type="PRIMARY"
+                    )
+                    partnership.contacts.append(primary)
+
+                primary.name = data.primary_contact.name
+                primary.honorific = data.primary_contact.honorific
+                primary.position = data.primary_contact.position
+                primary.phone_number = data.primary_contact.phone_number
+                primary.email = data.primary_contact.email
+
+            # Update atau hapus Secondary Contact.
+            if has_secondary_contact:
+                secondary = next(
+                    (
+                        contact
+                        for contact in partnership.contacts
+                        if contact.contact_type == "SECONDARY"
+                    ),
+                    None,
+                )
+
+                if data.secondary_contact is None:
+                    if secondary is not None:
+                        partnership.contacts.remove(secondary)
+                else:
+                    if secondary is None:
+                        secondary = PartnershipContact(
+                            contact_type="SECONDARY"
+                        )
+                        partnership.contacts.append(secondary)
+
+                    secondary.name = data.secondary_contact.name
+                    secondary.honorific = data.secondary_contact.honorific
+                    secondary.position = data.secondary_contact.position
+                    secondary.phone_number = data.secondary_contact.phone_number
+                    secondary.email = data.secondary_contact.email
+
+            # Replace Contract Periods hanya jika dikirim.
+            if has_contract_periods:
+                partnership.contract_periods = [
+                    PartnershipContractPeriod(
+                        start_date=period.start_date,
+                        end_date=period.end_date,
+                        contract_type=period.contract_type,
+                        exclusivity_status=period.exclusivity_status,
+                    )
+                    for period in data.contract_periods
+                ]
+
+            # Replace Initiatives hanya jika dikirim.
+            if has_initiatives:
+                partnership.initiatives = [
+                    PartnershipInitiative(
+                        project_id=initiative.project_id,
+                        product_id=initiative.product_id,
+                        end_user_id=initiative.end_user_id,
+                        contract_lead=initiative.contract_lead,
+                    )
+                    for initiative in data.initiatives
+                ]
+
+            # Dokumen tetap append, bukan replace.
             if new_documents:
                 partnership.documents.extend(
                     PartnershipDocument(
@@ -546,6 +720,7 @@ class PartnershipUseCase:
             )
 
         return partnership
+
 
     async def delete(
         self,
@@ -591,7 +766,8 @@ class PartnershipUseCase:
                 city=data.city,
                 country=data.country,
                 website=data.website,
-                folder_link=data.folder_link,
+                folder_link=data.resources.folder_link,
+                resources_notes=data.resources.notes,
                 register_status=data.register_status,
                 business_description=data.business_description,
                 core_solution_category=data.core_solution_category,

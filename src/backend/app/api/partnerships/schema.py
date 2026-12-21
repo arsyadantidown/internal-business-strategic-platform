@@ -86,6 +86,10 @@ class PartnershipDocumentInput(StrictModel):
     file_url: _optional(1000) = None
     notes: _optional() = None
 
+class PartnershipResourcesInput(StrictModel):
+    folder_link: _optional(1000) = None
+    notes: _optional() = None
+
 class PartnershipInitiativeInput(StrictModel):
     project_id: UUID
     product_id: UUID | None = None
@@ -100,7 +104,9 @@ class PartnershipCreateRequest(StrictModel):
     city: _optional(150) = None
     country: _optional(150) = None
     website: _optional(500) = None
-    folder_link: _optional(1000) = None
+    resources: PartnershipResourcesInput = Field(
+        default_factory=PartnershipResourcesInput
+    )
 
     register_status: RegisterStatus
 
@@ -125,8 +131,10 @@ class PartnershipCreateRequest(StrictModel):
         max_length=100,
     )
 
+
 class PartnershipUpdateRequest(StrictModel):
     partner_type_id: UUID | None = None
+    is_active: bool | None = None
 
     company_brand: _required(200) = None
     company_legal_name: _required(255) = None
@@ -134,7 +142,7 @@ class PartnershipUpdateRequest(StrictModel):
     city: _optional(150) = None
     country: _optional(150) = None
     website: _optional(500) = None
-    folder_link: _optional(1000) = None
+    resources: PartnershipResourcesInput | None = None
 
     register_status: RegisterStatus | None = None
 
@@ -143,10 +151,22 @@ class PartnershipUpdateRequest(StrictModel):
     partner_label: _optional(150) = None
     product: _optional() = None
 
+    primary_contact: PartnershipContactInput | None = None
+    secondary_contact: PartnershipContactInput | None = None
+
+    contract_periods: list[PartnershipContractPeriodInput] | None = Field(
+        default=None,
+        max_length=50,
+    )
+    initiatives: list[PartnershipInitiativeInput] | None = Field(
+        default=None,
+        max_length=100,
+    )
     documents: list[PartnershipDocumentInput] | None = Field(
         default=None,
         max_length=100,
     )
+
 
 class PartnerCategoryResponse(ResponseModel):
     id: UUID
@@ -236,6 +256,7 @@ class PartnershipInitiativeResponse(ResponseModel):
 
 class PartnershipResourcesResponse(ResponseModel):
     folder_link: str | None = None
+    notes: str | None = None
 
 class PartnershipCompletionStatusResponse(ResponseModel):
     status: Literal["COMPLETE", "INCOMPLETE"]

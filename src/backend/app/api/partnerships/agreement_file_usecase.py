@@ -101,6 +101,8 @@ class PartnershipDocumentFileUseCase:
         except StorageError as error:
             raise storage_unavailable(error)
 
+        old_key = document.file_key
+
         document.file_key = key
         document.file_name = clean_name
         document.mime_type = detected
@@ -112,6 +114,9 @@ class PartnershipDocumentFileUseCase:
             await self.repository.rollback()
             await self._discard_object(key)
             raise
+
+        if old_key and old_key != key:
+            await self._discard_object(old_key)
 
         return self._file_metadata(document)
 
@@ -156,25 +161,59 @@ class PartnershipDocumentFileUseCase:
             document_id,
         )
 
-        if not document.file_key:
-            raise HTTPException(
-                404,
-                "Document belum memiliki file upload.",
-            )
-
         old_key = document.file_key
 
-        document.file_key = None
-        document.file_name = None
-        document.mime_type = None
-        document.file_size = None
+        if not old_key and document.file_url:
+            await self.repository.delete_document(document)
 
-        await self.repository.save()
+            try:
+                await self.repository.save()
+            except Exception:
+                await self.repository.rollback()
+                raise
+
+            return {
+                "message": "Document berhasil dihapus.",
+            }
+
+        if not old_key:
+            raise HTTPException(
+                404,
+                "Document tidak memiliki file.",
+            )
+
+        if document.file_url:
+            document.file_key = None
+            document.file_name = None
+            document.mime_type = None
+            document.file_size = None
+
+            try:
+                await self.repository.save()
+            except Exception:
+                await self.repository.rollback()
+                raise
+
+            await self._discard_object(old_key)
+
+            return {
+                "message": "File Document berhasil dihapus.",
+            }
+
+        await self.repository.delete_document(document)
+
+        try:
+            await self.repository.save()
+        except Exception:
+            await self.repository.rollback()
+            raise
+
         await self._discard_object(old_key)
 
         return {
-            "message": "File Document berhasil dihapus.",
+            "message": "Document berhasil dihapus.",
         }
+
 
     async def _discard_object(self, key: str) -> None:
         try:
@@ -194,4 +233,30 @@ class PartnershipDocumentFileUseCase:
             "mime_type": document.mime_type,
             "file_size": document.file_size,
             "has_uploaded_file": bool(document.file_key),
+        }
+
+    async def delete_document(
+        self,
+        partnership_id: UUID,
+        document_id: UUID,
+    ) -> dict:
+        document = await self._get_document_or_404(
+            partnership_id,
+            document_id,
+        )
+
+        file_key = document.file_key
+
+        try:
+            await self.repository.delete_document(document)
+            await self.repository.save()
+        except Exception:
+            await self.repository.rollback()
+            raise
+
+        if file_key:
+            await self._discard_object(file_key)
+
+        return {
+            "message": "Document berhasil dihapus.",
         }

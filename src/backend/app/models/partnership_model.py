@@ -27,7 +27,6 @@ class Partnership(Base):
         UUID(as_uuid=True),
         ForeignKey("partners.id", ondelete="RESTRICT"),
         nullable=False,
-        unique=True,
     )
 
     partner = relationship(
@@ -53,6 +52,7 @@ class Partnership(Base):
     country: Mapped[str | None] = mapped_column(String(150))
     website: Mapped[str | None] = mapped_column(String(500))
     folder_link: Mapped[str | None] = mapped_column(String(1000))
+    resources_notes: Mapped[str | None] = mapped_column(Text)
 
     register_status: Mapped[str] = mapped_column(
         String(30),
