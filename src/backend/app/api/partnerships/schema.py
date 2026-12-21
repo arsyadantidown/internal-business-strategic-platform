@@ -86,6 +86,10 @@ class PartnershipDocumentInput(StrictModel):
     file_url: _optional(1000) = None
     notes: _optional() = None
 
+class PartnershipResourcesInput(StrictModel):
+    folder_link: _optional(1000) = None
+    notes: _optional() = None
+
 class PartnershipInitiativeInput(StrictModel):
     project_id: UUID
     product_id: UUID | None = None
@@ -100,7 +104,9 @@ class PartnershipCreateRequest(StrictModel):
     city: _optional(150) = None
     country: _optional(150) = None
     website: _optional(500) = None
-    folder_link: _optional(1000) = None
+    resources: PartnershipResourcesInput = Field(
+        default_factory=PartnershipResourcesInput
+    )
 
     register_status: RegisterStatus
 
@@ -136,7 +142,7 @@ class PartnershipUpdateRequest(StrictModel):
     city: _optional(150) = None
     country: _optional(150) = None
     website: _optional(500) = None
-    folder_link: _optional(1000) = None
+    resources: PartnershipResourcesInput | None = None
 
     register_status: RegisterStatus | None = None
 
@@ -250,6 +256,7 @@ class PartnershipInitiativeResponse(ResponseModel):
 
 class PartnershipResourcesResponse(ResponseModel):
     folder_link: str | None = None
+    notes: str | None = None
 
 class PartnershipCompletionStatusResponse(ResponseModel):
     status: Literal["COMPLETE", "INCOMPLETE"]

@@ -446,6 +446,7 @@ class PartnershipUseCase:
 
             resources={
                 "folder_link": partnership.folder_link,
+                "notes": partnership.resources_notes,
             },
         )
 
@@ -468,6 +469,7 @@ class PartnershipUseCase:
                 "secondary_contact",
                 "contract_periods",
                 "initiatives",
+                "resources",
             },
         )
 
@@ -475,6 +477,7 @@ class PartnershipUseCase:
         has_secondary_contact = "secondary_contact" in data.model_fields_set
         has_contract_periods = "contract_periods" in data.model_fields_set
         has_initiatives = "initiatives" in data.model_fields_set
+        has_resources = "resources" in data.model_fields_set
 
         if has_primary_contact and data.primary_contact is None:
             raise HTTPException(
@@ -494,6 +497,12 @@ class PartnershipUseCase:
                 detail="Initiatives tidak boleh null. Gunakan [] untuk menghapus.",
             )
 
+        if has_resources and data.resources is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Resources tidak boleh null",
+            )
+
         if not (
             update_data
             or new_documents
@@ -501,6 +510,7 @@ class PartnershipUseCase:
             or has_secondary_contact
             or has_contract_periods
             or has_initiatives
+            or has_resources
         ):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -599,6 +609,18 @@ class PartnershipUseCase:
                     partnership.partner.is_active = value
                 else:
                     setattr(partnership, field, value)
+
+            # Update Resources hanya untuk field yang dikirim.
+            if has_resources:
+                resources_data = data.resources.model_dump(
+                    exclude_unset=True,
+                )
+
+                if "folder_link" in resources_data:
+                    partnership.folder_link = resources_data["folder_link"]
+
+                if "notes" in resources_data:
+                    partnership.resources_notes = resources_data["notes"]
 
             # Update Primary Contact.
             if has_primary_contact:
@@ -744,7 +766,8 @@ class PartnershipUseCase:
                 city=data.city,
                 country=data.country,
                 website=data.website,
-                folder_link=data.folder_link,
+                folder_link=data.resources.folder_link,
+                resources_notes=data.resources.notes,
                 register_status=data.register_status,
                 business_description=data.business_description,
                 core_solution_category=data.core_solution_category,

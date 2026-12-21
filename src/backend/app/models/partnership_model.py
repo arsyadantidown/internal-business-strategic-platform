@@ -52,6 +52,7 @@ class Partnership(Base):
     country: Mapped[str | None] = mapped_column(String(150))
     website: Mapped[str | None] = mapped_column(String(500))
     folder_link: Mapped[str | None] = mapped_column(String(1000))
+    resources_notes: Mapped[str | None] = mapped_column(Text)
 
     register_status: Mapped[str] = mapped_column(
         String(30),
