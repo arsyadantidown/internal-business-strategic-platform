@@ -35,9 +35,12 @@ interface Props {
 const props = defineProps<Props>()
 
 const partnershipStore = useCmsPartnershipStore()
+const deletedDocumentIds = ref<string[]>([])
 
 const apiDocuments = computed(() =>
-  (props.detail?.contract.documents ?? []).filter((doc) => Boolean(doc.file_name || doc.file_url))
+  (props.detail?.contract.documents ?? []).filter(
+    (doc) => Boolean(doc.file_name || doc.file_url) && !deletedDocumentIds.value.includes(doc.id)
+  )
 )
 
 const isDeletingDocument = (documentId: string) =>
@@ -50,6 +53,9 @@ const handleDeleteDocumentFile = async (documentId: string) => {
   validationError.value = null
   try {
     await partnershipStore.deleteDocumentFile(props.detail.id, documentId)
+    if (!deletedDocumentIds.value.includes(documentId)) {
+      deletedDocumentIds.value = [...deletedDocumentIds.value, documentId]
+    }
     toast.add({
       title: 'Berhasil',
       description: 'Dokumen berhasil dihapus.',
@@ -216,6 +222,7 @@ const hydrateForm = (detail: PartnershipDetailData | null) => {
 
   isNdaRemoved.value = false
   isPksRemoved.value = false
+  deletedDocumentIds.value = []
 }
 
 watch(
