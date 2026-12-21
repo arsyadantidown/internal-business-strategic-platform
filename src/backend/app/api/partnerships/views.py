@@ -148,6 +148,16 @@ async def get_partnerships(
                         if item["partnership"].partner
                         else False
                     ),
+                    "created_at": (
+                        item["partnership"].created_at.isoformat()
+                        if item["partnership"].created_at
+                        else None
+                    ),
+                    "updated_at": (
+                        item["partnership"].updated_at.isoformat()
+                        if item["partnership"].updated_at
+                        else None
+                    ),
                     "completion_status": item["completion_status"],
                 }
                 for item in result["items"]
