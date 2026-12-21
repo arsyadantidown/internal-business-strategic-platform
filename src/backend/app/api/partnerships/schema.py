@@ -127,6 +127,7 @@ class PartnershipCreateRequest(StrictModel):
 
 class PartnershipUpdateRequest(StrictModel):
     partner_type_id: UUID | None = None
+    is_active: bool | None = None
 
     company_brand: _required(200) = None
     company_legal_name: _required(255) = None

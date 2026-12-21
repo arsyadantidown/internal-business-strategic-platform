@@ -520,6 +520,8 @@ class PartnershipUseCase:
             for field, value in update_data.items():
                 if field == "partner_type_id":
                     partnership.partner_type_id = value
+                elif field == "is_active":
+                    partnership.partner.is_active = value
                 else:
                     setattr(partnership, field, value)
 
