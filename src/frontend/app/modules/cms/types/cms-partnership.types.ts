@@ -47,6 +47,17 @@ export interface PartnershipInitiativePayload {
   contract_lead: 'PARTNER' | 'BANGUNINDO'
 }
 
+export interface PartnershipResourcesPayload {
+  folder_link?: string | null
+  notes?: string | null
+}
+
+export interface PartnershipDocumentUploadResponse {
+  success: boolean
+  message: string
+  data?: PartnershipDocumentItem
+}
+
 export interface PartnershipCreatePayload {
   partner_type_id: string
   company_brand: string
@@ -54,7 +65,7 @@ export interface PartnershipCreatePayload {
   city?: string | null
   country?: string | null
   website?: string | null
-  folder_link?: string | null
+  resources?: PartnershipResourcesPayload
   register_status: string
   business_description?: string | null
   core_solution_category?: string | null
@@ -181,6 +192,7 @@ export interface PartnershipDetailData {
   }>
   resources: {
     folder_link: string | null
+    notes?: string | null
   }
 }
 

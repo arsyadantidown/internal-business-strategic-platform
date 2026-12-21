@@ -37,8 +37,15 @@ const props = defineProps<Props>()
 const partnershipStore = useCmsPartnershipStore()
 const deletedDocumentIds = ref<string[]>([])
 
+const currentDocuments = computed(() => {
+  if (partnershipStore.partnershipDetail?.id === props.detail?.id) {
+    return partnershipStore.partnershipDetail.contract.documents
+  }
+  return props.detail?.contract.documents ?? []
+})
+
 const apiDocuments = computed(() =>
-  (props.detail?.contract.documents ?? []).filter(
+  currentDocuments.value.filter(
     (doc) => Boolean(doc.file_name || doc.file_url) && !deletedDocumentIds.value.includes(doc.id)
   )
 )
@@ -240,15 +247,101 @@ const nullIfEmpty = (val: string) => {
   return trimmed === '' ? null : trimmed
 }
 
-const existingNdaDoc = computed(
-  () => props.detail?.contract.documents.find((d) => d.document_type === 'NDA') ?? null
-)
-const existingPksDoc = computed(
-  () => props.detail?.contract.documents.find((d) => d.document_type === 'PKS') ?? null
-)
+const existingNdaDoc = computed(() => {
+  const doc = currentDocuments.value.find((d) => d.document_type === 'NDA') ?? null
+  return doc && !deletedDocumentIds.value.includes(doc.id) ? doc : null
+})
+const existingPksDoc = computed(() => {
+  const doc = currentDocuments.value.find((d) => d.document_type === 'PKS') ?? null
+  return doc && !deletedDocumentIds.value.includes(doc.id) ? doc : null
+})
 
 const isNdaRemoved = ref(false)
 const isPksRemoved = ref(false)
+
+const isUploadingDocument = (documentId: string) =>
+  partnershipStore.uploadingDocumentId === documentId
+
+const handleUploadDocumentFile = async (event: Event, documentType: 'NDA' | 'PKS') => {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file || !props.detail) return
+
+  validationError.value = null
+  const existingDoc = documentType === 'NDA' ? existingNdaDoc.value : existingPksDoc.value
+  let targetDocId = existingDoc?.id
+
+  try {
+    // Jika record dokumen belum punya ID (baru/habis dihapus), buat record via PATCH dulu
+    if (!targetDocId) {
+      const fileUrl =
+        documentType === 'NDA' ? nullIfEmpty(form.nda_file_url) : nullIfEmpty(form.pks_file_url)
+      const res = await partnershipStore.updatePartnership(props.detail.id, {
+        documents: [
+          {
+            document_type: documentType,
+            file_url: fileUrl,
+            notes: nullIfEmpty(form.notes)
+          }
+        ]
+      })
+      targetDocId = res.data?.contract.documents.find((d) => d.document_type === documentType)?.id
+    }
+
+    if (!targetDocId) {
+      throw new Error(`ID dokumen ${documentType} tidak ditemukan dari server.`)
+    }
+
+    const uploadRes = await partnershipStore.uploadDocumentFile(props.detail.id, targetDocId, file)
+    deletedDocumentIds.value = deletedDocumentIds.value.filter((id) => id !== targetDocId)
+    if (!uploadRes?.data) {
+      await partnershipStore.fetchPartnershipDetail(props.detail.id)
+    }
+    toast.add({
+      title: 'Berhasil',
+      description: `File ${documentType} berhasil diunggah.`,
+      color: 'success'
+    })
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : `Gagal mengunggah file ${documentType}.`
+    validationError.value = message
+    toast.add({
+      title: `Gagal mengunggah file ${documentType}`,
+      description: message,
+      color: 'error'
+    })
+  } finally {
+    input.value = ''
+  }
+}
+
+const isDownloadingDocument = (documentId: string) =>
+  partnershipStore.downloadingDocumentId === documentId
+
+const handleDownloadDocumentFile = async (
+  documentId: string,
+  fileName?: string | null,
+  documentType?: string
+) => {
+  if (!props.detail) return
+  validationError.value = null
+  try {
+    await partnershipStore.downloadDocumentFile(
+      props.detail.id,
+      documentId,
+      fileName || `dokumen-${documentType?.toLowerCase() || 'partnership'}.pdf`
+    )
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Gagal mengunduh file dokumen.'
+    validationError.value = message
+    toast.add({
+      title: 'Gagal mengunduh dokumen',
+      description: message,
+      color: 'error'
+    })
+  }
+}
 
 const clearNdaDoc = () => {
   form.nda_file_url = ''
@@ -328,8 +421,8 @@ const handleSubmit = () => {
   }
 
   // Bandingkan dokumen NDA & PKS secara terpisah — hanya kirim yang benar-benar berubah
-  const origNda = props.detail.contract.documents.find((d) => d.document_type === 'NDA')
-  const origPks = props.detail.contract.documents.find((d) => d.document_type === 'PKS')
+  const origNda = currentDocuments.value.find((d) => d.document_type === 'NDA')
+  const origPks = currentDocuments.value.find((d) => d.document_type === 'PKS')
   const noteVal = nullIfEmpty(form.notes)
   const changedDocuments: PartnershipDocumentPayload[] = []
 
@@ -662,14 +755,50 @@ const labelClass = 'mb-1 block text-[11px] font-semibold text-slate-700'
                     </a>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
-                  title="Hapus dokumen NDA"
-                  @click="clearNdaDoc"
-                >
-                  <UIcon name="i-lucide-trash-2" class="h-3.5 w-3.5" />
-                </button>
+                <div class="flex shrink-0 items-center gap-1">
+                  <button
+                    v-if="existingNdaDoc.id"
+                    type="button"
+                    class="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-blue-50 hover:text-blue-600 disabled:opacity-50 cursor-pointer"
+                    :disabled="isDownloadingDocument(existingNdaDoc.id)"
+                    title="Unduh dokumen NDA"
+                    @click="
+                      handleDownloadDocumentFile(
+                        existingNdaDoc.id,
+                        existingNdaDoc.file_name,
+                        existingNdaDoc.document_type
+                      )
+                    "
+                  >
+                    <UIcon
+                      :name="
+                        isDownloadingDocument(existingNdaDoc.id)
+                          ? 'i-lucide-loader-2'
+                          : 'i-lucide-download'
+                      "
+                      class="h-3.5 w-3.5"
+                      :class="isDownloadingDocument(existingNdaDoc.id) ? 'animate-spin' : ''"
+                    />
+                  </button>
+
+                  <button
+                    type="button"
+                    class="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50 cursor-pointer"
+                    :disabled="isDeletingDocument(existingNdaDoc.id)"
+                    title="Hapus dokumen NDA"
+                    @click="handleDeleteDocumentFile(existingNdaDoc.id)"
+                  >
+                    <UIcon
+                      :name="
+                        isDeletingDocument(existingNdaDoc.id)
+                          ? 'i-lucide-loader-2'
+                          : 'i-lucide-trash-2'
+                      "
+                      class="h-3.5 w-3.5"
+                      :class="isDeletingDocument(existingNdaDoc.id) ? 'animate-spin' : ''"
+                    />
+                  </button>
+                </div>
               </div>
 
               <!-- Input Link Baru -->
@@ -695,11 +824,39 @@ const labelClass = 'mb-1 block text-[11px] font-semibold text-slate-700'
                 </div>
                 <div>
                   <label :class="labelClass">Upload NDA File</label>
-                  <div
-                    class="flex items-center justify-center rounded-lg border border-dashed border-slate-300 bg-white px-3 py-2 text-[11px] text-slate-400"
+                  <label
+                    class="flex h-[34px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-300 bg-white px-3 text-[11px] font-medium text-slate-600 transition-colors hover:border-blue-400 hover:bg-blue-50/40"
                   >
-                    Upload file segera hadir (PDF, max 10MB)
-                  </div>
+                    <UIcon
+                      :name="
+                        existingNdaDoc?.id && isUploadingDocument(existingNdaDoc.id)
+                          ? 'i-lucide-loader-2'
+                          : 'i-lucide-upload'
+                      "
+                      class="h-3.5 w-3.5 shrink-0"
+                      :class="
+                        existingNdaDoc?.id && isUploadingDocument(existingNdaDoc.id)
+                          ? 'animate-spin'
+                          : ''
+                      "
+                    />
+                    <span class="truncate">
+                      {{
+                        existingNdaDoc?.id && isUploadingDocument(existingNdaDoc.id)
+                          ? 'Mengunggah...'
+                          : 'Upload NDA (PDF, max 10MB)'
+                      }}
+                    </span>
+                    <input
+                      type="file"
+                      accept=".pdf"
+                      class="hidden"
+                      :disabled="
+                        Boolean(existingNdaDoc?.id && isUploadingDocument(existingNdaDoc.id))
+                      "
+                      @change="handleUploadDocumentFile($event, 'NDA')"
+                    />
+                  </label>
                 </div>
               </div>
             </div>
@@ -751,14 +908,50 @@ const labelClass = 'mb-1 block text-[11px] font-semibold text-slate-700'
                     </a>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
-                  title="Hapus dokumen PKS"
-                  @click="clearPksDoc"
-                >
-                  <UIcon name="i-lucide-trash-2" class="h-3.5 w-3.5" />
-                </button>
+                <div class="flex shrink-0 items-center gap-1">
+                  <button
+                    v-if="existingPksDoc.id"
+                    type="button"
+                    class="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-blue-50 hover:text-blue-600 disabled:opacity-50 cursor-pointer"
+                    :disabled="isDownloadingDocument(existingPksDoc.id)"
+                    title="Unduh dokumen PKS"
+                    @click="
+                      handleDownloadDocumentFile(
+                        existingPksDoc.id,
+                        existingPksDoc.file_name,
+                        existingPksDoc.document_type
+                      )
+                    "
+                  >
+                    <UIcon
+                      :name="
+                        isDownloadingDocument(existingPksDoc.id)
+                          ? 'i-lucide-loader-2'
+                          : 'i-lucide-download'
+                      "
+                      class="h-3.5 w-3.5"
+                      :class="isDownloadingDocument(existingPksDoc.id) ? 'animate-spin' : ''"
+                    />
+                  </button>
+
+                  <button
+                    type="button"
+                    class="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50 cursor-pointer"
+                    :disabled="isDeletingDocument(existingPksDoc.id)"
+                    title="Hapus dokumen PKS"
+                    @click="handleDeleteDocumentFile(existingPksDoc.id)"
+                  >
+                    <UIcon
+                      :name="
+                        isDeletingDocument(existingPksDoc.id)
+                          ? 'i-lucide-loader-2'
+                          : 'i-lucide-trash-2'
+                      "
+                      class="h-3.5 w-3.5"
+                      :class="isDeletingDocument(existingPksDoc.id) ? 'animate-spin' : ''"
+                    />
+                  </button>
+                </div>
               </div>
 
               <!-- Input Link Baru -->
@@ -782,13 +975,42 @@ const labelClass = 'mb-1 block text-[11px] font-semibold text-slate-700'
                     Data masih kosong, harap lengkapi link dokumen PKS.
                   </p>
                 </div>
+                <!-- Contoh untuk NDA (sama persis untuk PKS dengan existingPksDoc & 'PKS') -->
                 <div>
                   <label :class="labelClass">Upload PKS File</label>
-                  <div
-                    class="flex items-center justify-center rounded-lg border border-dashed border-slate-300 bg-white px-3 py-2 text-[11px] text-slate-400"
+                  <label
+                    class="flex h-[34px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-300 bg-white px-3 text-[11px] font-medium text-slate-600 transition-colors hover:border-blue-400 hover:bg-blue-50/40"
                   >
-                    Upload file segera hadir (PDF, max 10MB)
-                  </div>
+                    <UIcon
+                      :name="
+                        existingPksDoc?.id && isUploadingDocument(existingPksDoc.id)
+                          ? 'i-lucide-loader-2'
+                          : 'i-lucide-upload'
+                      "
+                      class="h-3.5 w-3.5 shrink-0"
+                      :class="
+                        existingPksDoc?.id && isUploadingDocument(existingPksDoc.id)
+                          ? 'animate-spin'
+                          : ''
+                      "
+                    />
+                    <span class="truncate">
+                      {{
+                        existingPksDoc?.id && isUploadingDocument(existingPksDoc.id)
+                          ? 'Mengunggah...'
+                          : 'Upload PKS (PDF, max 10MB)'
+                      }}
+                    </span>
+                    <input
+                      type="file"
+                      accept=".pdf"
+                      class="hidden"
+                      :disabled="
+                        Boolean(existingPksDoc?.id && isUploadingDocument(existingPksDoc.id))
+                      "
+                      @change="handleUploadDocumentFile($event, 'PKS')"
+                    />
+                  </label>
                 </div>
               </div>
             </div>
@@ -992,19 +1214,38 @@ const labelClass = 'mb-1 block text-[11px] font-semibold text-slate-700'
                 </div>
               </div>
 
-              <button
-                type="button"
-                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50 cursor-pointer"
-                :disabled="isDeletingDocument(doc.id)"
-                :title="`Hapus dokumen ${doc.document_type}`"
-                @click="handleDeleteDocumentFile(doc.id)"
-              >
-                <UIcon
-                  :name="isDeletingDocument(doc.id) ? 'i-lucide-loader-2' : 'i-lucide-trash-2'"
-                  class="h-3.5 w-3.5"
-                  :class="isDeletingDocument(doc.id) ? 'animate-spin' : ''"
-                />
-              </button>
+              <div class="flex shrink-0 items-center gap-1">
+                <button
+                  v-if="doc.id"
+                  type="button"
+                  class="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-blue-50 hover:text-blue-600 disabled:opacity-50 cursor-pointer"
+                  :disabled="isDownloadingDocument(doc.id)"
+                  :title="`Unduh dokumen ${doc.document_type}`"
+                  @click="handleDownloadDocumentFile(doc.id, doc.file_name, doc.document_type)"
+                >
+                  <UIcon
+                    :name="
+                      isDownloadingDocument(doc.id) ? 'i-lucide-loader-2' : 'i-lucide-download'
+                    "
+                    class="h-3.5 w-3.5"
+                    :class="isDownloadingDocument(doc.id) ? 'animate-spin' : ''"
+                  />
+                </button>
+
+                <button
+                  type="button"
+                  class="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50 cursor-pointer"
+                  :disabled="isDeletingDocument(doc.id)"
+                  :title="`Hapus dokumen ${doc.document_type}`"
+                  @click="handleDeleteDocumentFile(doc.id)"
+                >
+                  <UIcon
+                    :name="isDeletingDocument(doc.id) ? 'i-lucide-loader-2' : 'i-lucide-trash-2'"
+                    class="h-3.5 w-3.5"
+                    :class="isDeletingDocument(doc.id) ? 'animate-spin' : ''"
+                  />
+                </button>
+              </div>
             </div>
           </div>
 

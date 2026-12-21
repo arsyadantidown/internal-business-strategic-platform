@@ -519,7 +519,10 @@ export function useCmsPartnershipAdd() {
       city: form.city.trim() || null,
       country: form.country.trim() || null,
       website: form.website.trim() || null,
-      folder_link: form.folderLink.trim() || null,
+      resources: {
+        folder_link: form.folderLink.trim() || null,
+        notes: form.notes?.trim() || null
+      },
       register_status: form.registerStatus,
       business_description: showBusinessDescriptionField.value
         ? form.businessDescription.trim() || null

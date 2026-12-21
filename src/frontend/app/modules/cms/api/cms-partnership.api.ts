@@ -14,10 +14,37 @@ import type {
   PartnershipDetailData,
   PartnershipDetailResponse,
   PartnershipUpdatePayload,
-  PartnershipUpdateResponse
+  PartnershipUpdateResponse,
+  PartnershipDocumentUploadResponse
 } from '../types/cms-partnership.types'
 
 export const cmsPartnershipApi = {
+  async downloadDocumentFile(partnershipId: string, documentId: string): Promise<Blob> {
+    const response = await apiClient.get<Blob>(
+      ENDPOINTS.PARTNERSHIPS.DOWNLOAD_DOCUMENT_FILE(partnershipId, documentId),
+      { responseType: 'blob' }
+    )
+    return response.data
+  },
+  async uploadDocumentFile(
+    partnershipId: string,
+    documentId: string,
+    file: File
+  ): Promise<PartnershipDocumentUploadResponse> {
+    const formData = new FormData()
+    formData.append('file', file)
+
+    const response = await apiClient.post<PartnershipDocumentUploadResponse>(
+      ENDPOINTS.PARTNERSHIPS.UPLOAD_DOCUMENT_FILE(partnershipId, documentId),
+      formData,
+      {
+        headers: {
+          'Content-Type': 'multipart/form-data'
+        }
+      }
+    )
+    return response.data
+  },
   async getCategories(): Promise<PartnershipCategoryItem[]> {
     const response = await apiClient.get<PartnershipCategoriesResponse>(
       ENDPOINTS.PARTNERSHIPS.CATEGORIES

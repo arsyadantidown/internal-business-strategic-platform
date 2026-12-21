@@ -22,6 +22,54 @@ export const useCmsPartnershipStore = defineStore('cms-partnership', () => {
   const isLoadingDetail = ref(false)
   const isUpdating = ref(false)
   const deletingDocumentId = ref<string | null>(null)
+  const uploadingDocumentId = ref<string | null>(null)
+  const downloadingDocumentId = ref<string | null>(null)
+
+  const downloadDocumentFile = async (
+    partnershipId: string,
+    documentId: string,
+    fileName?: string | null
+  ) => {
+    downloadingDocumentId.value = documentId
+    try {
+      const blob = await cmsPartnershipApi.downloadDocumentFile(partnershipId, documentId)
+      const url = window.URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = fileName || 'document.pdf'
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.URL.revokeObjectURL(url)
+    } finally {
+      downloadingDocumentId.value = null
+    }
+  }
+
+  const uploadDocumentFile = async (partnershipId: string, documentId: string, file: File) => {
+    uploadingDocumentId.value = documentId
+    try {
+      const response = await cmsPartnershipApi.uploadDocumentFile(partnershipId, documentId, file)
+      if (
+        response.data &&
+        partnershipDetail.value &&
+        partnershipDetail.value.id === partnershipId
+      ) {
+        partnershipDetail.value = {
+          ...partnershipDetail.value,
+          contract: {
+            ...partnershipDetail.value.contract,
+            documents: partnershipDetail.value.contract.documents.map((doc) =>
+              doc.id === documentId ? response.data! : doc
+            )
+          }
+        }
+      }
+      return response
+    } finally {
+      uploadingDocumentId.value = null
+    }
+  }
 
   const deleteDocumentFile = async (partnershipId: string, documentId: string) => {
     deletingDocumentId.value = documentId
@@ -144,6 +192,10 @@ export const useCmsPartnershipStore = defineStore('cms-partnership', () => {
     updatePartnership,
     togglePartnershipActive,
     deletingDocumentId,
-    deleteDocumentFile
+    deleteDocumentFile,
+    uploadingDocumentId,
+    uploadDocumentFile,
+    downloadingDocumentId,
+    downloadDocumentFile
   }
 })
