@@ -36,6 +36,7 @@ class PartnershipRepository:
                 selectinload(Partnership.contacts),
                 selectinload(Partnership.created_by_user),
                 selectinload(Partnership.updated_by_user),
+                 selectinload(Partnership.partner),
             )
         )
 
