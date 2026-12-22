@@ -213,9 +213,8 @@ async def download_document_file(
         data=data,
     )
 
-
-@router.delete("/{partnership_id}/documents/{document_id}/file")
-async def delete_document_file(
+@router.delete("/{partnership_id}/documents/{document_id}")
+async def delete_partnership_document(
     partnership_id: UUID,
     document_id: UUID,
     current_user: User = Depends(
@@ -225,7 +224,7 @@ async def delete_document_file(
         get_document_file_use_case
     ),
 ):
-    data = await use_case.delete_file(
+    data = await use_case.delete_document(
         partnership_id,
         document_id,
     )
