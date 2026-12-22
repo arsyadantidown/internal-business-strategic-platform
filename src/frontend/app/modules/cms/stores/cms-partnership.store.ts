@@ -21,7 +21,7 @@ export const useCmsPartnershipStore = defineStore('cms-partnership', () => {
   const partnershipDetail = ref<PartnershipDetailData | null>(null)
   const isLoadingDetail = ref(false)
   const isUpdating = ref(false)
-  const deletingDocumentId = ref<string | null>(null)
+  const deletingDocumentIds = ref<string[]>([])
   const uploadingDocumentId = ref<string | null>(null)
   const downloadingDocumentId = ref<string | null>(null)
 
@@ -72,7 +72,9 @@ export const useCmsPartnershipStore = defineStore('cms-partnership', () => {
   }
 
   const deleteDocumentFile = async (partnershipId: string, documentId: string) => {
-    deletingDocumentId.value = documentId
+    if (!deletingDocumentIds.value.includes(documentId)) {
+      deletingDocumentIds.value = [...deletingDocumentIds.value, documentId]
+    }
     try {
       const response = await cmsPartnershipApi.deleteDocumentFile(partnershipId, documentId)
       if (partnershipDetail.value && partnershipDetail.value.id === partnershipId) {
@@ -88,14 +90,15 @@ export const useCmsPartnershipStore = defineStore('cms-partnership', () => {
       }
       return response
     } finally {
-      deletingDocumentId.value = null
+      deletingDocumentIds.value = deletingDocumentIds.value.filter((id) => id !== documentId)
     }
   }
   const updatePartnership = async (id: string, payload: PartnershipUpdatePayload) => {
     isUpdating.value = true
     try {
       const response = await cmsPartnershipApi.updatePartnership(id, payload)
-      if (response.data) {
+      // Hanya timpa partnershipDetail jika response benar-benar punya struktur detail lengkap
+      if (response.data && response.data.contract?.documents) {
         partnershipDetail.value = response.data
       }
       return response
@@ -104,13 +107,18 @@ export const useCmsPartnershipStore = defineStore('cms-partnership', () => {
     }
   }
 
-  const fetchPartnershipDetail = async (id: string) => {
-    isLoadingDetail.value = true
-    partnershipDetail.value = null
+  const fetchPartnershipDetail = async (id: string, options?: { silent?: boolean }) => {
+    const isSilent = options?.silent === true
+    if (!isSilent) {
+      isLoadingDetail.value = true
+      partnershipDetail.value = null
+    }
     try {
       partnershipDetail.value = await cmsPartnershipApi.getPartnershipDetail(id)
     } finally {
-      isLoadingDetail.value = false
+      if (!isSilent) {
+        isLoadingDetail.value = false
+      }
     }
   }
 
@@ -191,7 +199,7 @@ export const useCmsPartnershipStore = defineStore('cms-partnership', () => {
     isUpdating,
     updatePartnership,
     togglePartnershipActive,
-    deletingDocumentId,
+    deletingDocumentIds,
     deleteDocumentFile,
     uploadingDocumentId,
     uploadDocumentFile,

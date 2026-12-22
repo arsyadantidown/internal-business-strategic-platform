@@ -6,11 +6,13 @@ import { usePortfolioStore } from '~/modules/portofolio/stores/portofolio.store'
 import { useCustomerStore } from '~/modules/customer/stores/customer.store'
 import CmsProductPicker from './CmsProductPicker.vue'
 import type {
+  PartnershipContactPayload,
+  PartnershipContractPeriodPayload,
   PartnershipDetailData,
   PartnershipDocumentPayload,
+  PartnershipInitiativePayload,
   PartnershipUpdatePayload
 } from '../../types/cms-partnership.types'
-
 import { useCmsPartnershipStore } from '../../stores/cms-partnership.store'
 import {
   cmsContractLeadOptions,
@@ -104,9 +106,8 @@ const apiDocuments = computed(() =>
     (doc) => Boolean(doc.file_name || doc.file_url) && !deletedDocumentIds.value.includes(doc.id)
   )
 )
-
 const isDeletingDocument = (documentId: string) =>
-  partnershipStore.deletingDocumentId === documentId
+  partnershipStore.deletingDocumentIds.includes(documentId)
 
 const toast = useToast()
 
@@ -150,6 +151,7 @@ const form = reactive({
   country: '',
   website: '',
   folder_link: '',
+  resources_notes: '',
   register_status: 'On Progress',
   business_description: '',
   core_solution_category: '',
@@ -239,6 +241,8 @@ const hydrateForm = (detail: PartnershipDetailData | null) => {
   form.country = detail.partner_identity.country || ''
   form.website = detail.partner_identity.website || ''
   form.folder_link = detail.resources.folder_link || ''
+  form.resources_notes = detail.resources.notes || ''
+  form.resources_notes = detail.resources.notes || ''
   form.register_status = detail.partnership_status.register_status || 'On Progress'
   form.business_description = detail.partner_identity.business_description || ''
   form.core_solution_category = detail.partner_identity.core_solution_category || ''
@@ -323,35 +327,46 @@ const handleUploadDocumentFile = async (event: Event, documentType: 'NDA' | 'PKS
   if (!file || !props.detail) return
 
   validationError.value = null
-  const existingDoc = documentType === 'NDA' ? existingNdaDoc.value : existingPksDoc.value
-  let targetDocId = existingDoc?.id
 
   try {
-    // Jika record dokumen belum punya ID (baru/habis dihapus), buat record via PATCH dulu
-    if (!targetDocId) {
-      const fileUrl =
-        documentType === 'NDA' ? nullIfEmpty(form.nda_file_url) : nullIfEmpty(form.pks_file_url)
-      const res = await partnershipStore.updatePartnership(props.detail.id, {
-        documents: [
-          {
-            document_type: documentType,
-            file_url: fileUrl,
-            notes: nullIfEmpty(form.notes)
-          }
-        ]
-      })
-      targetDocId = res.data?.contract.documents.find((d) => d.document_type === documentType)?.id
+    const prevIds = new Set(currentDocuments.value.map((d) => d.id))
+    const fileUrl =
+      documentType === 'NDA' ? nullIfEmpty(form.nda_file_url) : nullIfEmpty(form.pks_file_url)
+
+    // 1. Selalu buat record dokumen baru via PATCH agar membawa link terbaru & tidak menimpa record lama
+    const res = await partnershipStore.updatePartnership(props.detail.id, {
+      documents: [
+        {
+          document_type: documentType,
+          file_url: fileUrl,
+          notes: nullIfEmpty(form.notes)
+        }
+      ]
+    })
+
+    // 2. Ambil daftar dokumen terbaru dengan aman (fallback fetchDetail jika response PATCH tidak punya contract.documents)
+    let docs = res.data?.contract?.documents
+    if (!docs) {
+      await partnershipStore.fetchPartnershipDetail(props.detail.id, { silent: true })
+      docs = partnershipStore.partnershipDetail?.contract?.documents ?? []
     }
+
+    // 3. Prioritaskan ID dokumen baru yang belum ada sebelumnya
+    const matchingDocs = docs.filter((d) => d.document_type === documentType)
+    const newDoc =
+      matchingDocs.find((d) => !prevIds.has(d.id)) ?? matchingDocs[matchingDocs.length - 1]
+    const targetDocId = newDoc?.id
 
     if (!targetDocId) {
       throw new Error(`ID dokumen ${documentType} tidak ditemukan dari server.`)
     }
 
-    const uploadRes = await partnershipStore.uploadDocumentFile(props.detail.id, targetDocId, file)
+    // 4. Upload file ke ID dokumen yang baru dibuat
+    await partnershipStore.uploadDocumentFile(props.detail.id, targetDocId, file)
     deletedDocumentIds.value = deletedDocumentIds.value.filter((id) => id !== targetDocId)
-    if (!uploadRes?.data) {
-      await partnershipStore.fetchPartnershipDetail(props.detail.id)
-    }
+
+    // Refresh detail agar list dokumen selalu sinkron
+    await partnershipStore.fetchPartnershipDetail(props.detail.id, { silent: true })
     toast.add({
       title: 'Berhasil',
       description: `File ${documentType} berhasil diunggah.`,
@@ -417,13 +432,13 @@ const handleSubmit = () => {
     return
   }
 
-  if (form.has_nda && !form.nda_file_url.trim()) {
-    validationError.value = 'Data masih kosong, harap lengkapi link dokumen NDA.'
+  if (form.has_nda && !form.nda_file_url.trim() && !existingNdaDoc.value?.file_name) {
+    validationError.value = 'Data masih kosong, harap lengkapi link atau file dokumen NDA.'
     return
   }
 
-  if (form.has_pks && !form.pks_file_url.trim()) {
-    validationError.value = 'Data masih kosong, harap lengkapi link dokumen PKS.'
+  if (form.has_pks && !form.pks_file_url.trim() && !existingPksDoc.value?.file_name) {
+    validationError.value = 'Data masih kosong, harap lengkapi link atau file dokumen PKS.'
     return
   }
 
@@ -448,7 +463,18 @@ const handleSubmit = () => {
   setIfChanged('city', nullIfEmpty(form.city), orig.city || null)
   setIfChanged('country', nullIfEmpty(form.country), orig.country || null)
   setIfChanged('website', nullIfEmpty(form.website), orig.website || null)
-  setIfChanged('folder_link', nullIfEmpty(form.folder_link), origFolderLink)
+  // Resources (menggantikan folder_link di root)
+  const nextFolderLink = nullIfEmpty(form.folder_link)
+  const nextResourceNotes = nullIfEmpty(form.resources_notes)
+  const origResourceNotes = props.detail.resources.notes || null
+
+  if (nextFolderLink !== origFolderLink || nextResourceNotes !== origResourceNotes) {
+    payload.resources = {
+      folder_link: nextFolderLink,
+      notes: nextResourceNotes
+    }
+  }
+
   setIfChanged('register_status', form.register_status, origStatus || '')
 
   if (showBusinessDescription(partnerTypeName.value)) {
@@ -473,6 +499,110 @@ const handleSubmit = () => {
 
   if (showProductDescription(partnerTypeName.value)) {
     setIfChanged('product', nullIfEmpty(form.product), orig.product || null)
+  }
+
+  // Contract Periods (kirim jika ada perubahan)
+  const origPeriod = props.detail.contract.periods[0]
+  if (form.start_date && form.end_date) {
+    const nextPeriod: PartnershipContractPeriodPayload = {
+      start_date: form.start_date,
+      end_date: form.end_date,
+      contract_type: form.contract_type as PartnershipContractPeriodPayload['contract_type'],
+      exclusivity_status:
+        form.exclusivity_status as PartnershipContractPeriodPayload['exclusivity_status']
+    }
+
+    const isPeriodChanged =
+      !origPeriod ||
+      nextPeriod.start_date !== origPeriod.start_date ||
+      nextPeriod.end_date !== origPeriod.end_date ||
+      nextPeriod.contract_type !== origPeriod.contract_type ||
+      nextPeriod.exclusivity_status !== origPeriod.exclusivity_status
+
+    if (isPeriodChanged) {
+      payload.contract_periods = [nextPeriod]
+    }
+  }
+
+  // Primary Contact (kirim jika ada perubahan)
+  const origPrimary = props.detail.contacts.primary
+  const nextPrimary: PartnershipContactPayload = {
+    name: form.primary_contact.name.trim(),
+    honorific: nullIfEmpty(form.primary_contact.honorific),
+    position: nullIfEmpty(form.primary_contact.position),
+    phone_number: nullIfEmpty(form.primary_contact.phone_number),
+    email: nullIfEmpty(form.primary_contact.email)
+  }
+
+  const isPrimaryChanged =
+    nextPrimary.name !== (origPrimary?.name || '') ||
+    nextPrimary.honorific !== (origPrimary?.honorific || null) ||
+    nextPrimary.position !== (origPrimary?.position || null) ||
+    nextPrimary.phone_number !== (origPrimary?.phone_number || null) ||
+    nextPrimary.email !== (origPrimary?.email || null)
+
+  if (isPrimaryChanged && nextPrimary.name) {
+    payload.primary_contact = nextPrimary
+  }
+
+  // Secondary Contact (tanpa company_name sesuai body PATCH baru)
+  if (isSecondaryVisible.value) {
+    const origSecondary = props.detail.contacts.secondary
+    const nextSecondary: PartnershipContactPayload = {
+      name: form.secondary_contact.name.trim(),
+      honorific: nullIfEmpty(form.secondary_contact.honorific),
+      position: nullIfEmpty(form.secondary_contact.position),
+      phone_number: nullIfEmpty(form.secondary_contact.phone_number),
+      email: nullIfEmpty(form.secondary_contact.email)
+    }
+
+    const isSecondaryChanged =
+      nextSecondary.name !== (origSecondary?.name || '') ||
+      nextSecondary.honorific !== (origSecondary?.honorific || null) ||
+      nextSecondary.position !== (origSecondary?.position || null) ||
+      nextSecondary.phone_number !== (origSecondary?.phone_number || null) ||
+      nextSecondary.email !== (origSecondary?.email || null)
+
+    if (isSecondaryChanged) {
+      payload.secondary_contact = nextSecondary.name ? nextSecondary : null
+    }
+  }
+
+  // Initiatives (flatten product_ids -> product_id per item)
+  if (isInitiativeVisible.value) {
+    const nextInitiatives: PartnershipInitiativePayload[] = form.initiatives.flatMap((item) => {
+      if (!item.project_id || !item.end_user_id) return []
+      const contractLead = item.contract_lead as PartnershipInitiativePayload['contract_lead']
+      if (item.product_ids.length === 0) {
+        return [
+          {
+            project_id: item.project_id,
+            product_id: null,
+            end_user_id: item.end_user_id,
+            contract_lead: contractLead
+          }
+        ]
+      }
+      return item.product_ids.map((productId) => ({
+        project_id: item.project_id,
+        product_id: productId,
+        end_user_id: item.end_user_id,
+        contract_lead: contractLead
+      }))
+    })
+
+    const origInitiatives: PartnershipInitiativePayload[] = props.detail.initiatives.map(
+      (item) => ({
+        project_id: item.project.id,
+        product_id: item.product?.id ?? null,
+        end_user_id: item.end_user.id,
+        contract_lead: item.contract_lead as PartnershipInitiativePayload['contract_lead']
+      })
+    )
+
+    if (JSON.stringify(nextInitiatives) !== JSON.stringify(origInitiatives)) {
+      payload.initiatives = nextInitiatives
+    }
   }
 
   // Bandingkan dokumen NDA & PKS secara terpisah — hanya kirim yang benar-benar berubah
@@ -812,7 +942,7 @@ const labelClass = 'mb-1 block text-[11px] font-semibold text-slate-700'
                 </div>
                 <div class="flex shrink-0 items-center gap-1">
                   <button
-                    v-if="existingNdaDoc.id"
+                    v-if="existingNdaDoc.id && existingNdaDoc.file_name"
                     type="button"
                     class="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-blue-50 hover:text-blue-600 disabled:opacity-50 cursor-pointer"
                     :disabled="isDownloadingDocument(existingNdaDoc.id)"
@@ -835,6 +965,17 @@ const labelClass = 'mb-1 block text-[11px] font-semibold text-slate-700'
                       :class="isDownloadingDocument(existingNdaDoc.id) ? 'animate-spin' : ''"
                     />
                   </button>
+
+                  <a
+                    v-else-if="existingNdaDoc.file_url"
+                    :href="existingNdaDoc.file_url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex h-7 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-[11px] font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                  >
+                    <UIcon name="i-lucide-external-link" class="h-3.5 w-3.5" />
+                    Open Link
+                  </a>
 
                   <button
                     type="button"
@@ -965,7 +1106,7 @@ const labelClass = 'mb-1 block text-[11px] font-semibold text-slate-700'
                 </div>
                 <div class="flex shrink-0 items-center gap-1">
                   <button
-                    v-if="existingPksDoc.id"
+                    v-if="existingPksDoc.id && existingPksDoc.file_name"
                     type="button"
                     class="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-blue-50 hover:text-blue-600 disabled:opacity-50 cursor-pointer"
                     :disabled="isDownloadingDocument(existingPksDoc.id)"
@@ -988,6 +1129,17 @@ const labelClass = 'mb-1 block text-[11px] font-semibold text-slate-700'
                       :class="isDownloadingDocument(existingPksDoc.id) ? 'animate-spin' : ''"
                     />
                   </button>
+
+                  <a
+                    v-else-if="existingPksDoc.file_url"
+                    :href="existingPksDoc.file_url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex h-7 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-[11px] font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                  >
+                    <UIcon name="i-lucide-external-link" class="h-3.5 w-3.5" />
+                    Open Link
+                  </a>
 
                   <button
                     type="button"
@@ -1341,7 +1493,7 @@ const labelClass = 'mb-1 block text-[11px] font-semibold text-slate-700'
 
               <div class="flex shrink-0 items-center gap-1">
                 <button
-                  v-if="doc.id"
+                  v-if="doc.id && doc.file_name"
                   type="button"
                   class="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-blue-50 hover:text-blue-600 disabled:opacity-50 cursor-pointer"
                   :disabled="isDownloadingDocument(doc.id)"
@@ -1356,6 +1508,17 @@ const labelClass = 'mb-1 block text-[11px] font-semibold text-slate-700'
                     :class="isDownloadingDocument(doc.id) ? 'animate-spin' : ''"
                   />
                 </button>
+
+                <a
+                  v-else-if="doc.file_url"
+                  :href="doc.file_url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex h-7 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-[11px] font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                >
+                  <UIcon name="i-lucide-external-link" class="h-3.5 w-3.5" />
+                  Open Link
+                </a>
 
                 <button
                   type="button"
@@ -1389,11 +1552,11 @@ const labelClass = 'mb-1 block text-[11px] font-semibold text-slate-700'
               />
             </div>
             <div>
-              <label :class="labelClass">Notes</label>
+              <label :class="labelClass">Folder Notes</label>
               <textarea
-                v-model="form.notes"
+                v-model="form.resources_notes"
                 rows="2"
-                placeholder="Catatan tambahan terkait dokumen NDA/PKS..."
+                placeholder="Catatan tambahan terkait folder link..."
                 :class="inputClass"
               />
             </div>

@@ -209,17 +209,22 @@ export interface PartnershipDetailResponse {
 
 export interface PartnershipUpdatePayload {
   partner_type_id?: string
+  is_active?: boolean
   company_brand?: string
   company_legal_name?: string
   city?: string | null
   country?: string | null
   website?: string | null
-  folder_link?: string | null
+  resources?: PartnershipResourcesPayload
   register_status?: string
   business_description?: string | null
   core_solution_category?: string | null
   partner_label?: string | null
   product?: string | null
+  primary_contact?: PartnershipContactPayload | null
+  secondary_contact?: PartnershipContactPayload | null
+  contract_periods?: PartnershipContractPeriodPayload[]
+  initiatives?: PartnershipInitiativePayload[]
   documents?: PartnershipDocumentPayload[]
 }
 
