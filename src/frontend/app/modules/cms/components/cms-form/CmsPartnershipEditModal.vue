@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { useToast } from '#imports'
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch, onMounted } from 'vue'
+import { useProductStore } from '~/modules/product/stores/product.store'
+import { usePortfolioStore } from '~/modules/portofolio/stores/portofolio.store'
+import { useCustomerStore } from '~/modules/customer/stores/customer.store'
+import CmsProductPicker from './CmsProductPicker.vue'
 import type {
   PartnershipDetailData,
   PartnershipDocumentPayload,
@@ -35,6 +39,57 @@ interface Props {
 const props = defineProps<Props>()
 
 const partnershipStore = useCmsPartnershipStore()
+const productStore = useProductStore()
+const portofolioStore = usePortfolioStore()
+const customerStore = useCustomerStore()
+
+const projectPage = ref(1)
+const projectTotalPages = computed(() => portofolioStore.totalPages || 1)
+const isLoadingProjects = computed(() => portofolioStore.isLoading)
+const isLoadingProducts = computed(() => productStore.isLoading)
+const isLoadingCustomers = computed(() => customerStore.isLoadingNames)
+
+const projectOptions = computed(() =>
+  portofolioStore.projects.map((p) => ({
+    label: p.title,
+    value: p.id
+  }))
+)
+
+const productOptions = computed(() =>
+  productStore.allItems.map((item) => ({
+    label: item.productName,
+    value: item.id
+  }))
+)
+
+const endUserOptions = computed(() => customerStore.customerNameOptions)
+
+const loadProjectOptions = async (page = 1) => {
+  projectPage.value = page
+  await portofolioStore.fetchProjects({ page, page_size: 10 })
+}
+
+// Auto-isi End User ketika Project diubah (sama seperti CmsPartnershipAddView)
+const handleInitiativeProjectChange = (init: { project_id: string; end_user_id: string }) => {
+  const selectedProject = portofolioStore.projects.find((p) => p.id === init.project_id)
+  if (!selectedProject?.client) return
+  const matched = customerStore.customerNameOptions.find(
+    (opt) => opt.label.toLowerCase() === selectedProject.client.toLowerCase()
+  )
+  init.end_user_id = matched ? matched.value : ''
+}
+
+onMounted(async () => {
+  if (productStore.allItems.length === 0) {
+    await productStore.fetchProducts()
+  }
+  if (customerStore.customerNameOptions.length === 0) {
+    await customerStore.fetchCustomerNameOptions()
+  }
+  await loadProjectOptions(1)
+})
+
 const deletedDocumentIds = ref<string[]>([])
 
 const currentDocuments = computed(() => {
@@ -116,9 +171,9 @@ const form = reactive({
   // Initiatives (UI ready - menunggu endpoint PATCH terpisah)
   initiatives: [] as Array<{
     id: string
-    project_name: string
-    product_name: string
-    end_user_name: string
+    project_id: string
+    product_ids: string[]
+    end_user_id: string
     contract_lead: string
   }>,
 
@@ -202,9 +257,9 @@ const hydrateForm = (detail: PartnershipDetailData | null) => {
 
   form.initiatives = detail.initiatives.map((item) => ({
     id: item.id,
-    project_name: item.project.project_name || '',
-    product_name: item.product?.product_name || '',
-    end_user_name: item.end_user.customer_name || '',
+    project_id: item.project.id || '',
+    product_ids: item.product?.id ? [item.product.id] : [],
+    end_user_id: item.end_user.id || '',
     contract_lead: item.contract_lead || 'PARTNER'
   }))
 
@@ -1024,7 +1079,7 @@ const labelClass = 'mb-1 block text-[11px] font-semibold text-slate-700'
         >
           <div class="flex items-center gap-2">
             <span class="h-4 w-1 rounded-full bg-blue-600" />
-            <UIcon name="i-lucide-rocket" class="h-4 w-4 text-slate-500" />
+            <UIcon name="i-lucide-lightbulb" class="h-4 w-4 text-slate-500" />
             <h4 class="text-sm font-bold text-slate-900">Initiatives</h4>
             <span
               class="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700"
@@ -1033,24 +1088,93 @@ const labelClass = 'mb-1 block text-[11px] font-semibold text-slate-700'
             </span>
           </div>
 
-          <div v-if="form.initiatives.length" class="space-y-3">
+          <div v-if="form.initiatives.length" class="space-y-4">
             <div
               v-for="init in form.initiatives"
               :key="init.id"
-              class="grid grid-cols-1 gap-4 rounded-lg border border-slate-100 bg-slate-50/60 p-4 sm:grid-cols-2"
+              class="grid grid-cols-1 gap-4 rounded-xl border border-slate-200/80 bg-slate-50/60 p-4 sm:grid-cols-2"
             >
+              <!-- Project Name Dropdown + Pagination -->
               <div>
                 <label :class="labelClass">Project Name</label>
-                <input v-model="init.project_name" type="text" :class="inputClass" />
+                <div class="space-y-1.5">
+                  <select
+                    v-model="init.project_id"
+                    :disabled="isLoadingProjects"
+                    :class="inputClass"
+                    @change="handleInitiativeProjectChange(init)"
+                  >
+                    <option value="" disabled>
+                      {{ isLoadingProjects ? 'Loading projects...' : 'Select project' }}
+                    </option>
+                    <option
+                      v-for="option in projectOptions"
+                      :key="option.value"
+                      :value="option.value"
+                    >
+                      {{ option.label }}
+                    </option>
+                  </select>
+
+                  <div class="flex items-center justify-between text-[11px] text-slate-500">
+                    <span>Page {{ projectPage }} of {{ projectTotalPages }}</span>
+                    <div class="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        :disabled="projectPage <= 1 || isLoadingProjects"
+                        class="rounded border border-slate-200 bg-white px-2 py-0.5 font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                        @click="loadProjectOptions(projectPage - 1)"
+                      >
+                        Prev
+                      </button>
+                      <button
+                        type="button"
+                        :disabled="projectPage >= projectTotalPages || isLoadingProjects"
+                        class="rounded border border-slate-200 bg-white px-2 py-0.5 font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                        @click="loadProjectOptions(projectPage + 1)"
+                      >
+                        Next
+                      </button>
+                    </div>
+                  </div>
+                </div>
               </div>
-              <div>
-                <label :class="labelClass">Produk Bangunindo</label>
-                <input v-model="init.product_name" type="text" :class="inputClass" />
-              </div>
+
+              <!-- End User (Auto-terhubung ke Project) -->
               <div>
                 <label :class="labelClass">End User</label>
-                <input v-model="init.end_user_name" type="text" :class="inputClass" />
+                <select
+                  v-model="init.end_user_id"
+                  :disabled="isLoadingCustomers"
+                  :class="inputClass"
+                >
+                  <option value="" disabled>
+                    {{ isLoadingCustomers ? 'Loading customers...' : 'Select end user' }}
+                  </option>
+                  <option
+                    v-for="option in endUserOptions"
+                    :key="option.value"
+                    :value="option.value"
+                  >
+                    {{ option.label }}
+                  </option>
+                </select>
               </div>
+
+              <!-- Produk Bangunindo Picker (Full Width) -->
+              <div class="sm:col-span-2">
+                <label :class="labelClass">Produk Bangunindo</label>
+                <CmsProductPicker
+                  v-model="init.product_ids"
+                  :options="productOptions"
+                  :empty-label="isLoadingProducts ? 'Loading products...' : 'No products found.'"
+                />
+                <p class="mt-1 text-[10px] text-slate-400">
+                  Select the Bangunindo products involved
+                </p>
+              </div>
+
+              <!-- Contract Lead -->
               <div>
                 <label :class="labelClass">Contract Lead</label>
                 <select v-model="init.contract_lead" :class="inputClass">
@@ -1061,6 +1185,7 @@ const labelClass = 'mb-1 block text-[11px] font-semibold text-slate-700'
               </div>
             </div>
           </div>
+
           <div
             v-else
             class="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700"
