@@ -70,7 +70,7 @@ const avatarClass = (name: string) => {
           <th class="px-3 py-2.5">Register Status</th>
           <th class="px-3 py-2.5">Active Status</th>
           <th class="px-3 py-2.5">Completion Status</th>
-          <th class="px-3 py-2.5">Author</th>
+          <th class="px-3 py-2.5">Updated By</th>
           <th class="px-3 py-2.5">Last Updated</th>
           <th class="py-2.5 pl-3 pr-4 text-right">Actions</th>
         </tr>

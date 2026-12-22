@@ -114,7 +114,11 @@ export interface PartnershipListItem {
   city: string | null
   country: string | null
   register_status: string
+  created_by: string | null
+  updated_by: string | null
   is_active: boolean
+  created_at: string
+  updated_at: string
   completion_status?: PartnershipCompletionStatus
 }
 
