@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { useToast } from '#imports'
 import { computed, ref, watch } from 'vue'
+import { useCmsPartnershipStore } from '../../stores/cms-partnership.store'
 import type { PartnershipDetailData } from '../../types/cms-partnership.types'
 import {
   getPrimaryContactLabel,
@@ -23,6 +25,34 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+
+const toast = useToast()
+const partnershipStore = useCmsPartnershipStore()
+
+const isDownloadingDocument = (documentId: string) =>
+  partnershipStore.downloadingDocumentId === documentId
+
+const handleDownloadDocumentFile = async (
+  documentId: string,
+  fileName?: string | null,
+  documentType?: string
+) => {
+  if (!props.detail) return
+  try {
+    await partnershipStore.downloadDocumentFile(
+      props.detail.id,
+      documentId,
+      fileName || `dokumen-${documentType?.toLowerCase() || 'partnership'}.pdf`
+    )
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Gagal mengunduh file dokumen.'
+    toast.add({
+      title: 'Gagal mengunduh dokumen',
+      description: message,
+      color: 'error'
+    })
+  }
+}
 
 const emit = defineEmits<{
   (e: 'close'): void
@@ -881,33 +911,49 @@ const incompleteBoxClass =
               <h4 class="text-sm font-bold text-slate-900">Documents &amp; Resources</h4>
             </div>
 
-            <!-- Folder Link -->
+            <!-- Folder Link & Resources Notes -->
             <div
-              v-if="!isEmpty(detail.resources.folder_link)"
-              class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50/60 px-4 py-3"
+              v-if="!isEmpty(detail.resources.folder_link) || !isEmpty(detail.resources.notes)"
+              class="space-y-2.5 rounded-lg border border-slate-200 bg-slate-50/60 px-4 py-3"
             >
-              <div class="flex min-w-0 items-center gap-3">
-                <div
-                  class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-blue-200 bg-blue-50 text-blue-600"
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex min-w-0 items-center gap-3">
+                  <div
+                    class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-blue-200 bg-blue-50 text-blue-600"
+                  >
+                    <UIcon name="i-lucide-folder-open" class="h-4 w-4" />
+                  </div>
+                  <div class="min-w-0">
+                    <p class="truncate text-xs font-semibold text-slate-800">Folder Link</p>
+                    <p class="truncate text-[11px] text-slate-500">
+                      {{ detail.resources.folder_link || '-' }}
+                    </p>
+                  </div>
+                </div>
+                <a
+                  v-if="!isEmpty(detail.resources.folder_link)"
+                  :href="normalizeUrl(detail.resources.folder_link)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
                 >
-                  <UIcon name="i-lucide-folder-open" class="h-4 w-4" />
-                </div>
-                <div class="min-w-0">
-                  <p class="truncate text-xs font-semibold text-slate-800">Folder Link</p>
-                  <p class="truncate text-[11px] text-slate-500">
-                    {{ detail.resources.folder_link }}
-                  </p>
-                </div>
+                  <UIcon name="i-lucide-external-link" class="h-3.5 w-3.5" />
+                  Open Link
+                </a>
               </div>
-              <a
-                :href="normalizeUrl(detail.resources.folder_link)"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+
+              <!-- Resources Notes -->
+              <div
+                v-if="!isEmpty(detail.resources.notes)"
+                class="rounded-md border border-slate-200/80 bg-white px-3 py-2"
               >
-                <UIcon name="i-lucide-external-link" class="h-3.5 w-3.5" />
-                Open Link
-              </a>
+                <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                  Resources Notes
+                </p>
+                <p class="mt-0.5 text-xs text-slate-700 whitespace-pre-line">
+                  {{ detail.resources.notes }}
+                </p>
+              </div>
             </div>
             <div v-else :class="incompleteBoxClass">
               <p class="text-xs font-bold uppercase tracking-wide text-rose-700">
@@ -945,29 +991,43 @@ const incompleteBoxClass =
                         • {{ formatFileSize(doc.file_size) }}
                       </template>
                     </p>
+                    <!-- Document Notes -->
+                    <p v-if="!isEmpty(doc.notes)" class="mt-1 text-[11px] text-slate-600">
+                      <span class="font-semibold text-slate-700">Notes:</span>
+                      {{ doc.notes }}
+                    </p>
                   </div>
                 </div>
+                <!-- Ada file (dengan atau tanpa link) -> Download -->
+                <button
+                  v-if="doc.id && doc.file_name"
+                  type="button"
+                  class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-blue-50 hover:text-blue-600 disabled:opacity-50 cursor-pointer"
+                  :disabled="isDownloadingDocument(doc.id)"
+                  :title="`Unduh dokumen ${doc.document_type}`"
+                  @click="handleDownloadDocumentFile(doc.id, doc.file_name, doc.document_type)"
+                >
+                  <UIcon
+                    :name="
+                      isDownloadingDocument(doc.id) ? 'i-lucide-loader-2' : 'i-lucide-download'
+                    "
+                    class="h-3.5 w-3.5"
+                    :class="isDownloadingDocument(doc.id) ? 'animate-spin' : ''"
+                  />
+                  Download
+                </button>
+
+                <!-- Tidak ada file, hanya link -> Open Link -->
                 <a
-                  v-if="doc.file_url"
+                  v-else-if="doc.file_url"
                   :href="normalizeUrl(doc.file_url)"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+                  class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
                 >
-                  <UIcon name="i-lucide-download" class="h-3.5 w-3.5" />
-                  Download
+                  <UIcon name="i-lucide-external-link" class="h-3.5 w-3.5" />
+                  Open Link
                 </a>
-              </div>
-            </div>
-
-            <!-- Notes -->
-            <div v-if="allNotes.length" class="mt-4">
-              <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Notes</p>
-              <div class="mt-1 space-y-1">
-                <p v-for="(item, idx) in allNotes" :key="idx" class="text-xs text-slate-700">
-                  <span class="font-semibold text-slate-800">{{ item.type }}:</span>
-                  {{ item.note }}
-                </p>
               </div>
             </div>
           </section>
