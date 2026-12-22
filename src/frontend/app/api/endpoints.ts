@@ -76,7 +76,7 @@ export const ENDPOINTS = {
     CATEGORIES: '/api/v1/partnerships/categories',
     DETAIL: (id: string) => `/api/v1/partnerships/${id}`,
     DELETE_DOCUMENT_FILE: (partnershipId: string, documentId: string) =>
-      `/api/v1/partnerships/${partnershipId}/documents/${documentId}/file`,
+      `/api/v1/partnerships/${partnershipId}/documents/${documentId}`,
     UPLOAD_DOCUMENT_FILE: (partnershipId: string, documentId: string) =>
       `/api/v1/partnerships/${partnershipId}/documents/${documentId}/file`,
     DOWNLOAD_DOCUMENT_FILE: (partnershipId: string, documentId: string) =>
