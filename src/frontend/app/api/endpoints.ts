@@ -73,6 +73,7 @@ export const ENDPOINTS = {
   },
   PARTNERSHIPS: {
     BASE: '/api/v1/partnerships',
+    EXPORT: '/api/v1/partnerships/export',
     CATEGORIES: '/api/v1/partnerships/categories',
     DETAIL: (id: string) => `/api/v1/partnerships/${id}`,
     DELETE_DOCUMENT_FILE: (partnershipId: string, documentId: string) =>

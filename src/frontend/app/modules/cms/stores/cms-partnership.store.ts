@@ -8,7 +8,8 @@ import type {
   PartnershipListParams,
   PartnershipPagination,
   PartnershipDetailData,
-  PartnershipUpdatePayload
+  PartnershipUpdatePayload,
+  PartnershipExportParams
 } from '../types/cms-partnership.types'
 
 export const useCmsPartnershipStore = defineStore('cms-partnership', () => {
@@ -24,7 +25,25 @@ export const useCmsPartnershipStore = defineStore('cms-partnership', () => {
   const deletingDocumentIds = ref<string[]>([])
   const uploadingDocumentId = ref<string | null>(null)
   const downloadingDocumentId = ref<string | null>(null)
+  const isExporting = ref(false)
 
+  const exportPartnerships = async (params?: PartnershipExportParams) => {
+    isExporting.value = true
+    try {
+      const blob = await cmsPartnershipApi.exportPartnerships(params)
+      const url = window.URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      const dateStr = new Date().toISOString().slice(0, 10)
+      link.href = url
+      link.download = `partnerships-export-${dateStr}.xlsx`
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.URL.revokeObjectURL(url)
+    } finally {
+      isExporting.value = false
+    }
+  }
   const downloadDocumentFile = async (
     partnershipId: string,
     documentId: string,
@@ -204,6 +223,8 @@ export const useCmsPartnershipStore = defineStore('cms-partnership', () => {
     uploadingDocumentId,
     uploadDocumentFile,
     downloadingDocumentId,
-    downloadDocumentFile
+    downloadDocumentFile,
+    isExporting,
+    exportPartnerships
   }
 })

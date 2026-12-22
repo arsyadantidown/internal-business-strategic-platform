@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useToast } from '#imports'
+import { useCmsPartnershipStore } from '../../stores/cms-partnership.store'
+import type { PartnershipExportParams } from '../../types/cms-partnership.types'
 import { ref, computed, onMounted } from 'vue'
 import type { CmsContentKind, CmsFilters } from '../../types/cms.types'
 import { cmsStatusOptions } from '../../data/cms.data'
@@ -22,6 +25,38 @@ const emit = defineEmits<{
 
 const masterDataStore = useMasterDataStore()
 const isMoreFiltersOpen = ref(false)
+
+const toast = useToast()
+const partnershipStore = useCmsPartnershipStore()
+
+const handleExportPartnership = async () => {
+  const completionMap: Record<string, PartnershipExportParams['completion_status']> = {
+    Completed: 'COMPLETE',
+    Incomplete: 'INCOMPLETE'
+  }
+
+  const params: PartnershipExportParams = {
+    search: props.filters.search.trim() || undefined,
+    include_inactive: props.filters.activeStatus !== 'Active',
+    completion_status: completionMap[props.filters.completionStatus] || undefined
+  }
+
+  try {
+    await partnershipStore.exportPartnerships(params)
+    toast.add({
+      title: 'Export berhasil',
+      description: 'File Excel partnership berhasil diunduh.',
+      color: 'success'
+    })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Gagal mengekspor data partnership.'
+    toast.add({
+      title: 'Export gagal',
+      description: message,
+      color: 'error'
+    })
+  }
+}
 
 onMounted(() => {
   if (props.kind === 'portfolio') {
@@ -179,6 +214,20 @@ const selectClass =
         >
           <UIcon name="i-lucide-rotate-ccw" class="h-3.5 w-3.5" />
           <span>Reset</span>
+        </button>
+        <!-- Export Excel Button (paling kanan) -->
+        <button
+          type="button"
+          class="ml-auto inline-flex h-8.5 items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-700 shadow-2xs transition-colors hover:bg-emerald-100 hover:border-emerald-300 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+          :disabled="partnershipStore.isExporting"
+          @click="handleExportPartnership"
+        >
+          <UIcon
+            :name="partnershipStore.isExporting ? 'i-lucide-loader-2' : 'i-lucide-file-spreadsheet'"
+            class="h-3.5 w-3.5"
+            :class="partnershipStore.isExporting ? 'animate-spin' : ''"
+          />
+          <span>{{ partnershipStore.isExporting ? 'Exporting...' : 'Export Excel' }}</span>
         </button>
       </div>
     </template>

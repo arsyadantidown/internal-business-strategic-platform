@@ -15,10 +15,18 @@ import type {
   PartnershipDetailResponse,
   PartnershipUpdatePayload,
   PartnershipUpdateResponse,
+  PartnershipExportParams,
   PartnershipDocumentUploadResponse
 } from '../types/cms-partnership.types'
 
 export const cmsPartnershipApi = {
+  async exportPartnerships(params?: PartnershipExportParams): Promise<Blob> {
+    const response = await apiClient.get<Blob>(ENDPOINTS.PARTNERSHIPS.EXPORT, {
+      params,
+      responseType: 'blob'
+    })
+    return response.data
+  },
   async downloadDocumentFile(partnershipId: string, documentId: string): Promise<Blob> {
     const response = await apiClient.get<Blob>(
       ENDPOINTS.PARTNERSHIPS.DOWNLOAD_DOCUMENT_FILE(partnershipId, documentId),

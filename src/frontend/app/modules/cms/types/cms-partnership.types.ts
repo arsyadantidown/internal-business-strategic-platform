@@ -13,6 +13,12 @@ export interface PartnershipCategoryItem {
   partner_types: PartnershipTypeItem[]
 }
 
+export interface PartnershipExportParams {
+  search?: string | null
+  include_inactive?: boolean
+  completion_status?: 'COMPLETE' | 'INCOMPLETE' | null
+}
+
 export interface PartnershipCategoriesResponse {
   success: boolean
   message: string
