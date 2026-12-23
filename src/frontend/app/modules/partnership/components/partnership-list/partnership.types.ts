@@ -5,6 +5,8 @@
     | 'Marketing Partner'
 
 export type PartnershipStatus = 'Draft' | 'Under Review' | 'Active' | 'Expired' | 'Terminated'
+export type RegisterStatus = PartnershipStatus
+export type ActiveStatus = 'Active' | 'Inactive'
 
 export type ContractStatus = 'Active' | 'Pending' | 'Expired' | 'Terminated'
 
@@ -19,11 +21,16 @@ export type PartnerType
 export interface Partner {
   id: string
   name: string
+  legalName: string
   logo?: string
   category: PartnershipCategory
   industry: string
   expertise: string
+  city: string
+  country: string
   location: string
+  registerStatus: RegisterStatus
+  isActive: boolean
   status: PartnershipStatus
   contractStatus: ContractStatus
   contractEndDate: string
@@ -50,12 +57,7 @@ export interface PartnershipStat {
 
 export interface PartnershipFilterState {
   search: string
-  categories: string[]
-  statuses: string[]
-  contractStatuses: string[]
-  industries: string[]
-  expertises: string[]
-  locations: string[]
+  isActive: 'all' | 'active' | 'inactive'
 }
 
 export type ContractEndPreset = 'any' | '30' | '90' | '180' | 'custom'
@@ -72,3 +74,4 @@ export interface PartnershipAdvancedFilters {
   activeProjectWith: boolean
   activeProjectWithout: boolean
 }
+
