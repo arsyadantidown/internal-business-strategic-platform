@@ -33,6 +33,7 @@ from app.api.profile.views import router as profile_router
 from app.api.partnerships.views import router as partnerships_router
 from app.api.partnership_export.views import router as partnership_export_router
 from app.api.profile_photo.views import router as profile_photo_router
+from app.api.commercial_dashboard.views import router as commercial_dashboard_router
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -146,6 +147,10 @@ app.include_router(
 )
 app.include_router(
     profile_photo_router,
+    prefix=settings.API_V1_PREFIX,
+)
+app.include_router(
+    commercial_dashboard_router,
     prefix=settings.API_V1_PREFIX,
 )
 
