@@ -14,7 +14,6 @@ import CmsDocumentationStatusCard from './CmsDocumentationStatusCard.vue'
 import CmsFormField from './CmsFormField.vue'
 import CmsFormSection from './CmsFormSection.vue'
 import CmsProductPicker from './CmsProductPicker.vue'
-import CmsUploadArea from './CmsUploadArea.vue'
 
 const emit = defineEmits<{
   (e: 'back'): void
@@ -24,11 +23,8 @@ const {
   form,
   errors,
   projectOptions,
-  customerOptions,
   productOptions,
   isLoadingOptions,
-  documentFile,
-  availablePartnerTypeOptions,
   registerStatusOptions,
   showBusinessDescriptionField,
   showProductDescriptionField,
@@ -49,8 +45,11 @@ const {
   handleAutoRenewalChange,
   applyDuration,
   handlePhoneInput,
-  handleDocument,
-  removeDocument,
+  ndaFile,
+  pksFile,
+  setAgreementFile,
+  clearAgreementFile,
+  isSubmitting,
   submitPartnership,
   partnerCategoryOptions,
   partnerTypeOptions,
@@ -63,19 +62,12 @@ const {
   isLoadingCustomers
 } = useCmsPartnershipAdd()
 
-const ndaFile = ref<File | null>(null)
-const pksFile = ref<File | null>(null)
-
 const handleAgreementFileChange = (event: Event, type: 'nda' | 'pks') => {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0] ?? null
-  if (type === 'nda') {
-    ndaFile.value = file
-  } else {
-    pksFile.value = file
-  }
+  setAgreementFile(type, file)
+  input.value = ''
 }
-
 const sectionLinks = [
   { id: 'partner-classification', label: 'Partner Classification', icon: 'i-lucide-tags' },
   { id: 'basic-info', label: 'Basic Info', icon: 'i-lucide-info' },
@@ -225,20 +217,30 @@ const onPrimaryPhoneInput = (event: Event) => {
 
         <button
           type="button"
-          class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-xs transition-all hover:bg-slate-50 active:scale-95 cursor-pointer"
+          :disabled="isSubmitting"
+          class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-xs transition-all hover:bg-slate-50 active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
           @click="handleSubmit('draft')"
         >
-          <UIcon name="i-lucide-file-pen-line" class="h-3.5 w-3.5" />
-          Save as Draft
+          <UIcon
+            :name="isSubmitting ? 'i-lucide-loader-2' : 'i-lucide-file-pen-line'"
+            class="h-3.5 w-3.5"
+            :class="isSubmitting ? 'animate-spin' : ''"
+          />
+          {{ isSubmitting ? 'Saving...' : 'Save as Draft' }}
         </button>
 
         <button
           type="button"
-          class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-4 text-xs font-semibold text-white shadow-sm transition-all hover:bg-blue-700 active:scale-95 cursor-pointer"
+          :disabled="isSubmitting"
+          class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-4 text-xs font-semibold text-white shadow-sm transition-all hover:bg-blue-700 active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
           @click="handleSubmit('publish')"
         >
-          <UIcon name="i-lucide-send" class="h-3.5 w-3.5" />
-          Publish Now
+          <UIcon
+            :name="isSubmitting ? 'i-lucide-loader-2' : 'i-lucide-send'"
+            class="h-3.5 w-3.5"
+            :class="isSubmitting ? 'animate-spin' : ''"
+          />
+          {{ isSubmitting ? 'Publishing...' : 'Publish Now' }}
         </button>
       </div>
     </header>
@@ -1077,35 +1079,6 @@ const onPrimaryPhoneInput = (event: Event) => {
             class="shadow-xs"
             collapsible
           >
-            <CmsFormField label="Upload File" full hint="PDF, DOCX, XLSX, or image files">
-              <div
-                v-if="documentFile"
-                class="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 p-2.5"
-              >
-                <div class="flex items-center gap-2">
-                  <UIcon name="i-lucide-file-text" class="h-5 w-5 text-rose-500" />
-                  <span class="truncate text-xs font-semibold text-slate-800">{{
-                    documentFile.name
-                  }}</span>
-                </div>
-                <button
-                  type="button"
-                  class="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
-                  @click="removeDocument"
-                >
-                  <UIcon name="i-lucide-x" class="h-4 w-4" />
-                </button>
-              </div>
-              <CmsUploadArea
-                v-else
-                label="Upload file"
-                description="Click to upload or drag and drop"
-                accept=".pdf,.doc,.docx,.xls,.xlsx,image/*"
-                icon="i-lucide-upload"
-                @files="handleDocument"
-              />
-            </CmsFormField>
-
             <CmsFormField
               label="Folder Link"
               html-for="add-partnership-folder-link"

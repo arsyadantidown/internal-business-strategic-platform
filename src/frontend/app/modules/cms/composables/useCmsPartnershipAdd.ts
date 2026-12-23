@@ -146,8 +146,32 @@ export function useCmsPartnershipAdd() {
   const customerOptions = ref<CmsFilterOption[]>([])
 
   const isLoadingOptions = ref(false)
-  const documentFile = ref<File | null>(null)
+  const ndaFile = ref<File | null>(null)
+  const pksFile = ref<File | null>(null)
   const partnershipStore = useCmsPartnershipStore()
+
+  const MAX_AGREEMENT_FILE_SIZE_BYTES = 10 * 1024 * 1024 // 10 MB
+
+  const setAgreementFile = (type: 'nda' | 'pks', file: File | null) => {
+    if (file && file.size > MAX_AGREEMENT_FILE_SIZE_BYTES) {
+      toast.add({
+        title: 'File terlalu besar',
+        description: `Ukuran file ${type.toUpperCase()} maksimal 10 MB.`,
+        color: 'warning'
+      })
+      return
+    }
+
+    if (type === 'nda') {
+      ndaFile.value = file
+    } else {
+      pksFile.value = file
+    }
+  }
+
+  const clearAgreementFile = (type: 'nda' | 'pks') => {
+    setAgreementFile(type, null)
+  }
   const productStore = useProductStore()
   const portofolioStore = usePortfolioStore()
   const customerStore = useCustomerStore()
@@ -268,8 +292,8 @@ export function useCmsPartnershipAdd() {
     if (form.pks === 'Yes' && !form.pksLink.trim()) {
       missing.push('PKS link')
     }
-    if (!documentFile.value && !form.folderLink.trim()) {
-      missing.push('Upload File or Folder Link')
+    if (!form.folderLink.trim()) {
+      missing.push('Folder Link')
     }
     return { complete: missing.length === 0, missing }
   })
@@ -375,6 +399,7 @@ export function useCmsPartnershipAdd() {
     (value) => {
       if (value === 'Yes') return
       form.ndaLink = ''
+      ndaFile.value = null
       clearErrors(['ndaLink'])
     }
   )
@@ -384,23 +409,15 @@ export function useCmsPartnershipAdd() {
     (value) => {
       if (value === 'Yes') return
       form.pksLink = ''
+      pksFile.value = null
       clearErrors(['pksLink'])
     }
   )
 
-  const handleDocument = (files: File[]) => {
-    const file = files[0]
-    if (!file) return
-    documentFile.value = file
-  }
-
-  const removeDocument = () => {
-    documentFile.value = null
-  }
-
   const resetForm = () => {
     Object.assign(form, emptyForm())
-    documentFile.value = null
+    ndaFile.value = null
+    pksFile.value = null
     errors.value = {}
   }
 
@@ -558,6 +575,40 @@ export function useCmsPartnershipAdd() {
 
   const isSubmitting = computed(() => partnershipStore.isCreating)
 
+  const uploadCreatedDocuments = async (
+    partnershipId: string,
+    createdDocuments: Array<{ id: string; document_type: string }>
+  ) => {
+    const tasks: Array<{ type: 'NDA' | 'PKS'; promise: Promise<unknown> }> = []
+
+    if (form.nda === 'Yes' && ndaFile.value) {
+      const ndaDoc = createdDocuments.find((doc) => doc.document_type === 'NDA')
+      if (ndaDoc?.id) {
+        tasks.push({
+          type: 'NDA',
+          promise: partnershipStore.uploadDocumentFile(partnershipId, ndaDoc.id, ndaFile.value)
+        })
+      }
+    }
+
+    if (form.pks === 'Yes' && pksFile.value) {
+      const pksDoc = createdDocuments.find((doc) => doc.document_type === 'PKS')
+      if (pksDoc?.id) {
+        tasks.push({
+          type: 'PKS',
+          promise: partnershipStore.uploadDocumentFile(partnershipId, pksDoc.id, pksFile.value)
+        })
+      }
+    }
+
+    if (tasks.length === 0) return []
+
+    const results = await Promise.allSettled(tasks.map((task) => task.promise))
+    return tasks
+      .filter((_, index) => results[index]?.status === 'rejected')
+      .map((task) => task.type)
+  }
+
   const submitPartnership = async (_action: CmsContentSaveAction) => {
     if (!validate()) return false
 
@@ -573,11 +624,28 @@ export function useCmsPartnershipAdd() {
     try {
       const payload = buildCreatePayload()
       const res = await partnershipStore.createPartnership(payload)
-      toast.add({
-        title: 'Berhasil',
-        description: res?.message || 'Partnership berhasil dibuat.',
-        color: 'success'
-      })
+
+      const partnershipId = res?.data?.id
+      const createdDocs = res?.data?.documents ?? []
+
+      const failedUploads = partnershipId
+        ? await uploadCreatedDocuments(partnershipId, createdDocs)
+        : []
+
+      if (failedUploads.length > 0) {
+        toast.add({
+          title: 'Partnership dibuat, sebagian file gagal diunggah',
+          description: `Data partnership tersimpan, namun file ${failedUploads.join(' & ')} gagal diunggah. Anda dapat mengunggah ulang lewat menu Edit.`,
+          color: 'warning'
+        })
+      } else {
+        toast.add({
+          title: 'Berhasil',
+          description: res?.message || 'Partnership berhasil dibuat.',
+          color: 'success'
+        })
+      }
+
       return true
     } catch (err: any) {
       const detail =
@@ -600,7 +668,10 @@ export function useCmsPartnershipAdd() {
 
     customerOptions,
 
-    documentFile,
+    ndaFile,
+    pksFile,
+    setAgreementFile,
+    clearAgreementFile,
     availablePartnerTypeOptions,
     registerStatusOptions,
     showBusinessDescriptionField,
@@ -622,8 +693,7 @@ export function useCmsPartnershipAdd() {
     handleAutoRenewalChange,
     applyDuration,
     handlePhoneInput,
-    handleDocument,
-    removeDocument,
+
     validate,
     submitPartnership,
     partnerCategoryOptions,

@@ -85,10 +85,24 @@ export interface PartnershipCreatePayload {
   initiatives: PartnershipInitiativePayload[]
 }
 
+export interface PartnershipCreatedDocumentItem {
+  id: string
+  document_type: 'NDA' | 'PKS' | string
+}
+
+export interface PartnershipCreateResponseData {
+  id: string
+  partner_id: string
+  company_brand: string
+  company_legal_name: string
+  documents: PartnershipCreatedDocumentItem[]
+}
+
 export interface PartnershipCreateResponse {
   success: boolean
   message: string
-  data: any
+  data: PartnershipCreateResponseData
+  meta?: unknown | null
 }
 
 export interface PartnershipCompletionStatus {
