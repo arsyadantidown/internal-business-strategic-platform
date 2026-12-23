@@ -1,5 +1,7 @@
 """GET /customers/names dan /customers/locations (v3 bagian 3, Customer API)."""
 
+import uuid
+
 import pytest
 
 from tests.test_projects import create, project_payload
@@ -39,16 +41,16 @@ async def test_names_grouped_and_most_frequent_spelling(client, admin, seeded):
     body = response.json()
     assert body["success"] is True
     # Urut abjad tanpa beda huruf; "Hapus Corp" milik project terhapus tidak ikut.
-    assert body["data"] == [
-        {"customer_name": "Bank Mandiri"},
-        {"customer_name": "PT ABC Bank"},
-        {"customer_name": "Telkom"},
+    assert [item["customer_name"] for item in body["data"]] == [
+        "Bank Mandiri",
+        "PT ABC Bank",
+        "Telkom",
     ]
 
 
 async def test_names_search_is_case_insensitive(client, admin, seeded):
     response = await client.get(NAMES_URL, params={"search": "ABC"}, headers=admin)
-    assert response.json()["data"] == [{"customer_name": "PT ABC Bank"}]
+    assert [item["customer_name"] for item in response.json()["data"]] == ["PT ABC Bank"]
 
     response = await client.get(NAMES_URL, params={"search": "bank"}, headers=admin)
     assert [item["customer_name"] for item in response.json()["data"]] == ["Bank Mandiri", "PT ABC Bank"]
@@ -63,6 +65,14 @@ async def test_names_tie_still_returns_one_item(client, admin, refs):
     response = await client.get(NAMES_URL, headers=admin)
     data = response.json()["data"]
     assert len(data) == 1 and data[0]["customer_name"] in ("pt xyz", "PT XYZ")
+
+
+async def test_names_include_customer_id(client, admin, seeded):
+    data = (await client.get(NAMES_URL, headers=admin)).json()["data"]
+    assert data
+    for item in data:
+        assert set(item) == {"id", "customer_name"}
+        uuid.UUID(item["id"])
 
 
 async def test_locations_grouped_and_skip_empty_and_deleted(client, admin, seeded):

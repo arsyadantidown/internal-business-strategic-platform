@@ -3,11 +3,11 @@ from uuid import UUID
 
 from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import selectinload
 
 from app.api.partnerships.repository import PartnershipRepository
 from app.api.partnerships.schema import (
     PartnershipCreateRequest,
+    PartnershipDetailResponse,
     PartnershipUpdateRequest,
 )
 from app.models.partnership_model import Partnership
@@ -15,7 +15,6 @@ from app.models.partnership_contact_model import PartnershipContact
 from app.models.partnership_contract_period_model import (
     PartnershipContractPeriod,
 )
-from app.models.partnership_agreement_model import PartnershipAgreement
 from app.models.partnership_document_model import PartnershipDocument
 from app.models.partnership_initiative_model import PartnershipInitiative
 
@@ -38,6 +37,47 @@ ALLOWED_PARTNER_TYPES_BY_CATEGORY = {
         "EDUCATION_TALENT_PARTNER",
         "COMMUNITY_INDUSTRY_ASSOCIATION_PARTNER",
     },
+}
+
+REQUIRED_COMPLETION_FIELDS_BY_PARTNER_TYPE = {
+    "TECHNOLOGY_PARTNER": {
+        "business_description",
+        "core_solution_category",
+        "partner_label",
+    },
+    "IMPLEMENTATION_PARTNER": {
+        "business_description",
+        "core_solution_category",
+    },
+    "TECHNOLOGY_DISTRIBUTOR": {
+        "product",
+    },
+    "RND_PARTNER": {
+        "business_description",
+    },
+    "REFERRAL_PARTNER": {
+        "business_description",
+    },
+    "RESELLER_PARTNER": {
+        "business_description",
+    },
+    "SOLUTION_PARTNER": {
+        "business_description",
+    },
+    "CONSULTING_PARTNER": {
+        "business_description",
+    },
+    "EDUCATION_TALENT_PARTNER": {
+        "business_description",
+    },
+    "COMMUNITY_INDUSTRY_ASSOCIATION_PARTNER": {
+        "business_description",
+    },
+}
+
+PARTNER_TYPES_REQUIRING_INITIATIVES = {
+    "RESELLER_PARTNER",
+    "IMPLEMENTATION_PARTNER",
 }
 
 class PartnershipUseCase:
@@ -192,14 +232,6 @@ class PartnershipUseCase:
                     detail="Contract Period awal harus bertipe NEW",
                 )
 
-        # Agreement baru tidak boleh menunjuk agreement sebelumnya.
-        for agreement in data.agreements:
-            if agreement.previous_agreement_id is not None:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Agreement awal tidak boleh memiliki previous_agreement_id",
-                )
-
         # Validasi Initiative.
         for initiative in data.initiatives:
             if not await self.repository.project_exists(
@@ -237,14 +269,187 @@ class PartnershipUseCase:
         self,
         search: str | None = None,
         include_inactive: bool = False,
+        page: int = 1,
+        page_size: int = 10,
+        completion_status: str | None = None,
     ):
-        return await self.repository.get_all(
+        partnerships = await self.repository.get_all(
             search=search,
             include_inactive=include_inactive,
         )
 
-    async def get_detail(self, partnership_id: UUID):
-        return await self._get_or_404(partnership_id)
+        results = [
+            {
+                "partnership": partnership,
+                "completion_status": self._get_completion_status(
+                    partnership
+                ),
+            }
+            for partnership in partnerships
+        ]
+
+        if completion_status:
+            results = [
+                item
+                for item in results
+                if item["completion_status"]["status"] == completion_status
+            ]
+
+        total = len(results)
+
+        start = (page - 1) * page_size
+        end = start + page_size
+
+        return {
+            "items": results[start:end],
+            "pagination": {
+                "page": page,
+                "page_size": page_size,
+                "total": total,
+                "total_pages": (
+                    (total + page_size - 1) // page_size
+                ),
+            },
+        }
+
+    def _get_completion_status(self, partnership):
+        partner_type_code = partnership.partner_type.partner_type_code
+
+        required_fields = {
+            "partner_identity.partner_type": partner_type_code,
+            "partner_identity.company_brand": partnership.company_brand,
+            "partner_identity.company_legal_name": partnership.company_legal_name,
+            "contacts.primary.name": next(
+                (
+                    contact.name
+                    for contact in partnership.contacts
+                    if contact.contact_type == "PRIMARY"
+                ),
+                None,
+            ),
+        }
+
+        conditional_fields = (
+            REQUIRED_COMPLETION_FIELDS_BY_PARTNER_TYPE.get(
+                partner_type_code,
+                set(),
+            )
+        )
+
+        for field in conditional_fields:
+            required_fields[f"partner_identity.{field}"] = getattr(
+                partnership,
+                field,
+                None,
+            )
+
+        if partner_type_code in PARTNER_TYPES_REQUIRING_INITIATIVES:
+            required_fields["initiatives"] = (
+                len(partnership.initiatives) > 0
+            )
+
+        missing_fields = [
+            field
+            for field, value in required_fields.items()
+            if (
+                value is None
+                or (isinstance(value, str) and not value.strip())
+                or (field == "initiatives" and not value)
+            )
+        ]
+
+        total_required_fields = len(required_fields)
+        completed_fields = total_required_fields - len(missing_fields)
+    
+
+        return {
+            "status": (
+                "COMPLETE"
+                if not missing_fields
+                else "INCOMPLETE"
+            ),
+            "completed_fields": completed_fields,
+            "total_required_fields": total_required_fields,
+            "missing_fields": missing_fields,
+        }
+
+    def get_completion_status(self, partnership):
+        return self._get_completion_status(partnership)
+
+    async def get_detail(
+        self,
+        partnership_id: UUID,
+    ) -> PartnershipDetailResponse:
+        partnership = await self._get_or_404(partnership_id)
+
+        partner_type = partnership.partner_type
+        partner_category = partner_type.partner_category
+
+        contacts = {
+            contact.contact_type: contact
+            for contact in partnership.contacts
+        }
+
+        return PartnershipDetailResponse(
+            id=partnership.id,
+
+            partner_identity={
+                "partner_category": {
+                    "id": partner_category.id,
+                    "code": partner_category.partner_category_code,
+                    "name": partner_category.partner_category_name,
+                    "description": partner_category.partner_category_description,
+                },
+                "partner_type": {
+                    "id": partner_type.id,
+                    "code": partner_type.partner_type_code,
+                    "name": partner_type.partner_type_name,
+                    "description": partner_type.partner_type_description,
+                },
+                "company_brand": partnership.company_brand,
+                "company_legal_name": partnership.company_legal_name,
+                "business_description": partnership.business_description,
+                "core_solution_category": partnership.core_solution_category,
+                "city": partnership.city,
+                "country": partnership.country,
+                "website": partnership.website,
+                "partner_label": partnership.partner_label,
+                "product": partnership.product,
+            },
+
+            partnership_status={
+                "register_status": partnership.register_status,
+            },
+
+            completion_status=self._get_completion_status(partnership),
+
+            contract={
+                "periods": partnership.contract_periods,
+                "documents": partnership.documents,
+            },
+
+            contacts={
+                "primary": contacts.get("PRIMARY"),
+                "secondary": contacts.get("SECONDARY"),
+            },
+
+            initiatives=[
+                {
+                    "id": initiative.id,
+                    "project": initiative.project,
+                    "product": initiative.product,
+                    "end_user": initiative.end_user,
+                    "contract_lead": initiative.contract_lead,
+                }
+                for initiative in partnership.initiatives
+            ],
+
+            resources={
+                "folder_link": partnership.folder_link,
+                "notes": partnership.resources_notes,
+            },
+        )
+
 
     async def update(
         self,
@@ -254,9 +459,59 @@ class PartnershipUseCase:
     ):
         partnership = await self._get_or_404(partnership_id)
 
-        update_data = data.model_dump(exclude_unset=True)
+        new_documents = data.documents or []
 
-        if not update_data:
+        update_data = data.model_dump(
+            exclude_unset=True,
+            exclude={
+                "documents",
+                "primary_contact",
+                "secondary_contact",
+                "contract_periods",
+                "initiatives",
+                "resources",
+            },
+        )
+
+        has_primary_contact = "primary_contact" in data.model_fields_set
+        has_secondary_contact = "secondary_contact" in data.model_fields_set
+        has_contract_periods = "contract_periods" in data.model_fields_set
+        has_initiatives = "initiatives" in data.model_fields_set
+        has_resources = "resources" in data.model_fields_set
+
+        if has_primary_contact and data.primary_contact is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Primary Contact tidak boleh kosong",
+            )
+
+        if has_contract_periods and data.contract_periods is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Contract Periods tidak boleh null. Gunakan [] untuk menghapus.",
+            )
+
+        if has_initiatives and data.initiatives is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Initiatives tidak boleh null. Gunakan [] untuk menghapus.",
+            )
+
+        if has_resources and data.resources is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Resources tidak boleh null",
+            )
+
+        if not (
+            update_data
+            or new_documents
+            or has_primary_contact
+            or has_secondary_contact
+            or has_contract_periods
+            or has_initiatives
+            or has_resources
+        ):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Tidak ada data yang diperbarui",
@@ -301,19 +556,157 @@ class PartnershipUseCase:
                 ),
             )
 
-        conditional_data.initiatives = []
+        effective_initiatives = (
+            data.initiatives
+            if has_initiatives
+            else partnership.initiatives
+        )
+
+        conditional_data.initiatives = effective_initiatives
 
         self._validate_conditional_fields(
             partner_type,
             conditional_data,
         )
 
+        # Validasi initiative jika dikirim.
+        if has_initiatives:
+            for initiative in data.initiatives:
+                if not await self.repository.project_exists(
+                    initiative.project_id
+                ):
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail="Project pada Initiative tidak ditemukan",
+                    )
+
+                customer = await self.repository.get_customer_for_project(
+                    initiative.end_user_id,
+                    initiative.project_id,
+                )
+
+                if customer is None:
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail="End User tidak terdaftar pada Project yang dipilih",
+                    )
+
+                if initiative.product_id is not None:
+                    if not await self.repository.product_exists(
+                        initiative.product_id
+                    ):
+                        raise HTTPException(
+                            status_code=status.HTTP_400_BAD_REQUEST,
+                            detail="Product pada Initiative tidak ditemukan",
+                        )
+
         try:
+            # Update field Partnership dan Partner.
             for field, value in update_data.items():
                 if field == "partner_type_id":
                     partnership.partner_type_id = value
+                elif field == "is_active":
+                    partnership.partner.is_active = value
                 else:
                     setattr(partnership, field, value)
+
+            # Update Resources hanya untuk field yang dikirim.
+            if has_resources:
+                resources_data = data.resources.model_dump(
+                    exclude_unset=True,
+                )
+
+                if "folder_link" in resources_data:
+                    partnership.folder_link = resources_data["folder_link"]
+
+                if "notes" in resources_data:
+                    partnership.resources_notes = resources_data["notes"]
+
+            # Update Primary Contact.
+            if has_primary_contact:
+                primary = next(
+                    (
+                        contact
+                        for contact in partnership.contacts
+                        if contact.contact_type == "PRIMARY"
+                    ),
+                    None,
+                )
+
+                if primary is None:
+                    primary = PartnershipContact(
+                        contact_type="PRIMARY"
+                    )
+                    partnership.contacts.append(primary)
+
+                primary.name = data.primary_contact.name
+                primary.honorific = data.primary_contact.honorific
+                primary.position = data.primary_contact.position
+                primary.phone_number = data.primary_contact.phone_number
+                primary.email = data.primary_contact.email
+
+            # Update atau hapus Secondary Contact.
+            if has_secondary_contact:
+                secondary = next(
+                    (
+                        contact
+                        for contact in partnership.contacts
+                        if contact.contact_type == "SECONDARY"
+                    ),
+                    None,
+                )
+
+                if data.secondary_contact is None:
+                    if secondary is not None:
+                        partnership.contacts.remove(secondary)
+                else:
+                    if secondary is None:
+                        secondary = PartnershipContact(
+                            contact_type="SECONDARY"
+                        )
+                        partnership.contacts.append(secondary)
+
+                    secondary.name = data.secondary_contact.name
+                    secondary.honorific = data.secondary_contact.honorific
+                    secondary.position = data.secondary_contact.position
+                    secondary.phone_number = data.secondary_contact.phone_number
+                    secondary.email = data.secondary_contact.email
+
+            # Replace Contract Periods hanya jika dikirim.
+            if has_contract_periods:
+                partnership.contract_periods = [
+                    PartnershipContractPeriod(
+                        start_date=period.start_date,
+                        end_date=period.end_date,
+                        contract_type=period.contract_type,
+                        exclusivity_status=period.exclusivity_status,
+                    )
+                    for period in data.contract_periods
+                ]
+
+            # Replace Initiatives hanya jika dikirim.
+            if has_initiatives:
+                partnership.initiatives = [
+                    PartnershipInitiative(
+                        project_id=initiative.project_id,
+                        product_id=initiative.product_id,
+                        end_user_id=initiative.end_user_id,
+                        contract_lead=initiative.contract_lead,
+                    )
+                    for initiative in data.initiatives
+                ]
+
+            # Dokumen tetap append, bukan replace.
+            if new_documents:
+                partnership.documents.extend(
+                    PartnershipDocument(
+                        document_type=document.document_type,
+                        file_url=document.file_url,
+                        notes=document.notes,
+                        uploaded_by=current_user_id,
+                    )
+                    for document in new_documents
+                )
 
             partnership.updated_by = current_user_id
 
@@ -327,6 +720,7 @@ class PartnershipUseCase:
             )
 
         return partnership
+
 
     async def delete(
         self,
@@ -372,7 +766,8 @@ class PartnershipUseCase:
                 city=data.city,
                 country=data.country,
                 website=data.website,
-                folder_link=data.folder_link,
+                folder_link=data.resources.folder_link,
+                resources_notes=data.resources.notes,
                 register_status=data.register_status,
                 business_description=data.business_description,
                 core_solution_category=data.core_solution_category,
@@ -415,23 +810,10 @@ class PartnershipUseCase:
                 for period in data.contract_periods
             ]
 
-            partnership.agreements = [
-                PartnershipAgreement(
-                    agreement_type=agreement.agreement_type,
-                    status=agreement.status,
-                    start_date=agreement.start_date,
-                    end_date=agreement.end_date,
-                    file_url=agreement.file_url,
-                )
-                for agreement in data.agreements
-            ]
-
             partnership.documents = [
                 PartnershipDocument(
-                    file_name=document.file_name,
+                    document_type=document.document_type,
                     file_url=document.file_url,
-                    mime_type=document.mime_type,
-                    file_size=document.file_size,
                     notes=document.notes,
                     uploaded_by=current_user_id,
                 )
@@ -462,6 +844,3 @@ class PartnershipUseCase:
             )
 
         return partnership
-
-
-

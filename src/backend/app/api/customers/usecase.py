@@ -6,7 +6,10 @@ class CustomerUseCase:
 
     async def list_names(self, search: str | None = None):
         names = await self.repository.get_names(search or None)
-        return [{"customer_name": name} for name in names]
+        return [
+            {"id": str(customer_id), "customer_name": name}
+            for name, customer_id in names
+        ]
 
     async def list_locations(self):
         locations = await self.repository.get_locations()

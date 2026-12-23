@@ -1,13 +1,13 @@
 from uuid import UUID
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models.partnership_model import Partnership
 from app.models.partner_type_model import PartnerType
 from app.models.partnership_contract_period_model import PartnershipContractPeriod
-from app.models.partnership_agreement_model import PartnershipAgreement
+from app.models.partnership_document_model import PartnershipDocument
 from app.models.partnership_initiative_model import PartnershipInitiative
 from app.models.project_model import Project
 from app.models.product_model import Product
@@ -30,7 +30,14 @@ class PartnershipRepository:
             .where(Partnership.deleted_at.is_(None))
             .options(
                 selectinload(Partnership.partner),
-                selectinload(Partnership.partner_type),
+                selectinload(Partnership.partner_type).selectinload(
+                    PartnerType.partner_category
+                ),
+                selectinload(Partnership.contacts),
+                selectinload(Partnership.created_by_user),
+                selectinload(Partnership.updated_by_user),
+                selectinload(Partnership.initiatives),
+                 
             )
         )
 
@@ -66,10 +73,11 @@ class PartnershipRepository:
             )
             .options(
                 selectinload(Partnership.partner),
-                selectinload(Partnership.partner_type),
+                selectinload(Partnership.partner_type).selectinload(
+                    PartnerType.partner_category
+                ),
                 selectinload(Partnership.contacts),
                 selectinload(Partnership.contract_periods),
-                selectinload(Partnership.agreements),
                 selectinload(Partnership.documents),
                 selectinload(Partnership.initiatives).selectinload(
                     PartnershipInitiative.project
@@ -132,15 +140,15 @@ class PartnershipRepository:
         )
         return result.scalar_one_or_none()
 
-    async def get_agreement(
+    async def get_document(
         self,
         partnership_id: UUID,
-        agreement_id: UUID,
+        document_id: UUID,
     ):
         result = await self.db.execute(
-            select(PartnershipAgreement).where(
-                PartnershipAgreement.id == agreement_id,
-                PartnershipAgreement.partnership_id == partnership_id,
+            select(PartnershipDocument).where(
+                PartnershipDocument.id == document_id,
+                PartnershipDocument.partnership_id == partnership_id,
             )
         )
         return result.scalar_one_or_none()
@@ -184,18 +192,42 @@ class PartnershipRepository:
         return result.scalar_one_or_none()
 
     async def create_partner(self, partner_name: str):
+        partner_name = partner_name.strip()
+
+        result = await self.db.execute(
+            select(Partner).where(
+                func.lower(Partner.partner_name) == partner_name.lower()
+            )
+        )
+
+        partner = result.scalar_one_or_none()
+
+        if partner is not None:
+            return partner
+
         partner = Partner(
-            partner_name=partner_name.strip(),
+            partner_name=partner_name,
             is_active=True,
         )
+
         self.db.add(partner)
         await self.db.flush()
+
         return partner
 
     async def create(self, partnership: Partnership):
         self.db.add(partnership)
         await self.db.flush()
         return partnership
+    
+    async def add_document(self, document: PartnershipDocument):
+        self.db.add(document)
+        await self.db.flush()
+        return document
+
+    async def delete_document(self, document: PartnershipDocument):
+        await self.db.delete(document)
+        await self.db.flush()
     
     async def get_categories_with_types(self):
         category_result = await self.db.execute(
@@ -229,5 +261,3 @@ class PartnershipRepository:
 
     async def rollback(self):
         await self.db.rollback()
-
-    

@@ -30,7 +30,6 @@ from app.models.partner_type_model import PartnerType
 from app.models.partnership_model import Partnership
 from app.models.partnership_contact_model import PartnershipContact
 from app.models.partnership_contract_period_model import PartnershipContractPeriod
-from app.models.partnership_agreement_model import PartnershipAgreement
 from app.models.partnership_document_model import PartnershipDocument
 from app.models.partnership_initiative_model import PartnershipInitiative
 
@@ -67,7 +66,6 @@ __all__ = [
     "Partnership",
     "PartnershipContact",
     "PartnershipContractPeriod",
-    "PartnershipAgreement",
     "PartnershipDocument",
     "PartnershipInitiative",
 ]
