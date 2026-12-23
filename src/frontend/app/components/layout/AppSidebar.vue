@@ -56,6 +56,7 @@ const navigationSections: NavigationSection[] = [
         key: 'partnership',
         label: 'Partnership',
         icon: 'i-lucide-handshake',
+        permission: 'partnership.view',
         children: [{ label: 'Partner Directory', to: '/partnership' }]
       },
       // {
@@ -84,7 +85,11 @@ const navigationSections: NavigationSection[] = [
             to: '/admin/content/portfolio',
             permission: 'portfolio.manage'
           },
-          { label: 'Partnership Content', to: '/admin/content/partnership' },
+          {
+            label: 'Partnership Content',
+            permission: 'partnership.manage',
+            to: '/admin/content/partnership'
+          },
           { label: 'Partnership Workflow', to: '/admin/content/workflow' },
           { label: 'Product', to: '/admin/content/product', permission: 'portfolio.manage' },
           {
@@ -93,7 +98,7 @@ const navigationSections: NavigationSection[] = [
             permission: 'portfolio.manage'
           },
           { label: 'Tech Stack', to: '/admin/content/tech-stack', permission: 'portfolio.manage' },
-          { label: 'Partner', to: '/admin/content/partner', permission: 'portfolio.manage' }
+          { label: 'Partner', to: '/admin/content/partner', permission: 'partnership.manage' }
         ]
       },
       {
