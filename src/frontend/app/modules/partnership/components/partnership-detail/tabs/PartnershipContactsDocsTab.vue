@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { PartnershipDetailData } from '~/modules/cms/types/cms-partnership.types'
+import type {
+  PartnershipDetailData,
+  PartnershipDocumentItem
+} from '~/modules/cms/types/cms-partnership.types'
 import {
   getPrimaryContactLabel,
   getSecondaryContactLabel,
@@ -8,7 +11,7 @@ import {
   showSecondaryCompanyName,
   showSecondaryContact
 } from '~/modules/cms/data/partnership.data'
-
+import { useCmsPartnershipStore } from '~/modules/cms/stores/cms-partnership.store'
 interface Props {
   detail: PartnershipDetailData
 }
@@ -25,6 +28,13 @@ const isSecondaryVisible = computed(() => showSecondaryContact(partnerTypeName.v
 const isPrimaryReq = computed(() =>
   isPrimaryContactRequired(partnerTypeName.value, registerStatus.value)
 )
+const cmsPartnershipStore = useCmsPartnershipStore()
+
+const hasFile = (doc: PartnershipDocumentItem) => !isEmpty(doc.file_name)
+
+const handleDownload = async (doc: PartnershipDocumentItem) => {
+  await cmsPartnershipStore.downloadDocumentFile(props.detail.id, doc.id, doc.file_name)
+}
 
 const totalContacts = computed(() => {
   let count = 0
@@ -392,28 +402,56 @@ const normalizeUrl = (url?: string | null) =>
           class="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs"
         >
           <div class="flex min-w-0 items-center gap-2.5">
-            <UIcon name="i-lucide-file-text" class="h-5 w-5 shrink-0 text-rose-500" />
+            <UIcon
+              :name="hasFile(doc) ? 'i-lucide-file-text' : 'i-lucide-link'"
+              class="h-5 w-5 shrink-0"
+              :class="hasFile(doc) ? 'text-rose-500' : 'text-blue-500'"
+            />
             <div class="min-w-0">
               <p class="truncate font-semibold text-slate-800">
-                {{ doc.file_name || doc.document_type }}
+                {{ hasFile(doc) ? doc.file_name : doc.file_url || doc.document_type }}
               </p>
               <p class="text-[11px] text-slate-500">
                 {{ doc.document_type }}
-                <template v-if="formatFileSize(doc.file_size)"
-                  >• {{ formatFileSize(doc.file_size) }}</template
-                >
+                <template v-if="hasFile(doc) && formatFileSize(doc.file_size)">
+                  • {{ formatFileSize(doc.file_size) }}
+                </template>
               </p>
             </div>
           </div>
+
+          <!-- Ada file (baik dengan link atau tanpa link) -> Download -->
+          <button
+            v-if="hasFile(doc)"
+            type="button"
+            :disabled="cmsPartnershipStore.downloadingDocumentId === doc.id"
+            class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+            @click="handleDownload(doc)"
+          >
+            <UIcon
+              :name="
+                cmsPartnershipStore.downloadingDocumentId === doc.id
+                  ? 'i-lucide-loader-2'
+                  : 'i-lucide-download'
+              "
+              class="h-3.5 w-3.5"
+              :class="{
+                'animate-spin': cmsPartnershipStore.downloadingDocumentId === doc.id
+              }"
+            />
+            Download
+          </button>
+
+          <!-- Hanya ada link, tanpa file -> Open Link -->
           <a
-            v-if="doc.file_url"
+            v-else
             :href="normalizeUrl(doc.file_url)"
             target="_blank"
             rel="noopener noreferrer"
             class="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50"
           >
-            <UIcon name="i-lucide-download" class="h-3.5 w-3.5" />
-            Download
+            <UIcon name="i-lucide-external-link" class="h-3.5 w-3.5" />
+            Open
           </a>
         </div>
         <div

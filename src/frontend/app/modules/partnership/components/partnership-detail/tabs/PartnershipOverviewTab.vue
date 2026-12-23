@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { PartnershipDetailData } from '~/modules/cms/types/cms-partnership.types'
+import { useCmsPartnershipStore } from '~/modules/cms/stores/cms-partnership.store'
+import type {
+  PartnershipDetailData,
+  PartnershipDocumentItem
+} from '~/modules/cms/types/cms-partnership.types'
 import {
   showBusinessDescription,
   showCoreSolutionCategory,
@@ -15,6 +19,7 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+const cmsPartnershipStore = useCmsPartnershipStore()
 
 const partnerTypeName = computed(() => props.detail.partner_identity.partner_type.name || '')
 const latestPeriod = computed(() => props.detail.contract.periods[0] ?? null)
@@ -26,8 +31,20 @@ const pksDoc = computed(
 )
 
 const isEmpty = (val?: string | null) => !val || val.trim() === ''
-const isDocMissing = (doc: { file_url: string | null; file_name: string | null } | null) =>
-  !doc || (isEmpty(doc.file_url) && isEmpty(doc.file_name))
+const hasFile = (doc: PartnershipDocumentItem | null) => !isEmpty(doc?.file_name)
+const hasLink = (doc: PartnershipDocumentItem | null) => !isEmpty(doc?.file_url)
+const isDocMissing = (doc: PartnershipDocumentItem | null) =>
+  !doc || (!hasLink(doc) && !hasFile(doc))
+
+const formatFileSize = (bytes?: number | null) => {
+  if (!bytes || bytes <= 0) return null
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+const handleDownload = async (doc: PartnershipDocumentItem) => {
+  await cmsPartnershipStore.downloadDocumentFile(props.detail.id, doc.id, doc.file_name)
+}
 
 const formatDate = (value?: string | null) => {
   if (!value) return '-'
@@ -356,19 +373,60 @@ const normalizeUrl = (url?: string | null) =>
           <div class="space-y-2 border-t border-slate-100 pt-3">
             <!-- NDA -->
             <div
-              v-if="!isDocMissing(ndaDoc)"
-              class="flex flex-wrap items-center justify-between gap-2 text-xs"
+              v-if="ndaDoc && !isDocMissing(ndaDoc)"
+              class="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs"
             >
-              <span class="font-semibold text-slate-500">NDA</span>
+              <div class="flex min-w-0 items-center gap-2.5">
+                <UIcon
+                  :name="hasFile(ndaDoc) ? 'i-lucide-file-text' : 'i-lucide-link'"
+                  class="h-5 w-5 shrink-0"
+                  :class="hasFile(ndaDoc) ? 'text-rose-500' : 'text-blue-500'"
+                />
+                <div class="min-w-0">
+                  <p class="truncate font-semibold text-slate-800">
+                    {{ hasFile(ndaDoc) ? ndaDoc.file_name : ndaDoc.file_url }}
+                  </p>
+                  <p class="text-[11px] text-slate-500">
+                    NDA
+                    <template v-if="hasFile(ndaDoc) && formatFileSize(ndaDoc.file_size)">
+                      • {{ formatFileSize(ndaDoc.file_size) }}
+                    </template>
+                  </p>
+                </div>
+              </div>
+
+              <!-- Ada file (baik dengan link atau tanpa link) -> Download -->
+              <button
+                v-if="hasFile(ndaDoc)"
+                type="button"
+                :disabled="cmsPartnershipStore.downloadingDocumentId === ndaDoc.id"
+                class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                @click="handleDownload(ndaDoc)"
+              >
+                <UIcon
+                  :name="
+                    cmsPartnershipStore.downloadingDocumentId === ndaDoc.id
+                      ? 'i-lucide-loader-2'
+                      : 'i-lucide-download'
+                  "
+                  class="h-3.5 w-3.5"
+                  :class="{
+                    'animate-spin': cmsPartnershipStore.downloadingDocumentId === ndaDoc.id
+                  }"
+                />
+                Download
+              </button>
+
+              <!-- Hanya ada link, tanpa file -> Open Link -->
               <a
-                v-if="ndaDoc?.file_url"
+                v-else
                 :href="normalizeUrl(ndaDoc.file_url)"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="inline-flex items-center gap-1 font-medium text-blue-600 hover:underline"
+                class="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50"
               >
-                <UIcon name="i-lucide-check-circle-2" class="h-3.5 w-3.5 text-emerald-500" />
-                {{ ndaDoc.file_name || 'Tautan Dokumen NDA' }}
+                <UIcon name="i-lucide-external-link" class="h-3.5 w-3.5" />
+                Open
               </a>
             </div>
             <div
@@ -381,19 +439,60 @@ const normalizeUrl = (url?: string | null) =>
 
             <!-- PKS -->
             <div
-              v-if="!isDocMissing(pksDoc)"
-              class="flex flex-wrap items-center justify-between gap-2 text-xs"
+              v-if="pksDoc && !isDocMissing(pksDoc)"
+              class="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs"
             >
-              <span class="font-semibold text-slate-500">PKS</span>
+              <div class="flex min-w-0 items-center gap-2.5">
+                <UIcon
+                  :name="hasFile(pksDoc) ? 'i-lucide-file-text' : 'i-lucide-link'"
+                  class="h-5 w-5 shrink-0"
+                  :class="hasFile(pksDoc) ? 'text-rose-500' : 'text-blue-500'"
+                />
+                <div class="min-w-0">
+                  <p class="truncate font-semibold text-slate-800">
+                    {{ hasFile(pksDoc) ? pksDoc.file_name : pksDoc.file_url }}
+                  </p>
+                  <p class="text-[11px] text-slate-500">
+                    PKS
+                    <template v-if="hasFile(pksDoc) && formatFileSize(pksDoc.file_size)">
+                      • {{ formatFileSize(pksDoc.file_size) }}
+                    </template>
+                  </p>
+                </div>
+              </div>
+
+              <!-- Ada file (baik dengan link atau tanpa link) -> Download -->
+              <button
+                v-if="hasFile(pksDoc)"
+                type="button"
+                :disabled="cmsPartnershipStore.downloadingDocumentId === pksDoc.id"
+                class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                @click="handleDownload(pksDoc)"
+              >
+                <UIcon
+                  :name="
+                    cmsPartnershipStore.downloadingDocumentId === pksDoc.id
+                      ? 'i-lucide-loader-2'
+                      : 'i-lucide-download'
+                  "
+                  class="h-3.5 w-3.5"
+                  :class="{
+                    'animate-spin': cmsPartnershipStore.downloadingDocumentId === pksDoc.id
+                  }"
+                />
+                Download
+              </button>
+
+              <!-- Hanya ada link, tanpa file -> Open Link -->
               <a
-                v-if="pksDoc?.file_url"
+                v-else
                 :href="normalizeUrl(pksDoc.file_url)"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="inline-flex items-center gap-1 font-medium text-blue-600 hover:underline"
+                class="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50"
               >
-                <UIcon name="i-lucide-check-circle-2" class="h-3.5 w-3.5 text-emerald-500" />
-                {{ pksDoc.file_name || 'Tautan Dokumen PKS' }}
+                <UIcon name="i-lucide-external-link" class="h-3.5 w-3.5" />
+                Open
               </a>
             </div>
             <div
