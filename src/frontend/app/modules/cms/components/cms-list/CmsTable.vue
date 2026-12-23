@@ -93,7 +93,7 @@ const avatarClass = (name: string) => {
             v-for="content in contents"
             :key="content.id"
             :class="
-              content.kind === 'partnership' && content.completionStatus === 'INCOMPLETE'
+              content.kind === 'partnership' && content.completionStatus === 'Incomplete'
                 ? 'bg-rose-50/80 hover:bg-rose-100/70'
                 : 'hover:bg-slate-50/70'
             "
