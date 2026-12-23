@@ -87,7 +87,10 @@ const normalizeUrl = (url?: string | null) =>
           <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
             Contract Period
           </p>
-          <p class="truncate text-sm font-bold text-slate-900">
+          <p
+            class="truncate text-sm font-bold"
+            :class="latestPeriod ? 'text-slate-900' : 'text-rose-600'"
+          >
             <template v-if="latestPeriod">
               {{ formatDate(latestPeriod.start_date) }} – {{ formatDate(latestPeriod.end_date) }}
             </template>
@@ -149,13 +152,21 @@ const normalizeUrl = (url?: string | null) =>
               <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
                 Headquarters / Location
               </p>
-              <p class="mt-0.5 text-sm text-slate-800">
+              <p
+                v-if="
+                  [detail.partner_identity.city, detail.partner_identity.country]
+                    .filter(Boolean)
+                    .join(', ')
+                "
+                class="mt-0.5 text-sm text-slate-800"
+              >
                 {{
                   [detail.partner_identity.city, detail.partner_identity.country]
                     .filter(Boolean)
-                    .join(', ') || 'Belum diisi'
+                    .join(', ')
                 }}
               </p>
+              <p v-else class="mt-0.5 text-xs font-medium text-rose-600">Belum diisi</p>
             </div>
             <div>
               <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
@@ -410,9 +421,29 @@ const normalizeUrl = (url?: string | null) =>
                   .join(' ')
               }}
             </p>
-            <p class="text-slate-500">{{ detail.contacts.primary.position || '-' }}</p>
-            <p class="text-slate-600">{{ detail.contacts.primary.phone_number || '-' }}</p>
-            <p class="text-slate-600">{{ detail.contacts.primary.email || '-' }}</p>
+            <p
+              :class="
+                detail.contacts.primary.position ? 'text-slate-500' : 'text-rose-600 font-medium'
+              "
+            >
+              {{ detail.contacts.primary.position || 'Position belum diisi' }}
+            </p>
+            <p
+              :class="
+                detail.contacts.primary.phone_number
+                  ? 'text-slate-600'
+                  : 'text-rose-600 font-medium'
+              "
+            >
+              {{ detail.contacts.primary.phone_number || 'Phone belum diisi' }}
+            </p>
+            <p
+              :class="
+                detail.contacts.primary.email ? 'text-slate-600' : 'text-rose-600 font-medium'
+              "
+            >
+              {{ detail.contacts.primary.email || 'Email belum diisi' }}
+            </p>
           </div>
           <p v-else class="text-xs font-medium text-rose-600">Primary contact belum diisi.</p>
 
@@ -428,9 +459,31 @@ const normalizeUrl = (url?: string | null) =>
                     .join(' ')
                 }}
               </p>
-              <p class="text-slate-500">{{ detail.contacts.secondary.position || '-' }}</p>
-              <p class="text-slate-600">{{ detail.contacts.secondary.phone_number || '-' }}</p>
-              <p class="text-slate-600">{{ detail.contacts.secondary.email || '-' }}</p>
+              <p
+                :class="
+                  detail.contacts.secondary.position
+                    ? 'text-slate-500'
+                    : 'text-rose-600 font-medium'
+                "
+              >
+                {{ detail.contacts.secondary.position || 'Position belum diisi' }}
+              </p>
+              <p
+                :class="
+                  detail.contacts.secondary.phone_number
+                    ? 'text-slate-600'
+                    : 'text-rose-600 font-medium'
+                "
+              >
+                {{ detail.contacts.secondary.phone_number || 'Phone belum diisi' }}
+              </p>
+              <p
+                :class="
+                  detail.contacts.secondary.email ? 'text-slate-600' : 'text-rose-600 font-medium'
+                "
+              >
+                {{ detail.contacts.secondary.email || 'Email belum diisi' }}
+              </p>
             </div>
             <p v-else class="text-xs font-medium text-rose-600">Secondary contact belum diisi.</p>
           </div>

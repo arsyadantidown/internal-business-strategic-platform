@@ -15,6 +15,9 @@ interface Props {
 
 const props = defineProps<Props>()
 
+// Tambahkan di <script setup>
+const isEmpty = (val?: string | null) => !val || val.trim() === '' || val.trim() === '-'
+
 const partnerTypeName = computed(() => props.detail.partner_identity.partner_type.name || '')
 const registerStatus = computed(() => props.detail.partnership_status.register_status || '')
 
@@ -123,35 +126,90 @@ const normalizeUrl = (url?: string | null) =>
         <div v-if="detail.contacts.primary" class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
           <div>
             <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Name</p>
-            <p class="mt-0.5 text-sm font-medium text-slate-800">
-              {{ detail.contacts.primary.name || '-' }}
+            <p
+              class="mt-0.5"
+              :class="
+                isEmpty(detail.contacts.primary.name)
+                  ? 'text-xs font-medium text-rose-600'
+                  : 'text-sm text-slate-700'
+              "
+            >
+              {{
+                isEmpty(detail.contacts.primary.name) ? 'Belum diisi' : detail.contacts.primary.name
+              }}
             </p>
           </div>
           <div>
             <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
               Honorific / Salutation
             </p>
-            <p class="mt-0.5 text-sm text-slate-800">
-              {{ detail.contacts.primary.honorific || '-' }}
+            <p
+              class="mt-0.5"
+              :class="
+                isEmpty(detail.contacts.primary.honorific)
+                  ? 'text-xs font-medium text-rose-600'
+                  : 'text-sm text-slate-700'
+              "
+            >
+              {{
+                isEmpty(detail.contacts.primary.honorific)
+                  ? 'Belum diisi'
+                  : detail.contacts.primary.honorific
+              }}
             </p>
           </div>
           <div>
             <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Position</p>
-            <p class="mt-0.5 text-sm text-slate-700">
-              {{ detail.contacts.primary.position || '-' }}
+            <p
+              class="mt-0.5"
+              :class="
+                isEmpty(detail.contacts.primary.position)
+                  ? 'text-xs font-medium text-rose-600'
+                  : 'text-sm text-slate-700'
+              "
+            >
+              {{
+                isEmpty(detail.contacts.primary.position)
+                  ? 'Belum diisi'
+                  : detail.contacts.primary.position
+              }}
             </p>
           </div>
           <div>
             <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
               Phone Number
             </p>
-            <p class="mt-0.5 text-sm text-slate-700">
-              {{ detail.contacts.primary.phone_number || '-' }}
+            <p
+              class="mt-0.5"
+              :class="
+                isEmpty(detail.contacts.primary.phone_number)
+                  ? 'text-xs font-medium text-rose-600'
+                  : 'text-sm text-slate-700'
+              "
+            >
+              {{
+                isEmpty(detail.contacts.primary.phone_number)
+                  ? 'Belum diisi'
+                  : detail.contacts.primary.phone_number
+              }}
             </p>
           </div>
           <div class="sm:col-span-2">
             <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Email</p>
-            <p class="mt-0.5 text-sm text-slate-700">{{ detail.contacts.primary.email || '-' }}</p>
+            <p
+              class="mt-0.5"
+              :class="
+                isEmpty(detail.contacts.primary.email)
+                  ? 'text-xs font-medium text-rose-600'
+                  : 'text-sm text-slate-700'
+              "
+            >
+              {{
+                isEmpty(detail.contacts.primary.email)
+                  ? 'Belum diisi'
+                  : detail.contacts.primary.email
+              }}
+            </p>
           </div>
         </div>
         <div
@@ -183,44 +241,110 @@ const normalizeUrl = (url?: string | null) =>
         <div v-if="detail.contacts.secondary" class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
           <div>
             <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Name</p>
-            <p class="mt-0.5 text-sm font-medium text-slate-800">
-              {{ detail.contacts.secondary.name || '-' }}
+            <p
+              class="mt-0.5"
+              :class="
+                isEmpty(detail.contacts.secondary.name)
+                  ? 'text-xs font-medium text-rose-600'
+                  : 'text-sm text-slate-700'
+              "
+            >
+              {{
+                isEmpty(detail.contacts.secondary.name)
+                  ? 'Belum diisi'
+                  : detail.contacts.secondary.name
+              }}
             </p>
           </div>
           <div>
             <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
               Honorific / Salutation
             </p>
-            <p class="mt-0.5 text-sm text-slate-800">
-              {{ detail.contacts.secondary.honorific || '-' }}
+            <p
+              class="mt-0.5"
+              :class="
+                isEmpty(detail.contacts.secondary.honorific)
+                  ? 'text-xs font-medium text-rose-600'
+                  : 'text-sm text-slate-700'
+              "
+            >
+              {{
+                isEmpty(detail.contacts.secondary.honorific)
+                  ? 'Belum diisi'
+                  : detail.contacts.secondary.honorific
+              }}
             </p>
           </div>
           <div v-if="showSecondaryCompanyName(partnerTypeName)" class="sm:col-span-2">
             <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
               Company Name
             </p>
-            <p class="mt-0.5 text-sm text-slate-700">
-              {{ detail.contacts.secondary.company_name || '-' }}
+            <p
+              class="mt-0.5"
+              :class="
+                isEmpty(detail.contacts.secondary.company_name)
+                  ? 'text-xs font-medium text-rose-600'
+                  : 'text-sm text-slate-700'
+              "
+            >
+              {{
+                isEmpty(detail.contacts.secondary.company_name)
+                  ? 'Belum diisi'
+                  : detail.contacts.secondary.company_name
+              }}
             </p>
           </div>
           <div>
             <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Position</p>
-            <p class="mt-0.5 text-sm text-slate-700">
-              {{ detail.contacts.secondary.position || '-' }}
+            <p
+              class="mt-0.5"
+              :class="
+                isEmpty(detail.contacts.secondary.position)
+                  ? 'text-xs font-medium text-rose-600'
+                  : 'text-sm text-slate-700'
+              "
+            >
+              {{
+                isEmpty(detail.contacts.secondary.position)
+                  ? 'Belum diisi'
+                  : detail.contacts.secondary.position
+              }}
             </p>
           </div>
           <div>
             <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
               Phone Number
             </p>
-            <p class="mt-0.5 text-sm text-slate-700">
-              {{ detail.contacts.secondary.phone_number || '-' }}
+            <p
+              class="mt-0.5"
+              :class="
+                isEmpty(detail.contacts.secondary.phone_number)
+                  ? 'text-xs font-medium text-rose-600'
+                  : 'text-sm text-slate-700'
+              "
+            >
+              {{
+                isEmpty(detail.contacts.secondary.phone_number)
+                  ? 'Belum diisi'
+                  : detail.contacts.secondary.phone_number
+              }}
             </p>
           </div>
           <div class="sm:col-span-2">
             <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Email</p>
-            <p class="mt-0.5 text-sm text-slate-700">
-              {{ detail.contacts.secondary.email || '-' }}
+            <p
+              class="mt-0.5"
+              :class="
+                isEmpty(detail.contacts.secondary.email)
+                  ? 'text-xs font-medium text-rose-600'
+                  : 'text-sm text-slate-700'
+              "
+            >
+              {{
+                isEmpty(detail.contacts.secondary.email)
+                  ? 'Belum diisi'
+                  : detail.contacts.secondary.email
+              }}
             </p>
           </div>
         </div>
@@ -292,12 +416,20 @@ const normalizeUrl = (url?: string | null) =>
             Download
           </a>
         </div>
-        <p
+        <div
           v-if="!detail.resources.folder_link && !uploadedDocs.length"
-          class="text-xs text-slate-400"
+          class="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700"
         >
-          Belum ada dokumen atau tautan folder yang diunggah.
-        </p>
+          <div class="flex items-start gap-2">
+            <UIcon name="i-lucide-alert-triangle" class="mt-0.5 h-4 w-4 shrink-0" />
+            <div>
+              <p class="font-bold">Data masih kosong, harap lengkapi data.</p>
+              <p class="mt-0.5 text-rose-600">
+                Belum ada dokumen atau tautan folder yang diunggah.
+              </p>
+            </div>
+          </div>
+        </div>
       </section>
 
       <section class="rounded-xl border border-slate-200 bg-white p-5 space-y-3">

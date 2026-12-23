@@ -77,10 +77,7 @@ const initials = computed(() => {
                 class="h-1.5 w-1.5 rounded-full"
                 :class="isComplete ? 'bg-emerald-500' : 'bg-rose-500'"
               />
-              {{
-                detail.partnership_status.register_status ||
-                (isComplete ? 'Complete' : 'Incomplete')
-              }}
+              {{ isComplete ? 'Complete' : 'Incomplete' }}
             </span>
 
             <span
