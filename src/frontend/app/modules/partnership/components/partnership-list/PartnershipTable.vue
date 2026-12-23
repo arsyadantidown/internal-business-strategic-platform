@@ -1,12 +1,17 @@
 ﻿<script setup lang="ts">
-import type { Partner } from './partnership.types'
+import type { PartnershipListItem } from '~/modules/cms/types/cms-partnership.types'
+import { useAppDate } from '~/composables/useAppDate'
+import { getCmsInitials } from '~/modules/cms/utils/cmsFormat'
 import PartnershipStatusBadge from './PartnershipStatusBadge.vue'
 
 interface Props {
-  partners: Partner[]
+  partners: PartnershipListItem[]
+  isLoading?: boolean
 }
 
 defineProps<Props>()
+
+const { dayjs, formatDate } = useAppDate()
 
 const avatarPalette = [
   'bg-blue-100 text-blue-700',
@@ -18,18 +23,23 @@ const avatarPalette = [
 ]
 
 const avatarClass = (name: string) => {
-  const hash = [...name].reduce((total, char) => total + char.charCodeAt(0), 0)
+  const hash = [...(name || 'Admin')].reduce((total, char) => total + char.charCodeAt(0), 0)
   return avatarPalette[hash % avatarPalette.length] ?? avatarPalette[0]
 }
 
-const initials = (name: string) =>
-  name
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => word[0])
-    .join('')
-    .toUpperCase()
+const formatDisplayDate = (dateStr?: string | null) => {
+  if (!dateStr) return '-'
+  if (!dayjs(dateStr).isValid()) return dateStr
+  return formatDate(dateStr)
+}
+
+const formatTimeOnly = (dateStr?: string | null) => {
+  if (!dateStr || !dayjs(dateStr).isValid()) return ''
+  return dayjs(dateStr).format('HH:mm')
+}
+
+const isIncomplete = (partner: PartnershipListItem) =>
+  partner.completion_status?.status === 'INCOMPLETE'
 
 const goToDetail = (id: string) => {
   navigateTo(`/partnership/${id}`)
@@ -39,117 +49,195 @@ const goToDetail = (id: string) => {
 <template>
   <div class="overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-2xs">
     <div class="overflow-x-auto">
-      <table class="w-full min-w-[1120px] table-fixed border-collapse text-left text-xs">
-        <thead class="border-b border-slate-100 bg-slate-50/70">
-          <tr>
-            <th scope="col" class="h-12 w-[18%] px-4 align-middle text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-              Company Brand
-            </th>
-            <th scope="col" class="h-12 w-[20%] px-4 align-middle text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-              Company Legal Name
-            </th>
-            <th scope="col" class="h-12 w-[14%] px-4 align-middle text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-              Type Partner
-            </th>
-            <th scope="col" class="h-12 w-[11%] px-4 align-middle text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-              City
-            </th>
-            <th scope="col" class="h-12 w-[10%] px-4 align-middle text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-              Country
-            </th>
-            <th scope="col" class="h-12 w-[11%] px-4 align-middle text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-              Register Status
-            </th>
-            <th scope="col" class="h-12 w-[10%] px-4 align-middle text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-              Active Status
-            </th>
-            <th scope="col" class="h-12 w-[6%] px-4 align-middle text-[11px] font-semibold tracking-wider text-slate-500 uppercase text-center">
-              Action
-            </th>
+      <table class="w-full min-w-[1280px] border-collapse text-left text-xs">
+        <thead class="border-b border-slate-100 bg-slate-50/75">
+          <tr class="text-[10px] font-bold tracking-wide text-slate-500 uppercase">
+            <th scope="col" class="py-3 pl-4 pr-3">Company Brand</th>
+            <th scope="col" class="px-3 py-3">Company Legal Name</th>
+            <th scope="col" class="px-3 py-3">Type Partner</th>
+            <th scope="col" class="px-3 py-3">City</th>
+            <th scope="col" class="px-3 py-3">Country</th>
+            <th scope="col" class="px-3 py-3">Register Status</th>
+            <th scope="col" class="px-3 py-3">Active Status</th>
+            <th scope="col" class="px-3 py-3">Completion Status</th>
+            <th scope="col" class="px-3 py-3">Updated By</th>
+            <th scope="col" class="px-3 py-3">Last Updated</th>
+            <th scope="col" class="py-3 pl-3 pr-4 text-center">Action</th>
           </tr>
         </thead>
 
         <tbody class="divide-y divide-slate-100">
-          <tr
-            v-for="partner in partners"
-            :key="partner.id"
-            class="group transition-colors hover:bg-slate-50/70"
-          >
-            <td class="px-4 py-3.5 align-middle">
-              <div class="flex min-w-0 items-center gap-3">
+          <!-- Loading State -->
+          <tr v-if="isLoading">
+            <td :colspan="11" class="px-6 py-12 text-center">
+              <div class="flex flex-col items-center justify-center gap-2">
+                <UIcon name="i-lucide-loader-2" class="h-6 w-6 animate-spin text-blue-600" />
+                <p class="text-xs font-medium text-slate-500">Loading partnership data...</p>
+              </div>
+            </td>
+          </tr>
+
+          <template v-else>
+            <tr
+              v-for="partner in partners"
+              :key="partner.id"
+              class="group cursor-pointer transition-colors"
+              :class="
+                isIncomplete(partner)
+                  ? 'bg-rose-50/80 hover:bg-rose-100/70'
+                  : 'hover:bg-slate-50/70'
+              "
+              @click="goToDetail(partner.id)"
+            >
+              <!-- Company Brand -->
+              <td class="py-3.5 pl-4 pr-3 align-middle">
+                <div class="flex min-w-0 items-center gap-3">
+                  <span
+                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[10px] font-bold"
+                    :class="avatarClass(partner.company_brand)"
+                  >
+                    {{ getCmsInitials(partner.company_brand) }}
+                  </span>
+                  <div class="min-w-0">
+                    <p
+                      class="max-w-[180px] truncate text-[13px] font-semibold text-slate-900"
+                      :title="partner.company_brand"
+                    >
+                      {{ partner.company_brand }}
+                    </p>
+                    <p
+                      class="max-w-[180px] truncate font-mono text-[10px] text-slate-400"
+                      :title="partner.partner_id"
+                    >
+                      {{ partner.partner_id }}
+                    </p>
+                  </div>
+                </div>
+              </td>
+
+              <!-- Company Legal Name -->
+              <td class="px-3 py-3.5 align-middle">
                 <span
-                  class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[10px] font-bold"
-                  :class="avatarClass(partner.name)"
+                  class="block max-w-[200px] truncate text-slate-600"
+                  :title="partner.company_legal_name"
                 >
-                  {{ initials(partner.name) }}
+                  {{ partner.company_legal_name || '-' }}
                 </span>
-                <div class="min-w-0">
-                  <p class="truncate text-[13px] font-semibold text-slate-900" :title="partner.name">
-                    {{ partner.name }}
-                  </p>
-                  <p class="truncate font-mono text-[10px] text-slate-400" :title="partner.id">
-                    {{ partner.id }}
+              </td>
+
+              <!-- Type Partner -->
+              <td class="whitespace-nowrap px-3 py-3.5 align-middle">
+                <span
+                  class="inline-flex items-center rounded-md border border-violet-200 bg-violet-50 px-2 py-0.5 text-[10px] font-semibold text-violet-700"
+                >
+                  {{ partner.partner_type || '-' }}
+                </span>
+              </td>
+
+              <!-- City -->
+              <td class="whitespace-nowrap px-3 py-3.5 align-middle text-slate-600">
+                {{ partner.city || '-' }}
+              </td>
+
+              <!-- Country -->
+              <td class="whitespace-nowrap px-3 py-3.5 align-middle text-slate-600">
+                {{ partner.country || '-' }}
+              </td>
+
+              <!-- Register Status -->
+              <td class="whitespace-nowrap px-3 py-3.5 align-middle">
+                <span
+                  class="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700"
+                >
+                  {{ partner.register_status || '-' }}
+                </span>
+              </td>
+
+              <!-- Active Status -->
+              <td class="whitespace-nowrap px-3 py-3.5 align-middle">
+                <PartnershipStatusBadge
+                  variant="active"
+                  :status="partner.is_active ? 'Active' : 'Inactive'"
+                />
+              </td>
+
+              <!-- Completion Status -->
+              <td class="whitespace-nowrap px-3 py-3.5 align-middle">
+                <span
+                  class="inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-semibold"
+                  :class="
+                    partner.completion_status?.status === 'COMPLETE'
+                      ? 'border-blue-200 bg-blue-50 text-blue-700'
+                      : 'border-amber-200 bg-amber-50 text-amber-700'
+                  "
+                >
+                  {{
+                    partner.completion_status?.status === 'COMPLETE'
+                      ? 'Completed'
+                      : partner.completion_status?.status === 'INCOMPLETE'
+                        ? 'Incomplete'
+                        : '-'
+                  }}
+                </span>
+              </td>
+
+              <!-- Updated By -->
+              <td class="whitespace-nowrap px-3 py-3.5 align-middle">
+                <div class="flex items-center gap-1.5">
+                  <span
+                    class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[9px] font-bold"
+                    :class="avatarClass(partner.updated_by || partner.created_by || 'Admin')"
+                  >
+                    {{ getCmsInitials(partner.updated_by || partner.created_by || 'Admin') }}
+                  </span>
+                  <span
+                    class="max-w-[120px] truncate text-[11px] font-medium text-slate-600"
+                    :title="partner.updated_by || partner.created_by || 'Admin'"
+                  >
+                    {{ partner.updated_by || partner.created_by || 'Admin' }}
+                  </span>
+                </div>
+              </td>
+
+              <!-- Last Updated -->
+              <td class="whitespace-nowrap px-3 py-3.5 align-middle">
+                <p class="text-[11px] font-semibold text-slate-600">
+                  {{ formatDisplayDate(partner.updated_at) }}
+                </p>
+                <p class="text-[10px] font-medium text-slate-400">
+                  {{ formatTimeOnly(partner.updated_at) }}
+                </p>
+              </td>
+
+              <!-- Action -->
+              <td class="py-3.5 pl-3 pr-4 text-center align-middle">
+                <button
+                  type="button"
+                  class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-blue-600"
+                  title="View detail"
+                  aria-label="View partner detail"
+                  @click.stop="goToDetail(partner.id)"
+                >
+                  <UIcon name="i-lucide-eye" class="h-4 w-4" />
+                </button>
+              </td>
+            </tr>
+
+            <!-- Empty State -->
+            <tr v-if="partners.length === 0">
+              <td :colspan="11" class="px-6 py-16 text-center">
+                <div class="flex flex-col items-center gap-2">
+                  <div class="flex h-12 w-12 items-center justify-center rounded-full bg-slate-50">
+                    <UIcon name="i-lucide-search-x" class="h-6 w-6 text-slate-400" />
+                  </div>
+                  <p class="mt-1 text-sm font-semibold text-slate-700">No partners found</p>
+                  <p class="text-xs text-slate-400">
+                    Try adjusting your search or filter criteria.
                   </p>
                 </div>
-              </div>
-            </td>
-
-            <td class="px-4 py-3.5 align-middle">
-              <span class="block truncate text-slate-600" :title="partner.legalName">
-                {{ partner.legalName }}
-              </span>
-            </td>
-
-            <td class="px-4 py-3.5 align-middle">
-              <div class="min-w-0 truncate" :title="partner.category">
-                <PartnershipStatusBadge variant="category" :status="partner.category" />
-              </div>
-            </td>
-
-            <td class="px-4 py-3.5 align-middle">
-              <span class="block truncate text-slate-600" :title="partner.city">
-                {{ partner.city }}
-              </span>
-            </td>
-
-            <td class="px-4 py-3.5 align-middle">
-              <span class="block truncate text-slate-600" :title="partner.country">
-                {{ partner.country }}
-              </span>
-            </td>
-
-            <td class="px-4 py-3.5 align-middle">
-              <PartnershipStatusBadge variant="register" :status="partner.registerStatus" />
-            </td>
-
-            <td class="px-4 py-3.5 align-middle">
-              <PartnershipStatusBadge variant="active" :status="partner.isActive ? 'Active' : 'Inactive'" />
-            </td>
-
-            <td class="px-4 py-3.5 align-middle text-center">
-              <button
-                type="button"
-                class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-blue-600 cursor-pointer"
-                title="View detail"
-                aria-label="View partner detail"
-                @click="goToDetail(partner.id)"
-              >
-                <UIcon name="i-lucide-eye" class="h-4 w-4" />
-              </button>
-            </td>
-          </tr>
-
-          <tr v-if="partners.length === 0">
-            <td :colspan="8" class="px-6 py-16 text-center">
-              <div class="flex flex-col items-center gap-2">
-                <div class="flex h-12 w-12 items-center justify-center rounded-full bg-slate-50">
-                  <UIcon name="i-lucide-search-x" class="h-6 w-6 text-slate-400" />
-                </div>
-                <p class="mt-1 text-sm font-semibold text-slate-700">No partners found</p>
-                <p class="text-xs text-slate-400">Try adjusting your search or active status filter.</p>
-              </div>
-            </td>
-          </tr>
+              </td>
+            </tr>
+          </template>
         </tbody>
       </table>
     </div>

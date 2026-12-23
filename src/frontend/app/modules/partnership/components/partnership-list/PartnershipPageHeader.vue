@@ -1,6 +1,12 @@
 ﻿<script setup lang="ts">
-defineEmits<{
-  (e: 'export', scope: 'filtered' | 'all'): void
+interface Props {
+  isExporting?: boolean
+}
+
+defineProps<Props>()
+
+const emit = defineEmits<{
+  (e: 'export'): void
 }>()
 </script>
 
@@ -21,6 +27,20 @@ defineEmits<{
           Browse partner profiles, registration status, and active availability.
         </p>
       </div>
+
+      <button
+        type="button"
+        :disabled="isExporting"
+        class="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 text-[13px] font-semibold text-emerald-700 transition-colors hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-60"
+        @click="emit('export')"
+      >
+        <UIcon
+          :name="isExporting ? 'i-lucide-loader-2' : 'i-lucide-file-spreadsheet'"
+          class="h-4 w-4"
+          :class="{ 'animate-spin': isExporting }"
+        />
+        <span>{{ isExporting ? 'Exporting...' : 'Export Excel' }}</span>
+      </button>
     </div>
   </div>
 </template>
