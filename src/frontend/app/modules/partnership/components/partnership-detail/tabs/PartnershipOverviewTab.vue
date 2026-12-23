@@ -1,391 +1,592 @@
 <script setup lang="ts">
-import type { PartnerDetailItem } from '../../../types/detail.types'
+import { computed } from 'vue'
+import { useCmsPartnershipStore } from '~/modules/cms/stores/cms-partnership.store'
+import type {
+  PartnershipDetailData,
+  PartnershipDocumentItem
+} from '~/modules/cms/types/cms-partnership.types'
+import {
+  showBusinessDescription,
+  showCoreSolutionCategory,
+  showInitiativesSection,
+  showPartnerLabel,
+  showProductDescription,
+  showSecondaryContact
+} from '~/modules/cms/data/partnership.data'
 
 interface Props {
-  partner: PartnerDetailItem
+  detail: PartnershipDetailData
 }
 
-defineProps<Props>()
+const props = defineProps<Props>()
+const cmsPartnershipStore = useCmsPartnershipStore()
 
-const emit = defineEmits<{
-  (e: 'edit-overview'): void
-  (e: 'edit-expertise'): void
-  (e: 'view-all-collaborations'): void
-  (e: 'view-all-evaluations'): void
-}>()
+const partnerTypeName = computed(() => props.detail.partner_identity.partner_type.name || '')
+const latestPeriod = computed(() => props.detail.contract.periods[0] ?? null)
+const ndaDoc = computed(
+  () => props.detail.contract.documents.find((d) => d.document_type === 'NDA') ?? null
+)
+const pksDoc = computed(
+  () => props.detail.contract.documents.find((d) => d.document_type === 'PKS') ?? null
+)
+
+const isEmpty = (val?: string | null) => !val || val.trim() === ''
+const hasFile = (doc: PartnershipDocumentItem | null) => !isEmpty(doc?.file_name)
+const hasLink = (doc: PartnershipDocumentItem | null) => !isEmpty(doc?.file_url)
+const isDocMissing = (doc: PartnershipDocumentItem | null) =>
+  !doc || (!hasLink(doc) && !hasFile(doc))
+
+const formatFileSize = (bytes?: number | null) => {
+  if (!bytes || bytes <= 0) return null
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+const handleDownload = async (doc: PartnershipDocumentItem) => {
+  await cmsPartnershipStore.downloadDocumentFile(props.detail.id, doc.id, doc.file_name)
+}
+
+const formatDate = (value?: string | null) => {
+  if (!value) return '-'
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return value
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: '2-digit',
+    year: 'numeric'
+  }).format(d)
+}
+
+const formatContractType = (v?: string | null) =>
+  v === 'NEW' ? 'New' : v === 'RENEWAL' ? 'Renewal' : v || '-'
+
+const formatExclusivity = (v?: string | null) => {
+  if (v === 'EXCLUSIVE') return 'Eksklusif'
+  if (v === 'NON_EXCLUSIVE') return 'Non-eksklusif'
+  if (v === 'PROJECT_BASED_EXCLUSIVITY') return 'Project-based Exclusivity'
+  return v || '-'
+}
+
+const normalizeUrl = (url?: string | null) =>
+  !url ? '#' : /^https?:\/\//i.test(url) ? url : `https://${url}`
 </script>
 
 <template>
-  <div class="space-y-3.5">
-    <!-- 1. Top 3 Status Cards -->
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-      <!-- Partnership Status Card -->
-      <div
-        class="flex items-center gap-4 rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs"
-      >
+  <div class="space-y-4">
+    <!-- Top KPI Row -->
+    <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <div class="flex items-center gap-3.5 rounded-xl border border-slate-200 bg-white p-4">
         <div
-          class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600"
+          class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600"
         >
-          <UIcon name="i-lucide-handshake" class="h-6 w-6" />
+          <UIcon name="i-lucide-handshake" class="h-5 w-5" />
         </div>
-        <div class="min-w-0 flex-1">
-          <p class="text-xs font-semibold text-slate-500">Partnership Status</p>
-          <div class="mt-1 flex items-center gap-2">
-            <span class="h-2 w-2 rounded-full bg-emerald-500" />
-            <span class="text-base font-bold text-slate-900">{{ partner.status }}</span>
-          </div>
-          <p class="mt-0.5 text-xs text-slate-400">Since {{ partner.partnershipSince }}</p>
-        </div>
-      </div>
-
-      <!-- Contract Status Card -->
-      <div
-        class="flex items-center gap-4 rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs"
-      >
-        <div
-          class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600"
-        >
-          <UIcon name="i-lucide-file-text" class="h-6 w-6" />
-        </div>
-        <div class="min-w-0 flex-1">
-          <p class="text-xs font-semibold text-slate-500">Contract Status</p>
-          <div class="mt-1 flex items-center gap-2">
-            <span class="h-2 w-2 rounded-full bg-emerald-500" />
-            <span class="text-base font-bold text-slate-900">{{ partner.contract.status }}</span>
-          </div>
-          <p class="mt-0.5 text-xs text-slate-400">
-            Valid until {{ partner.contract.validUntil }} ({{ partner.contract.remainingTime }})
+        <div class="min-w-0">
+          <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+            Register Status
+          </p>
+          <p class="truncate text-sm font-bold text-slate-900">
+            {{ detail.partnership_status.register_status || '-' }}
+          </p>
+          <p class="truncate text-[11px] text-slate-500">
+            {{ formatContractType(latestPeriod?.contract_type) }} Partnership
           </p>
         </div>
       </div>
 
-      <!-- Partnership Category Card -->
-      <div
-        class="flex items-center gap-4 rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs"
-      >
+      <div class="flex items-center gap-3.5 rounded-xl border border-slate-200 bg-white p-4">
         <div
-          class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-purple-600"
+          class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600"
         >
-          <UIcon name="i-lucide-layers" class="h-6 w-6" />
+          <UIcon name="i-lucide-calendar" class="h-5 w-5" />
         </div>
-        <div class="min-w-0 flex-1">
-          <p class="text-xs font-semibold text-slate-500">Partnership Category</p>
-          <div class="mt-1.5">
-            <span
-              class="inline-flex rounded-md bg-blue-50 border border-blue-100 px-2.5 py-1 text-xs font-bold text-blue-600"
-            >
-              {{ partner.category }}
-            </span>
-          </div>
+        <div class="min-w-0">
+          <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+            Contract Period
+          </p>
+          <p
+            class="truncate text-sm font-bold"
+            :class="latestPeriod ? 'text-slate-900' : 'text-rose-600'"
+          >
+            <template v-if="latestPeriod">
+              {{ formatDate(latestPeriod.start_date) }} – {{ formatDate(latestPeriod.end_date) }}
+            </template>
+            <template v-else>Belum diisi</template>
+          </p>
+          <p class="truncate text-[11px] text-slate-500">
+            {{ formatExclusivity(latestPeriod?.exclusivity_status) }}
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3.5 rounded-xl border border-slate-200 bg-white p-4">
+        <div
+          class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-purple-600"
+        >
+          <UIcon name="i-lucide-share-2" class="h-5 w-5" />
+        </div>
+        <div class="min-w-0">
+          <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+            Partner Classification
+          </p>
+          <p class="truncate text-sm font-bold text-slate-900">
+            {{ detail.partner_identity.partner_category.name }}
+          </p>
+          <p class="truncate text-[11px] text-slate-500">{{ partnerTypeName }}</p>
         </div>
       </div>
     </div>
 
-    <!-- 2. Middle Row: Company Overview vs Key Expertise & Quick Info -->
-    <div class="grid grid-cols-1 gap-3.5 lg:grid-cols-12 items-start">
-      <!-- Left: Company Overview (7 Kolom) -->
-      <div
-        class="rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs space-y-3.5 lg:col-span-7"
-      >
-        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-          <h2 class="text-sm font-bold text-slate-900">Company Overview</h2>
-          <button
-            type="button"
-            class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 cursor-pointer"
-            @click="emit('edit-overview')"
-          >
-            <UIcon name="i-lucide-edit" class="h-3 w-3 text-slate-500" />
-            <span>Edit</span>
-          </button>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3.5 items-start">
-          <!-- Logo & Brand di Kiri -->
-          <div
-            class="sm:col-span-4 flex flex-col items-center justify-center rounded-xl border border-slate-100 bg-slate-50/50 p-4 text-center"
-          >
-            <img :src="partner.logo" :alt="partner.name" class="h-16 w-16 object-contain" />
-            <p class="mt-2 text-xs font-bold text-slate-800">
-              {{ partner.name }}
-            </p>
+    <!-- Main 2-Column Content -->
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <!-- Left Column (2/3) -->
+      <div class="space-y-4 lg:col-span-2">
+        <!-- Company Overview -->
+        <section class="rounded-xl border border-slate-200 bg-white p-5">
+          <div class="mb-4 flex items-center gap-2">
+            <UIcon name="i-lucide-info" class="h-4 w-4 text-slate-500" />
+            <h2 class="text-sm font-bold text-slate-900">Company Overview</h2>
           </div>
 
-          <!-- Metadata List di Kanan -->
-          <div class="sm:col-span-8 space-y-3 text-xs">
-            <div class="grid grid-cols-3 gap-2">
-              <span class="text-slate-400 font-medium">Company Name</span>
-              <span class="col-span-2 font-semibold text-slate-800">{{ partner.legalName }}</span>
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                Company Legal Name
+              </p>
+              <p class="mt-0.5 text-sm font-medium text-slate-800">
+                {{ detail.partner_identity.company_legal_name || '-' }}
+              </p>
             </div>
-
-            <div class="grid grid-cols-3 gap-2">
-              <span class="text-slate-400 font-medium">Website</span>
-              <a
-                :href="partner.companyOverview.website"
-                target="_blank"
-                class="col-span-2 inline-flex items-center gap-1 font-semibold text-blue-600 hover:underline"
+            <div>
+              <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                Company Brand
+              </p>
+              <p class="mt-0.5 text-sm font-medium text-slate-800">
+                {{ detail.partner_identity.company_brand || '-' }}
+              </p>
+            </div>
+            <div>
+              <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                Headquarters / Location
+              </p>
+              <p
+                v-if="
+                  [detail.partner_identity.city, detail.partner_identity.country]
+                    .filter(Boolean)
+                    .join(', ')
+                "
+                class="mt-0.5 text-sm text-slate-800"
               >
-                <span>{{ partner.companyOverview.website }}</span>
-                <UIcon name="i-lucide-external-link" class="h-3 w-3" />
+                {{
+                  [detail.partner_identity.city, detail.partner_identity.country]
+                    .filter(Boolean)
+                    .join(', ')
+                }}
+              </p>
+              <p v-else class="mt-0.5 text-xs font-medium text-rose-600">Belum diisi</p>
+            </div>
+            <div>
+              <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                Website
+              </p>
+              <a
+                v-if="!isEmpty(detail.partner_identity.website)"
+                :href="normalizeUrl(detail.partner_identity.website)"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="mt-0.5 inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:underline"
+              >
+                {{ detail.partner_identity.website }}
+                <UIcon name="i-lucide-external-link" class="h-3.5 w-3.5" />
               </a>
+              <p v-else class="mt-0.5 text-xs font-medium text-rose-600">Belum diisi</p>
             </div>
 
-            <div class="grid grid-cols-3 gap-2">
-              <span class="text-slate-400 font-medium">Headquarters</span>
-              <span class="col-span-2 font-medium text-slate-700">{{
-                partner.companyOverview.headquarters
-              }}</span>
-            </div>
-
-            <div class="grid grid-cols-3 gap-2">
-              <span class="text-slate-400 font-medium">Industry</span>
-              <span class="col-span-2 font-semibold text-slate-800">{{
-                partner.companyOverview.industry
-              }}</span>
-            </div>
-
-            <div class="grid grid-cols-3 gap-2">
-              <span class="text-slate-400 font-medium">Business Focus</span>
-              <span class="col-span-2 font-medium text-slate-700">{{
-                partner.companyOverview.businessFocus
-              }}</span>
-            </div>
-
-            <div class="grid grid-cols-3 gap-2 items-center">
-              <span class="text-slate-400 font-medium">Key Markets</span>
-              <div class="col-span-2 flex flex-wrap gap-1">
+            <div v-if="showPartnerLabel(partnerTypeName)">
+              <div class="flex items-center gap-1.5">
+                <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                  Partner Label
+                </p>
                 <span
-                  v-for="market in partner.companyOverview.keyMarkets"
-                  :key="market"
-                  class="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600"
+                  class="rounded-full bg-blue-50 px-1.5 py-0.5 text-[9px] font-semibold text-blue-700"
+                  >Tech Partner Only</span
                 >
-                  {{ market }}
+              </div>
+              <p
+                v-if="!isEmpty(detail.partner_identity.partner_label)"
+                class="mt-0.5 text-sm text-slate-800"
+              >
+                {{ detail.partner_identity.partner_label }}
+              </p>
+              <p v-else class="mt-0.5 text-xs font-medium text-rose-600">
+                Data masih kosong, harap lengkapi.
+              </p>
+            </div>
+
+            <div v-if="showBusinessDescription(partnerTypeName)">
+              <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                Business Description
+              </p>
+              <p
+                v-if="!isEmpty(detail.partner_identity.business_description)"
+                class="mt-0.5 text-sm text-slate-700"
+              >
+                {{ detail.partner_identity.business_description }}
+              </p>
+              <p v-else class="mt-0.5 text-xs font-medium text-rose-600">
+                Data masih kosong, harap lengkapi.
+              </p>
+            </div>
+
+            <div v-if="showCoreSolutionCategory(partnerTypeName)">
+              <div class="flex items-center gap-1.5">
+                <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                  Core Solution Category
+                </p>
+                <span
+                  class="rounded-full bg-blue-50 px-1.5 py-0.5 text-[9px] font-semibold text-blue-700"
+                  >Tech &amp; Implementation</span
+                >
+              </div>
+              <p
+                v-if="!isEmpty(detail.partner_identity.core_solution_category)"
+                class="mt-0.5 text-sm text-slate-800"
+              >
+                {{ detail.partner_identity.core_solution_category }}
+              </p>
+              <p v-else class="mt-0.5 text-xs font-medium text-rose-600">
+                Data masih kosong, harap lengkapi.
+              </p>
+            </div>
+
+            <div v-if="showProductDescription(partnerTypeName)">
+              <div class="flex items-center gap-1.5">
+                <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                  Product
+                </p>
+                <span
+                  class="rounded-full bg-blue-50 px-1.5 py-0.5 text-[9px] font-semibold text-blue-700"
+                  >Tech Distributor Only</span
+                >
+              </div>
+              <p
+                v-if="!isEmpty(detail.partner_identity.product)"
+                class="mt-0.5 text-sm text-slate-800"
+              >
+                {{ detail.partner_identity.product }}
+              </p>
+              <p v-else class="mt-0.5 text-xs font-medium text-rose-600">
+                Data masih kosong, harap lengkapi.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Conditional Initiatives Summary -->
+        <section
+          v-if="showInitiativesSection(partnerTypeName)"
+          class="rounded-xl border border-slate-200 bg-white p-5"
+        >
+          <div class="mb-4 flex items-center gap-2">
+            <UIcon name="i-lucide-list" class="h-4 w-4 text-slate-500" />
+            <h2 class="text-sm font-bold text-slate-900">Initiatives</h2>
+            <span
+              class="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700"
+            >
+              Reseller &amp; Implementation Only
+            </span>
+          </div>
+
+          <div v-if="detail.initiatives.length" class="space-y-3">
+            <div
+              v-for="init in detail.initiatives"
+              :key="init.id"
+              class="grid grid-cols-1 gap-3 rounded-lg border border-slate-100 bg-slate-50/70 p-3.5 sm:grid-cols-2"
+            >
+              <div>
+                <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                  Project Name
+                </p>
+                <p class="mt-0.5 text-sm font-medium text-slate-800">
+                  {{ init.project.project_name }}
+                </p>
+              </div>
+              <div>
+                <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                  Produk Bangunindo
+                </p>
+                <span
+                  v-if="init.product?.product_name"
+                  class="mt-1 inline-flex rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700"
+                >
+                  {{ init.product.product_name }}
                 </span>
+                <p v-else class="mt-0.5 text-xs text-slate-400">-</p>
+              </div>
+              <div>
+                <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                  End User
+                </p>
+                <p class="mt-0.5 text-sm text-slate-800">{{ init.end_user.customer_name }}</p>
+              </div>
+              <div>
+                <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                  Contract Lead
+                </p>
+                <p class="mt-0.5 text-sm text-slate-800">{{ init.contract_lead }}</p>
               </div>
             </div>
           </div>
-        </div>
+          <div
+            v-else
+            class="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700"
+          >
+            <div class="flex items-center gap-2 font-medium">
+              <UIcon name="i-lucide-alert-triangle" class="h-4 w-4 shrink-0" />
+              Data initiatives masih kosong, harap lengkapi data.
+            </div>
+          </div>
+        </section>
+      </div>
 
-        <!-- Description -->
-        <div class="border-t border-slate-100 pt-4">
-          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs">
-            <span class="sm:col-span-3 text-slate-400 font-medium">Description</span>
-            <p class="sm:col-span-9 leading-relaxed text-slate-600">
-              {{ partner.companyOverview.description }}
+      <!-- Right Column (1/3) -->
+      <div class="space-y-4">
+        <!-- Contract & Compliance -->
+        <section class="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
+          <h2 class="text-sm font-bold text-slate-900">Contract &amp; Compliance</h2>
+
+          <div class="grid grid-cols-2 gap-3 text-xs">
+            <div>
+              <p class="text-slate-400">New / Renewal</p>
+              <p class="mt-0.5 font-semibold text-slate-800">
+                {{ formatContractType(latestPeriod?.contract_type) }}
+              </p>
+            </div>
+            <div>
+              <p class="text-slate-400">Exclusivity Status</p>
+              <p class="mt-0.5 font-semibold text-slate-800">
+                {{ formatExclusivity(latestPeriod?.exclusivity_status) }}
+              </p>
+            </div>
+          </div>
+
+          <div class="space-y-2 border-t border-slate-100 pt-3">
+            <!-- NDA -->
+            <div
+              v-if="ndaDoc && !isDocMissing(ndaDoc)"
+              class="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs"
+            >
+              <div class="flex min-w-0 items-center gap-2.5">
+                <UIcon
+                  :name="hasFile(ndaDoc) ? 'i-lucide-file-text' : 'i-lucide-link'"
+                  class="h-5 w-5 shrink-0"
+                  :class="hasFile(ndaDoc) ? 'text-rose-500' : 'text-blue-500'"
+                />
+                <div class="min-w-0">
+                  <p class="truncate font-semibold text-slate-800">
+                    {{ hasFile(ndaDoc) ? ndaDoc.file_name : ndaDoc.file_url }}
+                  </p>
+                  <p class="text-[11px] text-slate-500">
+                    NDA
+                    <template v-if="hasFile(ndaDoc) && formatFileSize(ndaDoc.file_size)">
+                      • {{ formatFileSize(ndaDoc.file_size) }}
+                    </template>
+                  </p>
+                </div>
+              </div>
+
+              <!-- Ada file (baik dengan link atau tanpa link) -> Download -->
+              <button
+                v-if="hasFile(ndaDoc)"
+                type="button"
+                :disabled="cmsPartnershipStore.downloadingDocumentId === ndaDoc.id"
+                class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                @click="handleDownload(ndaDoc)"
+              >
+                <UIcon
+                  :name="
+                    cmsPartnershipStore.downloadingDocumentId === ndaDoc.id
+                      ? 'i-lucide-loader-2'
+                      : 'i-lucide-download'
+                  "
+                  class="h-3.5 w-3.5"
+                  :class="{
+                    'animate-spin': cmsPartnershipStore.downloadingDocumentId === ndaDoc.id
+                  }"
+                />
+                Download
+              </button>
+
+              <!-- Hanya ada link, tanpa file -> Open Link -->
+              <a
+                v-else
+                :href="normalizeUrl(ndaDoc.file_url)"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <UIcon name="i-lucide-external-link" class="h-3.5 w-3.5" />
+                Open
+              </a>
+            </div>
+            <div
+              v-else
+              class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] font-medium text-rose-700"
+            >
+              <span class="font-bold">NDA:</span> Data masih kosong, harap lengkapi data (link atau
+              file NDA).
+            </div>
+
+            <!-- PKS -->
+            <div
+              v-if="pksDoc && !isDocMissing(pksDoc)"
+              class="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs"
+            >
+              <div class="flex min-w-0 items-center gap-2.5">
+                <UIcon
+                  :name="hasFile(pksDoc) ? 'i-lucide-file-text' : 'i-lucide-link'"
+                  class="h-5 w-5 shrink-0"
+                  :class="hasFile(pksDoc) ? 'text-rose-500' : 'text-blue-500'"
+                />
+                <div class="min-w-0">
+                  <p class="truncate font-semibold text-slate-800">
+                    {{ hasFile(pksDoc) ? pksDoc.file_name : pksDoc.file_url }}
+                  </p>
+                  <p class="text-[11px] text-slate-500">
+                    PKS
+                    <template v-if="hasFile(pksDoc) && formatFileSize(pksDoc.file_size)">
+                      • {{ formatFileSize(pksDoc.file_size) }}
+                    </template>
+                  </p>
+                </div>
+              </div>
+
+              <!-- Ada file (baik dengan link atau tanpa link) -> Download -->
+              <button
+                v-if="hasFile(pksDoc)"
+                type="button"
+                :disabled="cmsPartnershipStore.downloadingDocumentId === pksDoc.id"
+                class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                @click="handleDownload(pksDoc)"
+              >
+                <UIcon
+                  :name="
+                    cmsPartnershipStore.downloadingDocumentId === pksDoc.id
+                      ? 'i-lucide-loader-2'
+                      : 'i-lucide-download'
+                  "
+                  class="h-3.5 w-3.5"
+                  :class="{
+                    'animate-spin': cmsPartnershipStore.downloadingDocumentId === pksDoc.id
+                  }"
+                />
+                Download
+              </button>
+
+              <!-- Hanya ada link, tanpa file -> Open Link -->
+              <a
+                v-else
+                :href="normalizeUrl(pksDoc.file_url)"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <UIcon name="i-lucide-external-link" class="h-3.5 w-3.5" />
+                Open
+              </a>
+            </div>
+            <div
+              v-else
+              class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] font-medium text-rose-700"
+            >
+              <span class="font-bold">PKS:</span> Data masih kosong, harap lengkapi data (link atau
+              file PKS).
+            </div>
+          </div>
+        </section>
+
+        <!-- Key Contacts -->
+        <section class="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
+          <h2 class="text-sm font-bold text-slate-900">Key Contacts</h2>
+
+          <div v-if="detail.contacts.primary" class="space-y-0.5 text-xs">
+            <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+              Primary Contact
+            </p>
+            <p class="font-semibold text-slate-800">
+              {{
+                [detail.contacts.primary.honorific, detail.contacts.primary.name]
+                  .filter(Boolean)
+                  .join(' ')
+              }}
+            </p>
+            <p
+              :class="
+                detail.contacts.primary.position ? 'text-slate-500' : 'text-rose-600 font-medium'
+              "
+            >
+              {{ detail.contacts.primary.position || 'Position belum diisi' }}
+            </p>
+            <p
+              :class="
+                detail.contacts.primary.phone_number
+                  ? 'text-slate-600'
+                  : 'text-rose-600 font-medium'
+              "
+            >
+              {{ detail.contacts.primary.phone_number || 'Phone belum diisi' }}
+            </p>
+            <p
+              :class="
+                detail.contacts.primary.email ? 'text-slate-600' : 'text-rose-600 font-medium'
+              "
+            >
+              {{ detail.contacts.primary.email || 'Email belum diisi' }}
             </p>
           </div>
-        </div>
-      </div>
+          <p v-else class="text-xs font-medium text-rose-600">Primary contact belum diisi.</p>
 
-      <!-- Right: Key Expertise & Quick Info (5 Kolom) -->
-      <div class="space-y-3.5 lg:col-span-5">
-        <!-- Key Expertise Card -->
-        <div class="rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs space-y-4">
-          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-            <h2 class="text-sm font-bold text-slate-900">Key Expertise</h2>
-            <button
-              type="button"
-              class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 cursor-pointer"
-              @click="emit('edit-expertise')"
-            >
-              <UIcon name="i-lucide-edit" class="h-3 w-3 text-slate-500" />
-              <span>Edit</span>
-            </button>
-          </div>
-
-          <div class="flex flex-wrap gap-2">
-            <div
-              v-for="exp in partner.keyExpertise"
-              :key="exp.name"
-              class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-2xs"
-            >
-              <UIcon :name="exp.icon" class="h-4 w-4 text-blue-600" />
-              <span>{{ exp.name }}</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Quick Information Card -->
-        <div class="rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs space-y-3.5">
-          <div class="border-b border-slate-100 pb-3">
-            <h2 class="text-sm font-bold text-slate-900">Quick Information</h2>
-          </div>
-
-          <div class="space-y-3 text-xs">
-            <div class="flex items-center justify-between">
-              <span class="text-slate-400 font-medium">Partner Type</span>
-              <span class="font-semibold text-slate-800">{{ partner.quickInfo.partnerType }}</span>
-            </div>
-
-            <div class="flex items-center justify-between">
-              <span class="text-slate-400 font-medium">Has Active Project</span>
-              <span class="inline-flex items-center gap-1 font-semibold text-emerald-700">
-                <UIcon name="i-lucide-check-circle-2" class="h-3.5 w-3.5 text-emerald-600" />
-                <span>Yes ({{ partner.quickInfo.activeProjectsCount }} projects)</span>
-              </span>
-            </div>
-
-            <div class="flex items-center justify-between">
-              <span class="text-slate-400 font-medium">Last Evaluation</span>
-              <span class="inline-flex items-center gap-1 font-medium text-slate-700">
-                <UIcon name="i-lucide-info" class="h-3.5 w-3.5 text-slate-400" />
-                <span>{{ partner.quickInfo.lastEvaluation }}</span>
-              </span>
-            </div>
-
-            <div class="flex items-center justify-between">
-              <span class="text-slate-400 font-medium">Next Evaluation</span>
-              <span class="inline-flex items-center gap-1 font-medium text-slate-700">
-                <UIcon name="i-lucide-info" class="h-3.5 w-3.5 text-slate-400" />
-                <span>{{ partner.quickInfo.nextEvaluation }}</span>
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 3. Bottom Row: Recent Collaboration vs Latest Evaluation -->
-    <div class="grid grid-cols-1 gap-3.5 lg:grid-cols-12 items-start">
-      <!-- Left: Recent Collaboration Table (7 Kolom) -->
-      <div
-        class="rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs space-y-4 lg:col-span-7"
-      >
-        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-          <h2 class="text-sm font-bold text-slate-900">Recent Collaboration</h2>
-          <button
-            type="button"
-            class="text-xs font-semibold text-blue-600 hover:text-blue-700 cursor-pointer"
-            @click="emit('view-all-collaborations')"
-          >
-            View All
-          </button>
-        </div>
-
-        <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs">
-            <thead class="border-b border-slate-100 text-[11px] font-bold text-slate-400">
-              <tr>
-                <th class="py-2 pr-3">Project Name</th>
-                <th class="px-3 py-2">Contribution</th>
-                <th class="px-3 py-2">Status</th>
-                <th class="px-3 py-2">Start Date</th>
-                <th class="py-2 pl-3">End Date</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100">
-              <tr
-                v-for="item in partner.recentCollaborations"
-                :key="item.id"
-                class="hover:bg-slate-50/60"
+          <div v-if="showSecondaryContact(partnerTypeName)" class="border-t border-slate-100 pt-3">
+            <div v-if="detail.contacts.secondary" class="space-y-0.5 text-xs">
+              <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                Secondary Contact
+              </p>
+              <p class="font-semibold text-slate-800">
+                {{
+                  [detail.contacts.secondary.honorific, detail.contacts.secondary.name]
+                    .filter(Boolean)
+                    .join(' ')
+                }}
+              </p>
+              <p
+                :class="
+                  detail.contacts.secondary.position
+                    ? 'text-slate-500'
+                    : 'text-rose-600 font-medium'
+                "
               >
-                <td class="py-3 pr-3">
-                  <div class="flex items-center gap-2">
-                    <div
-                      class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600"
-                    >
-                      <UIcon name="i-lucide-briefcase" class="h-3.5 w-3.5" />
-                    </div>
-                    <div>
-                      <p class="font-bold text-slate-800 line-clamp-1">{{ item.name }}</p>
-                      <p class="text-[10px] text-slate-400">{{ item.code }}</p>
-                    </div>
-                  </div>
-                </td>
-                <td class="px-3 py-3 text-slate-600 font-medium whitespace-nowrap">
-                  {{ item.contribution }}
-                </td>
-                <td class="px-3 py-3 whitespace-nowrap">
-                  <span
-                    class="rounded-full px-2 py-0.5 text-[10px] font-semibold"
-                    :class="[
-                      item.status === 'In Progress'
-                        ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                        : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                    ]"
-                  >
-                    {{ item.status }}
-                  </span>
-                </td>
-                <td class="px-3 py-3 text-slate-500 whitespace-nowrap">{{ item.startDate }}</td>
-                <td class="py-3 pl-3 text-slate-500 whitespace-nowrap">{{ item.endDate }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <!-- Right: Latest Evaluation Scorecard (5 Kolom) -->
-      <div
-        class="rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs space-y-4 lg:col-span-5"
-      >
-        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-          <h2 class="text-sm font-bold text-slate-900">Latest Evaluation</h2>
-          <button
-            type="button"
-            class="text-xs font-semibold text-blue-600 hover:text-blue-700 cursor-pointer"
-            @click="emit('view-all-evaluations')"
-          >
-            View All
-          </button>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-start">
-          <!-- Score Box -->
-          <div
-            class="sm:col-span-5 flex flex-col items-center justify-center rounded-xl bg-emerald-50/70 border border-emerald-100 p-4 text-center"
-          >
-            <p class="text-[10px] font-semibold text-slate-500">Overall Score</p>
-            <div class="mt-1 flex items-baseline gap-1">
-              <span class="text-2xl font-bold text-slate-900">{{
-                partner.latestEvaluation.overallScore
-              }}</span>
-              <span class="text-xs text-slate-400">/ 100</span>
-            </div>
-            <span
-              class="mt-1.5 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800"
-            >
-              {{ partner.latestEvaluation.ratingLabel }}
-            </span>
-          </div>
-
-          <!-- Evaluation Info -->
-          <div class="sm:col-span-7 space-y-2 text-xs">
-            <div class="flex justify-between">
-              <span class="text-slate-400">Evaluation Date</span>
-              <span class="font-semibold text-slate-800">{{
-                partner.latestEvaluation.evaluationDate
-              }}</span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-slate-400">Evaluator</span>
-              <span class="font-medium text-slate-700">{{
-                partner.latestEvaluation.evaluator
-              }}</span>
-            </div>
-            <div class="flex justify-between items-center">
-              <span class="text-slate-400">Recommendation</span>
-              <span
-                class="rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700"
+                {{ detail.contacts.secondary.position || 'Position belum diisi' }}
+              </p>
+              <p
+                :class="
+                  detail.contacts.secondary.phone_number
+                    ? 'text-slate-600'
+                    : 'text-rose-600 font-medium'
+                "
               >
-                {{ partner.latestEvaluation.recommendation }}
-              </span>
+                {{ detail.contacts.secondary.phone_number || 'Phone belum diisi' }}
+              </p>
+              <p
+                :class="
+                  detail.contacts.secondary.email ? 'text-slate-600' : 'text-rose-600 font-medium'
+                "
+              >
+                {{ detail.contacts.secondary.email || 'Email belum diisi' }}
+              </p>
             </div>
-            <div class="flex justify-between">
-              <span class="text-slate-400">Next Evaluation</span>
-              <span class="font-medium text-slate-700">{{
-                partner.latestEvaluation.nextEvaluation
-              }}</span>
-            </div>
+            <p v-else class="text-xs font-medium text-rose-600">Secondary contact belum diisi.</p>
           </div>
-        </div>
-
-        <!-- Remarks -->
-        <div class="border-t border-slate-100 pt-3 text-xs">
-          <p class="text-[11px] font-bold text-slate-700">Key Remarks</p>
-          <p class="mt-1 text-slate-500 leading-relaxed">
-            {{ partner.latestEvaluation.remarks }}
-          </p>
-        </div>
+        </section>
       </div>
     </div>
   </div>

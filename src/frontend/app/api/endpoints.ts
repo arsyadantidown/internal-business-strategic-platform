@@ -70,5 +70,17 @@ export const ENDPOINTS = {
     SUMMARY: '/api/v1/dashboard/summary',
     PROJECTS_BY_BUSINESS_UNIT: '/api/v1/dashboard/projects-by-business-unit',
     PROJECTS_BY_INDUSTRY: '/api/v1/dashboard/projects-by-industry'
+  },
+  PARTNERSHIPS: {
+    BASE: '/api/v1/partnerships',
+    EXPORT: '/api/v1/partnerships/export',
+    CATEGORIES: '/api/v1/partnerships/categories',
+    DETAIL: (id: string) => `/api/v1/partnerships/${id}`,
+    DELETE_DOCUMENT_FILE: (partnershipId: string, documentId: string) =>
+      `/api/v1/partnerships/${partnershipId}/documents/${documentId}`,
+    UPLOAD_DOCUMENT_FILE: (partnershipId: string, documentId: string) =>
+      `/api/v1/partnerships/${partnershipId}/documents/${documentId}/file`,
+    DOWNLOAD_DOCUMENT_FILE: (partnershipId: string, documentId: string) =>
+      `/api/v1/partnerships/${partnershipId}/documents/${documentId}/download`
   }
 } as const

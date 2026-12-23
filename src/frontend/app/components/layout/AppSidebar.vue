@@ -50,26 +50,19 @@ const navigationSections: NavigationSection[] = [
         label: 'Portfolio',
         icon: 'i-lucide-briefcase',
         permission: 'portfolio.view',
-        children: [
-          { label: 'Portfolio Directory', to: '/portofolio' },
-          { label: 'My Projects', to: '/portofolio/my-projects' }
-        ]
+        children: [{ label: 'Portfolio Directory', to: '/portofolio' }]
       },
       {
         key: 'partnership',
         label: 'Partnership',
         icon: 'i-lucide-handshake',
-        children: [
-          { label: 'Partner Directory', to: '/partnership' },
-          { label: 'Verification', to: '/partnership/verification' },
-          { label: 'Evaluation', to: '/partnership/evaluation' }
-        ]
+        children: [{ label: 'Partner Directory', to: '/partnership' }]
       },
-      {
-        label: 'Analytics',
-        icon: 'i-lucide-line-chart',
-        to: '/analytics'
-      },
+      // {
+      //   label: 'Analytics',
+      //   icon: 'i-lucide-line-chart',
+      //   to: '/analytics'
+      // },
       {
         label: 'Notifications',
         icon: 'i-lucide-bell',

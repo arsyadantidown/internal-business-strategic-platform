@@ -21,7 +21,7 @@ const emit = defineEmits<{
   (e: 'update:filters', value: CmsFilters): void
   (e: 'update:currentPage' | 'update:pageSize', value: number): void
   (e: 'reset'): void
-  (e: 'view' | 'edit' | 'delete', content: CmsContent): void
+  (e: 'view' | 'edit' | 'delete' | 'toggle-active', content: CmsContent): void
 }>()
 </script>
 
@@ -43,6 +43,7 @@ const emit = defineEmits<{
       @view="emit('view', $event)"
       @edit="emit('edit', $event)"
       @delete="emit('delete', $event)"
+      @toggle-active="emit('toggle-active', $event)"
     />
 
     <div class="border-t border-slate-100 px-4 py-3">

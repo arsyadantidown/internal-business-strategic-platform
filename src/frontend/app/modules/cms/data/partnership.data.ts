@@ -13,44 +13,41 @@ export const cmsPartnershipTypeMap: Record<string, string[]> = {
 
 export const cmsPartnershipCategoryOptions: CmsFilterOption[] = Object.keys(
   cmsPartnershipTypeMap
-).map(category => ({ label: category, value: category }))
+).map((category) => ({ label: category, value: category }))
 
-const baseRegisterStatusValues = ['Need Renewal', 'Complete', 'On Progress', 'Ended']
-
+const baseRegisterStatusValues = [
+  'Need Renewal',
+  'Complete',
+  'Partner With Distributor',
+  'On Progress',
+  'Ended'
+]
 export const cmsRegisterStatusOptions: CmsFilterOption[] = baseRegisterStatusValues.map(
-  value => ({ label: value, value })
+  (status) => ({ label: status, value: status })
 )
 
-/**
- * "Partner With Distributor" is only available for Technology Partner.
- */
-export const getRegisterStatusOptions = (partnerType: string): CmsFilterOption[] => {
-  const values
-    = partnerType === 'Technology Partner'
-      ? [...baseRegisterStatusValues, 'Partner With Distributor']
-      : [...baseRegisterStatusValues]
-  return values.map(value => ({ label: value, value }))
-}
+export const getRegisterStatusOptions = (_partnerType: string): CmsFilterOption[] =>
+  cmsRegisterStatusOptions
 
 export const cmsNewRenewalOptions: CmsFilterOption[] = [
-  { label: 'New', value: 'New' },
-  { label: 'Renewal', value: 'Renewal' }
+  { label: 'New', value: 'NEW' },
+  { label: 'Renewal', value: 'RENEWAL' }
 ]
 
 export const cmsExclusivityStatusOptions: CmsFilterOption[] = [
-  { label: 'Eksklusif', value: 'Eksklusif' },
-  { label: 'Non-eksklusif', value: 'Non-eksklusif' },
-  { label: 'Project-based Exclusivity', value: 'Project-based Exclusivity' }
+  { label: 'Eksklusif', value: 'EXCLUSIVE' },
+  { label: 'Non-eksklusif', value: 'NON_EXCLUSIVE' },
+  { label: 'Project-based Exclusivity', value: 'PROJECT_BASED_EXCLUSIVITY' }
 ]
 
 export const cmsYesNoOptions: CmsFilterOption[] = [
-  { label: 'Yes', value: 'yes' },
-  { label: 'No', value: 'no' }
+  { label: 'Yes', value: 'Yes' },
+  { label: 'No', value: 'No' }
 ]
 
 export const cmsContractLeadOptions: CmsFilterOption[] = [
-  { label: 'Partner', value: 'Partner' },
-  { label: 'Bangunindo', value: 'Bangunindo' }
+  { label: 'Partner', value: 'PARTNER' },
+  { label: 'Bangunindo', value: 'BANGUNINDO' }
 ]
 
 export const showBusinessDescription = (partnerType: string) =>
@@ -62,8 +59,7 @@ export const showProductDescription = (partnerType: string) =>
 export const showCoreSolutionCategory = (partnerType: string) =>
   partnerType === 'Technology Partner' || partnerType === 'Implementation Partner'
 
-export const showPartnerLabel = (partnerType: string) =>
-  partnerType === 'Technology Partner'
+export const showPartnerLabel = (partnerType: string) => partnerType === 'Technology Partner'
 
 export const showSecondaryContact = (partnerType: string) =>
   partnerType !== 'Technology Distributor'

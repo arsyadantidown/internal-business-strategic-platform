@@ -16,6 +16,8 @@ import { isCmsScheduleDue } from '../../utils/cmsFormat'
 import { useCmsAuditTrail } from '../../composables/useCmsAuditTrail'
 import { usePortfolioStore } from '~/modules/portofolio/stores/portofolio.store'
 import type { ProjectItem } from '~/modules/portofolio/types/types'
+import { useCmsPartnershipStore } from '../../stores/cms-partnership.store'
+import type { PartnershipListItem } from '../../types/cms-partnership.types'
 
 const STORAGE_KEY = 'ibsp:cms-content:v3'
 const SCHEDULE_INTERVAL_MS = 60_000
@@ -71,11 +73,48 @@ const mapProjectToCmsPortfolio = (project: ProjectItem): CmsPortfolioContent => 
   }
 }
 
+const mapPartnershipToCmsContent = (item: PartnershipListItem): CmsPartnershipContent => {
+  return {
+    id: item.id,
+    kind: 'partnership',
+    title: item.company_brand,
+    summary: item.company_legal_name,
+    status: 'Published',
+    author: item.updated_by || item.created_by || '-',
+    featured: false,
+    publishedAt: null,
+    scheduledAt: null,
+    createdAt: item.created_at || '',
+    updatedAt: item.updated_at || item.created_at || '',
+    category: 'Technology Partner',
+    partnerType: item.partner_type as any,
+    industry: '-',
+    location: [item.city, item.country].filter(Boolean).join(', ') || '-',
+    website: '',
+    expertise: [],
+    solutions: [],
+    overview: '',
+    collaborationScope: '',
+    benefits: [],
+    logo: '',
+    relatedPortfolio: [],
+    visibility: 'Internal',
+    companyBrand: item.company_brand,
+    companyLegalName: item.company_legal_name,
+    city: item.city || '-',
+    country: item.country || '-',
+    registerStatus: item.register_status,
+    activeStatus: item.is_active ? 'Active' : 'Inactive',
+    completionStatus: item.completion_status?.status === 'COMPLETE' ? 'Completed' : 'Incomplete'
+  }
+}
+
 export function useCmsContent(initialKind: CmsContentKind = 'portfolio') {
   const portfolioStore = usePortfolioStore()
+  const partnershipStore = useCmsPartnershipStore()
   const activeKind = ref<CmsContentKind>(initialKind)
   const portfolioContents = ref<CmsPortfolioContent[]>([])
-  const partnershipContents = ref<CmsPartnershipContent[]>(clonePartnershipContents())
+  const partnershipContents = ref<CmsPartnershipContent[]>([])
   const { activities, addActivity } = useCmsAuditTrail()
   const filters = ref<CmsFilters>(createCmsFilters())
   const currentPage = ref(1)
@@ -108,6 +147,24 @@ export function useCmsContent(initialKind: CmsContentKind = 'portfolio') {
     })
   }
 
+  const mapCompletionStatusParam = (status: string): 'COMPLETE' | 'INCOMPLETE' | undefined => {
+    if (status === 'Completed') return 'COMPLETE'
+    if (status === 'Incomplete') return 'INCOMPLETE'
+    return undefined
+  }
+
+  const loadPartnershipData = async () => {
+    const includeInactive = filters.value.activeStatus !== 'Active'
+
+    await partnershipStore.fetchPartnerships({
+      page: currentPage.value,
+      page_size: pageSize.value,
+      search: filters.value.search.trim() || undefined,
+      include_inactive: includeInactive,
+      completion_status: mapCompletionStatusParam(filters.value.completionStatus)
+    })
+    partnershipContents.value = partnershipStore.partnerships.map(mapPartnershipToCmsContent)
+  }
   // Sinkronisasi data dari portfolioStore ke local portfolioContents
   watch(
     () => portfolioStore.projects,
@@ -117,6 +174,15 @@ export function useCmsContent(initialKind: CmsContentKind = 'portfolio') {
       } else {
         portfolioContents.value = []
       }
+    },
+    { immediate: true }
+  )
+
+  // Sinkronisasi data dari partnershipStore ke local partnershipContents
+  watch(
+    () => partnershipStore.partnerships,
+    (items) => {
+      partnershipContents.value = items ? items.map(mapPartnershipToCmsContent) : []
     },
     { immediate: true }
   )
@@ -178,6 +244,10 @@ export function useCmsContent(initialKind: CmsContentKind = 'portfolio') {
   })
 
   const filteredContents = computed(() => {
+    if (activeKind.value === 'partnership') {
+      return partnershipContents.value
+    }
+
     const keyword = filters.value.search.trim().toLowerCase()
 
     return contents.value
@@ -194,31 +264,48 @@ export function useCmsContent(initialKind: CmsContentKind = 'portfolio') {
                 content.serviceType
               ]
             : [
-                content.title,
-                content.summary,
-                content.website,
-                content.industry,
-                content.location,
-                content.category,
-                content.partnerType
+                content.companyBrand,
+                content.companyLegalName,
+                content.partnerType,
+                content.city,
+                content.country,
+                content.registerStatus
               ]
 
         const matchesSearch =
           !keyword || searchable.some((value) => (value || '').toLowerCase().includes(keyword))
 
-        const matchesStatus = !filters.value.status || content.status === filters.value.status
-        return matchesSearch && matchesStatus
+        if (content.kind === 'portfolio') {
+          const matchesStatus = !filters.value.status || content.status === filters.value.status
+          return matchesSearch && matchesStatus
+        }
+
+        const matchesActiveStatus =
+          !filters.value.activeStatus || content.activeStatus === filters.value.activeStatus
+        const matchesCompletionStatus =
+          !filters.value.completionStatus ||
+          content.completionStatus === filters.value.completionStatus
+        return matchesSearch && matchesActiveStatus && matchesCompletionStatus
       })
       .sort((first, second) => second.updatedAt.localeCompare(first.updatedAt))
   })
 
-  const totalResults = computed(() => filteredContents.value.length)
+  const totalResults = computed(() =>
+    activeKind.value === 'partnership'
+      ? partnershipStore.partnershipPagination.total
+      : filteredContents.value.length
+  )
 
   const totalPages = computed(() =>
-    Math.max(1, Math.ceil(filteredContents.value.length / pageSize.value))
+    activeKind.value === 'partnership'
+      ? Math.max(1, partnershipStore.partnershipPagination.total_pages)
+      : Math.max(1, Math.ceil(filteredContents.value.length / pageSize.value))
   )
 
   const paginatedContents = computed(() => {
+    if (activeKind.value === 'partnership') {
+      return partnershipContents.value
+    }
     const start = (currentPage.value - 1) * pageSize.value
     return filteredContents.value.slice(start, start + pageSize.value)
   })
@@ -387,7 +474,7 @@ export function useCmsContent(initialKind: CmsContentKind = 'portfolio') {
     addActivity({ kind, type, contentTitle: title, detail })
   }
 
-  const deleteContent = (kind: CmsContentKind, id: string): CmsContent | null => {
+  const deleteContent = async (kind: CmsContentKind, id: string): Promise<CmsContent | null> => {
     if (kind === 'portfolio') {
       const target = portfolioContents.value.find((content) => content.id === id)
       if (!target) return null
@@ -405,6 +492,7 @@ export function useCmsContent(initialKind: CmsContentKind = 'portfolio') {
     const target = partnershipContents.value.find((content) => content.id === id)
     if (!target) return null
 
+    await partnershipStore.deletePartnership(id)
     partnershipContents.value = partnershipContents.value.filter((content) => content.id !== id)
     addActivity({
       kind: 'partnership',
@@ -421,16 +509,23 @@ export function useCmsContent(initialKind: CmsContentKind = 'portfolio') {
 
   const resetFilters = () => {
     filters.value = createCmsFilters()
-    loadPortfolioData()
+    currentPage.value = 1
+    if (activeKind.value === 'portfolio') {
+      loadPortfolioData()
+    } else {
+      loadPartnershipData()
+    }
   }
 
   const setPage = (page: number) => {
     currentPage.value = Math.min(Math.max(1, page), totalPages.value)
+    if (activeKind.value === 'partnership') loadPartnershipData()
   }
 
   const setPageSize = (size: number) => {
     pageSize.value = size
     currentPage.value = 1
+    if (activeKind.value === 'partnership') loadPartnershipData()
   }
 
   watch(
@@ -441,36 +536,54 @@ export function useCmsContent(initialKind: CmsContentKind = 'portfolio') {
     { deep: true }
   )
 
-  // Watcher filters: debounce untuk search, dan trigger loadPortfolioData saat filter dropdown berubah
+  watch(activeKind, (kind) => {
+    if (kind === 'portfolio') {
+      loadPortfolioData()
+    } else {
+      loadPartnershipData()
+    }
+  })
+  // Watcher search dengan debounce untuk portfolio & partnership
   let searchDebounceTimer: ReturnType<typeof setTimeout> | undefined
   watch(
     () => filters.value.search,
     () => {
-      if (activeKind.value === 'portfolio') {
-        if (searchDebounceTimer) clearTimeout(searchDebounceTimer)
-        searchDebounceTimer = setTimeout(() => {
+      if (searchDebounceTimer) clearTimeout(searchDebounceTimer)
+      searchDebounceTimer = setTimeout(() => {
+        currentPage.value = 1
+        if (activeKind.value === 'portfolio') {
           loadPortfolioData()
-        }, 400)
-      }
+        } else {
+          loadPartnershipData()
+        }
+      }, 400)
     }
   )
 
+  // Watcher filter dropdown partnership (include_inactive & completion_status)
+  watch([() => filters.value.activeStatus, () => filters.value.completionStatus], () => {
+    if (activeKind.value === 'partnership') {
+      currentPage.value = 1
+      loadPartnershipData()
+    }
+  })
+
   // Watcher untuk semua dropdown filters non-search
   watch(
-    () => [
-      filters.value.isFeatured,
-      filters.value.industryId,
-      filters.value.projectStatusId,
-      filters.value.year,
-      filters.value.companySizeId,
-      filters.value.customerName,
-      filters.value.customerLocation,
-      filters.value.legalStructureId,
-      filters.value.businessUnitId,
-      filters.value.customerTypeId,
-      filters.value.frontendStackId,
-      filters.value.backendStackId,
-      filters.value.databaseId
+    [
+      () => filters.value.isFeatured,
+      () => filters.value.industryId,
+      () => filters.value.projectStatusId,
+      () => filters.value.year,
+      () => filters.value.companySizeId,
+      () => filters.value.customerName,
+      () => filters.value.customerLocation,
+      () => filters.value.legalStructureId,
+      () => filters.value.businessUnitId,
+      () => filters.value.customerTypeId,
+      () => filters.value.frontendStackId,
+      () => filters.value.backendStackId,
+      () => filters.value.databaseId
     ],
     () => {
       if (activeKind.value === 'portfolio') {
@@ -539,30 +652,16 @@ export function useCmsContent(initialKind: CmsContentKind = 'portfolio') {
   }
 
   onMounted(() => {
-    // Ambil data project nyata dari backend
-    loadPortfolioData()
-
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY)
-      if (raw) {
-        const parsed = JSON.parse(raw) as {
-          partnershipContents?: CmsPartnershipContent[]
-        }
-        if (Array.isArray(parsed.partnershipContents)) {
-          partnershipContents.value = parsed.partnershipContents.map(normalizeContent)
-        }
-      }
-    } catch {
-      // Keep seeded data
-    } finally {
-      isHydrated.value = true
-      applyDueSchedules()
-      scheduleTimer = setInterval(applyDueSchedules, SCHEDULE_INTERVAL_MS)
+    if (activeKind.value === 'portfolio') {
+      loadPortfolioData()
+    } else {
+      loadPartnershipData()
     }
   })
 
   onUnmounted(() => {
     if (scheduleTimer) clearInterval(scheduleTimer)
+    if (searchDebounceTimer) clearTimeout(searchDebounceTimer)
   })
 
   return {
@@ -582,7 +681,11 @@ export function useCmsContent(initialKind: CmsContentKind = 'portfolio') {
     totalPages,
     startItem,
     endItem,
-    isLoading: computed(() => portfolioStore.isLoading),
+    isLoading: computed(() =>
+      activeKind.value === 'portfolio'
+        ? portfolioStore.isLoading
+        : partnershipStore.isLoadingPartnerships
+    ),
     createContent,
     updateContent,
     deleteContent,

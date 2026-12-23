@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useToast } from '#imports'
+import { useCmsPartnershipStore } from '../../stores/cms-partnership.store'
+import type { PartnershipExportParams } from '../../types/cms-partnership.types'
 import { ref, computed, onMounted } from 'vue'
 import type { CmsContentKind, CmsFilters } from '../../types/cms.types'
 import { cmsStatusOptions } from '../../data/cms.data'
@@ -23,6 +26,38 @@ const emit = defineEmits<{
 const masterDataStore = useMasterDataStore()
 const isMoreFiltersOpen = ref(false)
 
+const toast = useToast()
+const partnershipStore = useCmsPartnershipStore()
+
+const handleExportPartnership = async () => {
+  const completionMap: Record<string, PartnershipExportParams['completion_status']> = {
+    Completed: 'COMPLETE',
+    Incomplete: 'INCOMPLETE'
+  }
+
+  const params: PartnershipExportParams = {
+    search: props.filters.search.trim() || undefined,
+    include_inactive: props.filters.activeStatus !== 'Active',
+    completion_status: completionMap[props.filters.completionStatus] || undefined
+  }
+
+  try {
+    await partnershipStore.exportPartnerships(params)
+    toast.add({
+      title: 'Export berhasil',
+      description: 'File Excel partnership berhasil diunduh.',
+      color: 'success'
+    })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Gagal mengekspor data partnership.'
+    toast.add({
+      title: 'Export gagal',
+      description: message,
+      color: 'error'
+    })
+  }
+}
+
 onMounted(() => {
   if (props.kind === 'portfolio') {
     masterDataStore.fetchAllMasterData()
@@ -31,7 +66,9 @@ onMounted(() => {
 
 const hasActiveFilters = computed(() => {
   if (props.kind !== 'portfolio') {
-    return Boolean(props.filters.search || props.filters.status)
+    return Boolean(
+      props.filters.search || props.filters.activeStatus || props.filters.completionStatus
+    )
   }
   return Boolean(
     props.filters.search ||
@@ -65,7 +102,11 @@ const searchPlaceholder = computed(() =>
 const updateFilter = (key: keyof CmsFilters, value: any) => {
   emit('update:filters', { ...props.filters, [key]: value })
 }
+const isIncludeInactive = computed(() => props.filters.activeStatus !== 'Active')
 
+const toggleIncludeInactive = () => {
+  updateFilter('activeStatus', isIncludeInactive.value ? 'Active' : '')
+}
 // Helpers for options
 const withAll = (label: string, options: PortfolioOption[]): PortfolioOption[] => [
   { label, value: '' },
@@ -73,22 +114,32 @@ const withAll = (label: string, options: PortfolioOption[]): PortfolioOption[] =
 ]
 
 const industryOptions = computed(() => withAll('All Industries', masterDataStore.industryOptions))
-const projectStatusOptions = computed(() => withAll('All Project Statuses', masterDataStore.projectStatusOptions))
-const companySizeOptions = computed(() => withAll('All Company Sizes', masterDataStore.companySizeOptions))
-const legalStructureOptions = computed(() => withAll('All Legal Structures', masterDataStore.legalStructureOptions))
-const businessUnitOptions = computed(() => withAll('All Business Units', masterDataStore.businessUnitOptions))
-const customerTypeOptions = computed(() => withAll('All Customer Types', masterDataStore.customerTypeOptions))
-const frontendStackOptions = computed(() => withAll('All Frontend Stacks', masterDataStore.frontendStackOptions))
-const backendStackOptions = computed(() => withAll('All Backend Stacks', masterDataStore.backendStackOptions))
+const projectStatusOptions = computed(() =>
+  withAll('All Project Statuses', masterDataStore.projectStatusOptions)
+)
+const companySizeOptions = computed(() =>
+  withAll('All Company Sizes', masterDataStore.companySizeOptions)
+)
+const legalStructureOptions = computed(() =>
+  withAll('All Legal Structures', masterDataStore.legalStructureOptions)
+)
+const businessUnitOptions = computed(() =>
+  withAll('All Business Units', masterDataStore.businessUnitOptions)
+)
+const customerTypeOptions = computed(() =>
+  withAll('All Customer Types', masterDataStore.customerTypeOptions)
+)
+const frontendStackOptions = computed(() =>
+  withAll('All Frontend Stacks', masterDataStore.frontendStackOptions)
+)
+const backendStackOptions = computed(() =>
+  withAll('All Backend Stacks', masterDataStore.backendStackOptions)
+)
 const databaseOptions = computed(() => withAll('All Databases', masterDataStore.databaseOptions))
 
 // Placeholder options for Customer Name and Location (UI only for now)
-const customerNameOptions = [
-  { label: 'All Customer Names', value: '' }
-]
-const customerLocationOptions = [
-  { label: 'All Customer Locations', value: '' }
-]
+const customerNameOptions = [{ label: 'All Customer Names', value: '' }]
+const customerLocationOptions = [{ label: 'All Customer Locations', value: '' }]
 
 const selectClass =
   'h-9.5 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition-colors focus:border-blue-500 focus:outline-none cursor-pointer'
@@ -112,7 +163,9 @@ const selectClass =
     <template v-if="kind === 'partnership'">
       <div class="flex flex-wrap items-center gap-2">
         <div class="relative w-full sm:w-64">
-          <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-2.5 text-slate-400">
+          <div
+            class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-2.5 text-slate-400"
+          >
             <UIcon name="i-lucide-search" class="h-3.5 w-3.5" />
           </div>
           <input
@@ -121,7 +174,7 @@ const selectClass =
             :placeholder="searchPlaceholder"
             class="h-8.5 w-full rounded-lg border border-slate-200 bg-white py-1 pr-8 pl-8 text-xs text-slate-800 placeholder-slate-400 transition-colors focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
             @input="updateFilter('search', ($event.target as HTMLInputElement).value)"
-          >
+          />
           <button
             v-if="filters.search"
             type="button"
@@ -133,20 +186,41 @@ const selectClass =
           </button>
         </div>
 
-        <select
-          :value="filters.status"
-          class="h-8.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 shadow-2xs focus:border-blue-500 focus:outline-none cursor-pointer"
-          aria-label="Filter by status"
-          @change="updateFilter('status', ($event.target as HTMLSelectElement).value)"
+        <!-- Toggle Include Inactive -->
+        <button
+          type="button"
+          role="switch"
+          :aria-checked="isIncludeInactive"
+          class="inline-flex h-8.5 items-center gap-2 rounded-lg border px-2.5 text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+          :class="
+            isIncludeInactive
+              ? 'border-blue-200 bg-blue-50/70 text-blue-700'
+              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+          "
+          @click="toggleIncludeInactive"
         >
-          <option value="">All statuses</option>
-          <option
-            v-for="option in cmsStatusOptions"
-            :key="option.value"
-            :value="option.value"
+          <span class="whitespace-nowrap">Include Inactive</span>
+          <span
+            class="relative inline-flex h-4.5 w-8 shrink-0 items-center rounded-full transition-colors duration-200"
+            :class="isIncludeInactive ? 'bg-blue-600' : 'bg-slate-300'"
           >
-            {{ option.label }}
-          </option>
+            <span
+              class="inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition-transform duration-200"
+              :class="isIncludeInactive ? 'translate-x-4' : 'translate-x-0.5'"
+            />
+          </span>
+        </button>
+
+        <!-- Filter Completion Status -->
+        <select
+          :value="filters.completionStatus"
+          class="h-8.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 shadow-2xs focus:border-blue-500 focus:outline-none cursor-pointer"
+          aria-label="Filter by completion status"
+          @change="updateFilter('completionStatus', ($event.target as HTMLSelectElement).value)"
+        >
+          <option value="">All completion statuses</option>
+          <option value="Completed">Completed</option>
+          <option value="Incomplete">Incomplete</option>
         </select>
 
         <button
@@ -158,6 +232,20 @@ const selectClass =
           <UIcon name="i-lucide-rotate-ccw" class="h-3.5 w-3.5" />
           <span>Reset</span>
         </button>
+        <!-- Export Excel Button (paling kanan) -->
+        <button
+          type="button"
+          class="ml-auto inline-flex h-8.5 items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-700 shadow-2xs transition-colors hover:bg-emerald-100 hover:border-emerald-300 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+          :disabled="partnershipStore.isExporting"
+          @click="handleExportPartnership"
+        >
+          <UIcon
+            :name="partnershipStore.isExporting ? 'i-lucide-loader-2' : 'i-lucide-file-spreadsheet'"
+            class="h-3.5 w-3.5"
+            :class="partnershipStore.isExporting ? 'animate-spin' : ''"
+          />
+          <span>{{ partnershipStore.isExporting ? 'Exporting...' : 'Export Excel' }}</span>
+        </button>
       </div>
     </template>
 
@@ -167,7 +255,9 @@ const selectClass =
       <div class="flex flex-wrap items-center gap-3">
         <!-- Search bar -->
         <div class="relative min-w-[240px] flex-1">
-          <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+          <div
+            class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400"
+          >
             <UIcon name="i-lucide-search" class="h-4 w-4" />
           </div>
           <input
@@ -176,7 +266,7 @@ const selectClass =
             :placeholder="searchPlaceholder"
             class="w-full rounded-lg border border-slate-200 bg-white py-2 pr-4 pl-9 text-xs text-slate-800 placeholder-slate-400 transition-colors focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
             @input="updateFilter('search', ($event.target as HTMLInputElement).value)"
-          >
+          />
           <button
             v-if="filters.search"
             type="button"
@@ -199,13 +289,19 @@ const selectClass =
         </button>
 
         <!-- Featured Only Toggle Pill -->
-        <div class="inline-flex h-9.5 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 shadow-2xs">
+        <div
+          class="inline-flex h-9.5 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 shadow-2xs"
+        >
           <span class="text-xs font-semibold text-slate-700 whitespace-nowrap">Featured Only</span>
           <div class="inline-flex rounded-md bg-slate-100 p-0.5 text-xs font-medium">
             <button
               type="button"
               class="rounded px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer"
-              :class="filters.isFeatured ? 'bg-white text-blue-600 shadow-xs' : 'text-slate-500 hover:text-slate-800'"
+              :class="
+                filters.isFeatured
+                  ? 'bg-white text-blue-600 shadow-xs'
+                  : 'text-slate-500 hover:text-slate-800'
+              "
               @click="updateFilter('isFeatured', true)"
             >
               Yes
@@ -213,7 +309,11 @@ const selectClass =
             <button
               type="button"
               class="rounded px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer"
-              :class="!filters.isFeatured ? 'bg-white text-blue-600 shadow-xs' : 'text-slate-500 hover:text-slate-800'"
+              :class="
+                !filters.isFeatured
+                  ? 'bg-white text-blue-600 shadow-xs'
+                  : 'text-slate-500 hover:text-slate-800'
+              "
               @click="updateFilter('isFeatured', false)"
             >
               No
@@ -232,11 +332,7 @@ const selectClass =
             aria-label="Filter by industry"
             @change="updateFilter('industryId', ($event.target as HTMLSelectElement).value)"
           >
-            <option
-              v-for="opt in industryOptions"
-              :key="opt.value"
-              :value="opt.value"
-            >
+            <option v-for="opt in industryOptions" :key="opt.value" :value="opt.value">
               {{ opt.label }}
             </option>
           </select>
@@ -250,11 +346,7 @@ const selectClass =
             aria-label="Filter by project status"
             @change="updateFilter('projectStatusId', ($event.target as HTMLSelectElement).value)"
           >
-            <option
-              v-for="opt in projectStatusOptions"
-              :key="opt.value"
-              :value="opt.value"
-            >
+            <option v-for="opt in projectStatusOptions" :key="opt.value" :value="opt.value">
               {{ opt.label }}
             </option>
           </select>
@@ -299,11 +391,7 @@ const selectClass =
               aria-label="Filter by company size"
               @change="updateFilter('companySizeId', ($event.target as HTMLSelectElement).value)"
             >
-              <option
-                v-for="opt in companySizeOptions"
-                :key="opt.value"
-                :value="opt.value"
-              >
+              <option v-for="opt in companySizeOptions" :key="opt.value" :value="opt.value">
                 {{ opt.label }}
               </option>
             </select>
@@ -317,11 +405,7 @@ const selectClass =
               aria-label="Filter by customer name"
               @change="updateFilter('customerName', ($event.target as HTMLSelectElement).value)"
             >
-              <option
-                v-for="opt in customerNameOptions"
-                :key="opt.value"
-                :value="opt.value"
-              >
+              <option v-for="opt in customerNameOptions" :key="opt.value" :value="opt.value">
                 {{ opt.label }}
               </option>
             </select>
@@ -335,11 +419,7 @@ const selectClass =
               aria-label="Filter by customer location"
               @change="updateFilter('customerLocation', ($event.target as HTMLSelectElement).value)"
             >
-              <option
-                v-for="opt in customerLocationOptions"
-                :key="opt.value"
-                :value="opt.value"
-              >
+              <option v-for="opt in customerLocationOptions" :key="opt.value" :value="opt.value">
                 {{ opt.label }}
               </option>
             </select>
@@ -353,11 +433,7 @@ const selectClass =
               aria-label="Filter by legal structure"
               @change="updateFilter('legalStructureId', ($event.target as HTMLSelectElement).value)"
             >
-              <option
-                v-for="opt in legalStructureOptions"
-                :key="opt.value"
-                :value="opt.value"
-              >
+              <option v-for="opt in legalStructureOptions" :key="opt.value" :value="opt.value">
                 {{ opt.label }}
               </option>
             </select>
@@ -374,11 +450,7 @@ const selectClass =
               aria-label="Filter by business unit"
               @change="updateFilter('businessUnitId', ($event.target as HTMLSelectElement).value)"
             >
-              <option
-                v-for="opt in businessUnitOptions"
-                :key="opt.value"
-                :value="opt.value"
-              >
+              <option v-for="opt in businessUnitOptions" :key="opt.value" :value="opt.value">
                 {{ opt.label }}
               </option>
             </select>
@@ -392,11 +464,7 @@ const selectClass =
               aria-label="Filter by customer type"
               @change="updateFilter('customerTypeId', ($event.target as HTMLSelectElement).value)"
             >
-              <option
-                v-for="opt in customerTypeOptions"
-                :key="opt.value"
-                :value="opt.value"
-              >
+              <option v-for="opt in customerTypeOptions" :key="opt.value" :value="opt.value">
                 {{ opt.label }}
               </option>
             </select>
@@ -410,11 +478,7 @@ const selectClass =
               aria-label="Filter by frontend stack"
               @change="updateFilter('frontendStackId', ($event.target as HTMLSelectElement).value)"
             >
-              <option
-                v-for="opt in frontendStackOptions"
-                :key="opt.value"
-                :value="opt.value"
-              >
+              <option v-for="opt in frontendStackOptions" :key="opt.value" :value="opt.value">
                 {{ opt.label }}
               </option>
             </select>
@@ -428,11 +492,7 @@ const selectClass =
               aria-label="Filter by backend stack"
               @change="updateFilter('backendStackId', ($event.target as HTMLSelectElement).value)"
             >
-              <option
-                v-for="opt in backendStackOptions"
-                :key="opt.value"
-                :value="opt.value"
-              >
+              <option v-for="opt in backendStackOptions" :key="opt.value" :value="opt.value">
                 {{ opt.label }}
               </option>
             </select>
@@ -449,11 +509,7 @@ const selectClass =
               aria-label="Filter by database"
               @change="updateFilter('databaseId', ($event.target as HTMLSelectElement).value)"
             >
-              <option
-                v-for="opt in databaseOptions"
-                :key="opt.value"
-                :value="opt.value"
-              >
+              <option v-for="opt in databaseOptions" :key="opt.value" :value="opt.value">
                 {{ opt.label }}
               </option>
             </select>
