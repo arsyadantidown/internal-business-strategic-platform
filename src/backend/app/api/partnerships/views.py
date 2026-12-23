@@ -91,6 +91,13 @@ async def create_partnership(
             "partner_id": str(data.partner_id),
             "company_brand": data.company_brand,
             "company_legal_name": data.company_legal_name,
+            "documents": [
+                {
+                    "id": str(document.id),
+                    "document_type": document.document_type,
+                }
+                for document in data.documents
+            ],
         },
     )
 
@@ -190,7 +197,6 @@ async def upload_document_file(
         message="File Document berhasil diunggah.",
         data=data,
     )
-
 
 @router.get("/{partnership_id}/documents/{document_id}/download")
 async def download_document_file(

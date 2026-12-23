@@ -86,6 +86,7 @@ class PartnershipDocumentInput(StrictModel):
     file_url: _optional(1000) = None
     notes: _optional() = None
 
+
 class PartnershipResourcesInput(StrictModel):
     folder_link: _optional(1000) = None
     notes: _optional() = None
@@ -131,7 +132,6 @@ class PartnershipCreateRequest(StrictModel):
         max_length=100,
     )
 
-
 class PartnershipUpdateRequest(StrictModel):
     partner_type_id: UUID | None = None
     is_active: bool | None = None
@@ -166,7 +166,6 @@ class PartnershipUpdateRequest(StrictModel):
         default=None,
         max_length=100,
     )
-
 
 class PartnerCategoryResponse(ResponseModel):
     id: UUID
@@ -214,6 +213,11 @@ class PartnershipDocumentResponse(ResponseModel):
     file_size: int | None = None
     notes: str | None = None
     uploaded_at: datetime
+
+class PartnershipCreateResponse(ResponseModel):
+    id: UUID
+    partner_id: UUID
+    documents: list[PartnershipDocumentResponse]
 
 class PartnershipContractResponse(ResponseModel):
     periods: list[ContractPeriodResponse]
