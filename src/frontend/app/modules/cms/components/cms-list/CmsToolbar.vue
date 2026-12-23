@@ -102,7 +102,11 @@ const searchPlaceholder = computed(() =>
 const updateFilter = (key: keyof CmsFilters, value: any) => {
   emit('update:filters', { ...props.filters, [key]: value })
 }
+const isIncludeInactive = computed(() => props.filters.activeStatus !== 'Active')
 
+const toggleIncludeInactive = () => {
+  updateFilter('activeStatus', isIncludeInactive.value ? 'Active' : '')
+}
 // Helpers for options
 const withAll = (label: string, options: PortfolioOption[]): PortfolioOption[] => [
   { label, value: '' },
@@ -182,17 +186,30 @@ const selectClass =
           </button>
         </div>
 
-        <!-- Filter Active Status -->
-        <select
-          :value="filters.activeStatus"
-          class="h-8.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 shadow-2xs focus:border-blue-500 focus:outline-none cursor-pointer"
-          aria-label="Filter by active status"
-          @change="updateFilter('activeStatus', ($event.target as HTMLSelectElement).value)"
+        <!-- Toggle Include Inactive -->
+        <button
+          type="button"
+          role="switch"
+          :aria-checked="isIncludeInactive"
+          class="inline-flex h-8.5 items-center gap-2 rounded-lg border px-2.5 text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+          :class="
+            isIncludeInactive
+              ? 'border-blue-200 bg-blue-50/70 text-blue-700'
+              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+          "
+          @click="toggleIncludeInactive"
         >
-          <option value="">All active statuses</option>
-          <option value="Active">Active</option>
-          <option value="Inactive">Inactive</option>
-        </select>
+          <span class="whitespace-nowrap">Include Inactive</span>
+          <span
+            class="relative inline-flex h-4.5 w-8 shrink-0 items-center rounded-full transition-colors duration-200"
+            :class="isIncludeInactive ? 'bg-blue-600' : 'bg-slate-300'"
+          >
+            <span
+              class="inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition-transform duration-200"
+              :class="isIncludeInactive ? 'translate-x-4' : 'translate-x-0.5'"
+            />
+          </span>
+        </button>
 
         <!-- Filter Completion Status -->
         <select

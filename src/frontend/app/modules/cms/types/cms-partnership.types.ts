@@ -109,6 +109,8 @@ export interface PartnershipListParams {
   page?: number
   page_size?: number
   search?: string
+  include_inactive?: boolean
+  completion_status?: 'COMPLETE' | 'INCOMPLETE'
 }
 
 export interface PartnershipListItem {
