@@ -8,6 +8,7 @@ import portoCard from '~/assets/porto-card.png'
 import partnerCard from '~/assets/partner-card.png'
 import collabCard from '~/assets/collab-card.png'
 import reportCard from '~/assets/report-card.png'
+import ibspLogo from '~/assets/logo/IBSP_logo_no_border_transparent.png'
 
 import { useAuthStore } from '~/modules/auth/stores/auth.store'
 import { useRoleStore } from '~/modules/roles/stores/role.store'
@@ -275,14 +276,12 @@ onUnmounted(() => {
       :style="isScrolled ? { backgroundColor: 'rgba(7, 19, 48, 0.92)' } : {}"
     >
       <div class="mx-auto flex h-full max-w-[1140px] items-center justify-between px-6 text-white">
-        <!-- Logo B Company -->
-        <div class="flex items-center gap-3 cursor-pointer" @click="scrollToSection('home')">
-          <div
-            class="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 font-extrabold text-white text-base shadow-md ring-1 ring-white/20"
-          >
-            B
-          </div>
-          <span class="text-lg font-bold tracking-tight text-white">IBSP</span>
+        <!-- Logo IBSP -->
+        <div
+          class="flex h-9 w-28 cursor-pointer items-center justify-center overflow-hidden"
+          @click="scrollToSection('home')"
+        >
+          <img :src="ibspLogo" alt="IBSP Logo" class="h-full w-full scale-[2.6] object-cover" />
         </div>
 
         <!-- Navigation Links Tengah -->
@@ -849,13 +848,8 @@ onUnmounted(() => {
       <div class="mx-auto max-w-[1140px] grid grid-cols-1 md:grid-cols-12 gap-10">
         <!-- Brand Info -->
         <div class="md:col-span-5 space-y-3.5">
-          <div class="flex items-center gap-3">
-            <div
-              class="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 font-extrabold text-white text-base shadow-md ring-1 ring-white/20"
-            >
-              B
-            </div>
-            <span class="text-lg font-bold tracking-tight text-white">IBSP</span>
+          <div class="flex h-9 w-28 items-center justify-center overflow-hidden">
+            <img :src="ibspLogo" alt="IBSP Logo" class="h-full w-full scale-[2.6] object-cover" />
           </div>
           <p class="text-xs text-slate-400 max-w-sm leading-relaxed">
             Internal Portfolio &amp; Partnership Management Platform.<br />
