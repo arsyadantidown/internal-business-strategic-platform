@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watchEffect } from 'vue'
 import { useRbac } from '~/composables/useRbac'
+import ibspLogo from '~/assets/logo/IBSP_logo_no_border_transparent.png'
 
 interface SubMenuItem {
   label: string
@@ -196,13 +197,10 @@ watchEffect(() => {
     class="flex h-screen w-64 shrink-0 flex-col border-r border-slate-800 bg-[#0B132B] text-slate-300 select-none"
   >
     <!-- Header / Brand Logo -->
-    <div class="flex h-16 items-center gap-3 px-6 border-b border-slate-800/80">
-      <div
-        class="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600 text-white shadow-lg shadow-blue-500/30"
-      >
-        <UIcon name="i-lucide-box" class="h-5 w-5" />
+    <div class="flex h-16 items-center border-b border-slate-800/80 px-6">
+      <div class="flex h-9 w-28 items-center justify-center overflow-hidden">
+        <img :src="ibspLogo" alt="IBSP Logo" class="h-full w-full scale-[2.6] object-cover" />
       </div>
-      <span class="text-base font-semibold text-white tracking-wide">IBSP</span>
     </div>
 
     <!-- Navigation List (Scrollable Area) -->
