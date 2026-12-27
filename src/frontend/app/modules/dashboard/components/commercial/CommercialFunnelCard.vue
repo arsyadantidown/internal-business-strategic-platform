@@ -23,22 +23,22 @@ const orderedFunnel = computed(() => {
     const styleMap: Record<string, { label: string; badgeClass: string; barClass: string }> = {
       ON_GOING: {
         label: 'On Going',
-        badgeClass: 'bg-blue-600 text-white',
+        badgeClass: count > 0 ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700',
         barClass: 'bg-blue-600'
       },
       CLOSED: {
         label: 'Closed Won',
-        badgeClass: 'bg-emerald-500 text-white',
+        badgeClass: count > 0 ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-700',
         barClass: 'bg-emerald-500'
       },
       ON_PROPOSAL: {
         label: 'On Proposal',
-        badgeClass: 'bg-slate-100 text-slate-700',
+        badgeClass: count > 0 ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-700',
         barClass: 'bg-amber-500'
       },
       CANCELED: {
         label: 'Canceled',
-        badgeClass: 'bg-slate-100 text-slate-700',
+        badgeClass: count > 0 ? 'bg-rose-500 text-white' : 'bg-slate-100 text-slate-700',
         barClass: 'bg-rose-400'
       }
     }
