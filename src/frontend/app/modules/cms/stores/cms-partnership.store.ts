@@ -9,7 +9,8 @@ import type {
   PartnershipPagination,
   PartnershipDetailData,
   PartnershipUpdatePayload,
-  PartnershipExportParams
+  PartnershipExportParams,
+  PartnershipKpiData
 } from '../types/cms-partnership.types'
 
 export const useCmsPartnershipStore = defineStore('cms-partnership', () => {
@@ -26,6 +27,23 @@ export const useCmsPartnershipStore = defineStore('cms-partnership', () => {
   const uploadingDocumentId = ref<string | null>(null)
   const downloadingDocumentId = ref<string | null>(null)
   const isExporting = ref(false)
+  const kpi = ref<PartnershipKpiData>({
+    total_partnerships: 0,
+    active_partnerships: 0,
+    inactive_partnerships: 0,
+    completed_partnerships: 0,
+    incomplete_partnerships: 0
+  })
+  const isLoadingKpi = ref(false)
+
+  const fetchKpi = async () => {
+    isLoadingKpi.value = true
+    try {
+      kpi.value = await cmsPartnershipApi.getKpi()
+    } finally {
+      isLoadingKpi.value = false
+    }
+  }
 
   const exportPartnerships = async (params?: PartnershipExportParams) => {
     isExporting.value = true
@@ -225,6 +243,9 @@ export const useCmsPartnershipStore = defineStore('cms-partnership', () => {
     downloadingDocumentId,
     downloadDocumentFile,
     isExporting,
-    exportPartnerships
+    exportPartnerships,
+    kpi,
+    isLoadingKpi,
+    fetchKpi
   }
 })

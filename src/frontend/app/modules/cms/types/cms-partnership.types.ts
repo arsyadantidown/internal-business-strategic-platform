@@ -4,6 +4,20 @@ export interface PartnershipTypeItem {
   name: string
   description: string | null
 }
+export interface PartnershipKpiData {
+  total_partnerships: number
+  active_partnerships: number
+  inactive_partnerships: number
+  completed_partnerships: number
+  incomplete_partnerships: number
+}
+
+export interface PartnershipKpiResponse {
+  success: boolean
+  message: string
+  data: PartnershipKpiData
+  meta?: unknown | null
+}
 
 export interface PartnershipCategoryItem {
   id: string
