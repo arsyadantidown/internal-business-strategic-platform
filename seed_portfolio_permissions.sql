@@ -13,7 +13,8 @@ VALUES
     (gen_random_uuid(), 'partnership.view', 'View Partnership',
      'Melihat daftar dan detail partnership.'),
     (gen_random_uuid(), 'partnership.manage', 'Manage Partnership',
-     'Menambah, mengubah, dan menghapus data partnership.')
+     'Menambah, mengubah, dan menghapus data partnership.'),
+    (gen_random_uuid(), 'activity.view', 'View recent activity', 'Melihat riwayat aktivitas pengguna pada modul Portfolio dan Partnership.')
 ON CONFLICT (code) DO UPDATE SET
     name = EXCLUDED.name,
     description = EXCLUDED.description,
@@ -29,7 +30,8 @@ FROM (
         ('SUPER_ADMIN',                    'portfolio.manage'),
         ('ENGINEER_PROJECT_LEAD',          'portfolio.manage'),
         ('SUPER_ADMIN',                    'financial.view'),
-        ('COMMERCIAL_PARTNERSHIP_OFFICER', 'financial.view')
+        ('COMMERCIAL_PARTNERSHIP_OFFICER', 'financial.view'),
+        ('SUPER_ADMIN',                    'activity.view')
 ) AS mapping (role_code, permission_code)
 JOIN roles r ON r.code = mapping.role_code
 JOIN permissions p ON p.code = mapping.permission_code

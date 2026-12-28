@@ -297,8 +297,30 @@ class ProjectImportUseCase:
                     ) from exc
                 projects.append({"id": str(project.id), "project_code": project.project_code})
 
+            repository = ProjectRepository(self.db)
+
+            await repository.add_activity_log(
+                action="IMPORTED",
+                actor_id=created_by,
+                entity_id=None,
+                entity_name="Projects",
+                details={
+                    "total_records": len(projects),
+                    "success_count": len(projects),
+                    "failure_count": 0,
+                    "project_ids": [
+                        project["id"] for project in projects
+                    ],
+                },
+            )
+
             await self.db.commit()
-            return {"imported_count": len(projects), "projects": projects}
+
+            return {
+                "imported_count": len(projects),
+                "projects": projects,
+            }
+        
         except IntegrityError as exc:
             await self.db.rollback()
             raise HTTPException(

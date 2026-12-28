@@ -1,4 +1,5 @@
 from uuid import UUID
+from typing import Any
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,6 +15,9 @@ from app.models.product_model import Product
 from app.models.customer_model import Customer
 from app.models.partner_model import Partner
 from app.models.partner_category_model import PartnerCategory
+from app.models.activity_log_model import ActivityLog
+from app.models.user_model import User
+from app.models.role_model import Role
 
 class PartnershipRepository:
     def __init__(self, db: AsyncSession):
@@ -261,3 +265,42 @@ class PartnershipRepository:
 
     async def rollback(self):
         await self.db.rollback()
+
+    async def add_activity_log(
+        self,
+        *,
+        action: str,
+        actor_id: UUID,
+        entity_id: UUID | None,
+        entity_name: str,
+        details: dict[str, Any] | None = None,
+    ):
+        result = await self.db.execute(
+            select(User, Role)
+            .outerjoin(Role, User.role_id == Role.id)
+            .where(User.id == actor_id)
+        )
+
+        row = result.one_or_none()
+
+        if row is None:
+            raise ValueError("Actor untuk ActivityLog tidak ditemukan")
+
+        user, role = row
+
+        activity = ActivityLog(
+            action=action,
+            actor_id=user.id,
+            actor_name=user.full_name,
+            actor_role_id=user.role_id,
+            actor_role_name=role.name if role else None,
+            entity_type="PARTNERSHIP",
+            entity_id=entity_id,
+            entity_name=entity_name,
+            details=details,
+        )
+
+        self.db.add(activity)
+        await self.db.flush()
+
+        return activity

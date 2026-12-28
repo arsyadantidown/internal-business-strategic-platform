@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from uuid import UUID
+from typing import Any
 
 from sqlalchemy import asc, desc, func, or_, select, case
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,6 +14,9 @@ from app.models.project_partner_model import ProjectPartner
 from app.models.project_product_model import ProjectProduct
 from app.models.project_tech_stack_model import ProjectTechStack
 from app.models.project_status_model import ProjectStatus
+from app.models.activity_log_model import ActivityLog
+from app.models.user_model import User
+from app.models.role_model import Role
 
 
 def project_load_options():
@@ -310,3 +314,42 @@ class ProjectRepository:
             "featured_portfolio": row.featured_portfolio,
             "closed_portfolio": row.closed_portfolio,
         }
+
+    async def add_activity_log(
+        self,
+        *,
+        action: str,
+        actor_id: UUID,
+        entity_id: UUID | None,
+        entity_name: str,
+        details: dict[str, Any] | None = None,
+    ):
+        result = await self.db.execute(
+            select(User, Role)
+            .outerjoin(Role, User.role_id == Role.id)
+            .where(User.id == actor_id)
+        )
+
+        row = result.one_or_none()
+
+        if row is None:
+            raise ValueError("Actor untuk ActivityLog tidak ditemukan")
+
+        user, role = row
+
+        activity = ActivityLog(
+            action=action,
+            actor_id=user.id,
+            actor_name=user.full_name,
+            actor_role_id=user.role_id,
+            actor_role_name=role.name if role else None,
+            entity_type="PROJECT",
+            entity_id=entity_id,
+            entity_name=entity_name,
+            details=details,
+        )
+
+        self.db.add(activity)
+        await self.db.flush()
+
+        return activity

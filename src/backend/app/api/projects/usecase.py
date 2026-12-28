@@ -366,23 +366,60 @@ class ProjectUseCase:
             "total_pages": total_pages,
         }
 
-    async def create(self, payload: ProjectCreate, user_id: UUID | None, include_financial: bool) -> dict:
-        project = await create_project(self.db, payload, created_by=user_id)
+    async def create(
+        self,
+        payload: ProjectCreate,
+        user_id: UUID | None,
+        include_financial: bool,
+    ) -> dict:
+        if user_id is None:
+            raise HTTPException(401, "User tidak ditemukan.")
+
+        project = await create_project(
+            self.db,
+            payload,
+            created_by=user_id,
+        )
+
         project_id = project.id
+
+        # Load seluruh relasi sebelum membuat snapshot.
+        project = await self._get_or_404(project_id)
+
+        await self.repository.add_activity_log(
+            action="CREATED",
+            actor_id=user_id,
+            entity_id=project.id,
+            entity_name=project.project_name,
+            details={
+                "snapshot": self._get_activity_snapshot(project),
+            },
+        )
+
         await self._commit()
+
         return await self._detail(project_id, include_financial)
 
     async def update(
-        self, project_id: UUID, payload: ProjectUpdate, user_id: UUID | None, include_financial: bool
+        self,
+        project_id: UUID,
+        payload: ProjectUpdate,
+        user_id: UUID | None,
+        include_financial: bool,
     ) -> dict:
+        if user_id is None:
+            raise HTTPException(401, "User tidak ditemukan.")
+
         project = await self._get_or_404(project_id)
+        old_snapshot = self._get_activity_snapshot(project)
+
         changes = payload.model_dump(exclude_unset=True)
 
         if not changes:
             raise HTTPException(400, "Tidak ada data yang diperbarui.")
 
         for field, value in changes.items():
-            # Kolom NOT NULL tidak boleh dikosongkan; yang boleh null: opsional/teks.
+            # Kolom NOT NULL tidak boleh dikosongkan.
             if value is None and field in NOT_NULL_FIELDS:
                 raise HTTPException(422, f"{field} tidak boleh null.")
 
@@ -394,105 +431,307 @@ class ProjectUseCase:
 
         start = changes.get("start_date", project.start_date)
         end = changes.get("end_date", project.end_date)
+
         if end <= start:
             raise date_range_error()
 
         if "project_code" in changes and await self.repository.code_exists(
-            changes["project_code"], exclude_id=project.id
+            changes["project_code"],
+            exclude_id=project.id,
         ):
             raise duplicate_code_error()
 
         for field, value in changes.items():
             setattr(project, field, value)
+
         project.updated_by = user_id
+
+        financial_fields = {
+            "value_before_tax",
+            "carry_over_value",
+        }
+
+        extra_changes = {}
+
+        if financial_fields.intersection(changes):
+            extra_changes["financial"] = {
+                "old": "not_recorded",
+                "new": "updated",
+            }
+
+        await self._log_project_update(
+            project_id=project_id,
+            user_id=user_id,
+            old_snapshot=old_snapshot,
+            extra_changes=extra_changes,
+        )
 
         await self._commit()
+
         return await self._detail(project_id, include_financial)
 
-    async def soft_delete(self, project_id: UUID, user_id: UUID | None) -> None:
+    async def soft_delete(
+        self,
+        project_id: UUID,
+        user_id: UUID | None,
+    ) -> None:
+        if user_id is None:
+            raise HTTPException(401, "User tidak ditemukan.")
+
         project = await self._get_or_404(project_id)
+        snapshot = self._get_activity_snapshot(project)
+
         project.deleted_at = datetime.now(timezone.utc)
         project.updated_by = user_id
+
+        await self.repository.add_activity_log(
+            action="DELETED",
+            actor_id=user_id,
+            entity_id=project.id,
+            entity_name=project.project_name,
+            details={"snapshot": snapshot},
+        )
+
         await self._commit()
 
     # ------------------------------------------------------------------ PUT perspektif
-    async def put_customer(self, project_id: UUID, payload: CustomerInput, user_id: UUID | None) -> dict:
+    async def put_customer(
+        self,
+        project_id: UUID,
+        payload: CustomerInput,
+        user_id: UUID | None,
+    ) -> dict:
+        if user_id is None:
+            raise HTTPException(401, "User tidak ditemukan.")
+
         project = await self._get_or_404(project_id)
+        old_snapshot = self._get_activity_snapshot(project)
         values = payload.model_dump()
+
         await check_references(self.db, customer=values)
 
         if project.customer is None:
-            self.repository.add(Customer(project_id=project.id, created_by=user_id, **values))
-        else:
-            for field, value in values.items():
-                setattr(project.customer, field, value)
-        project.updated_by = user_id
-
-        await self._commit()
-        return serialize_customer(await self._get_or_404(project_id))
-
-    async def put_financial(
-        self, project_id: UUID, payload: FinancialInput, user_id: UUID | None, include_financial: bool
-    ) -> dict | None:
-        project = await self._get_or_404(project_id)
-        values = payload.model_dump()
-
-        if project.financial is None:
             self.repository.add(
-                ProjectFinancial(project_id=project.id, created_by=user_id, updated_by=user_id, **values)
+                Customer(
+                    project_id=project.id,
+                    created_by=user_id,
+                    **values,
+                )
             )
         else:
             for field, value in values.items():
-                setattr(project.financial, field, value)
-            project.financial.updated_by = user_id
+                setattr(project.customer, field, value)
+
         project.updated_by = user_id
+
+        await self._log_project_update(
+            project_id=project_id,
+            user_id=user_id,
+            old_snapshot=old_snapshot,
+        )
 
         await self._commit()
 
-        # Penulis boleh mengisi angka tanpa financial.view, tapi tidak boleh membacanya kembali.
+        return serialize_customer(await self._get_or_404(project_id))
+
+    async def put_financial(
+        self,
+        project_id: UUID,
+        payload: FinancialInput,
+        user_id: UUID | None,
+        include_financial: bool,
+    ) -> dict | None:
+        if user_id is None:
+            raise HTTPException(401, "User tidak ditemukan.")
+
+        project = await self._get_or_404(project_id)
+        old_snapshot = self._get_activity_snapshot(project)
+        values = payload.model_dump()
+
+        old_financial = (
+            {
+                field: getattr(project.financial, field)
+                for field in values
+            }
+            if project.financial is not None
+            else None
+        )
+
+        if project.financial is None:
+            self.repository.add(
+                ProjectFinancial(
+                    project_id=project.id,
+                    created_by=user_id,
+                    updated_by=user_id,
+                    **values,
+                )
+            )
+            financial_changed = True
+        else:
+            financial_changed = any(
+                old_financial[field] != value
+                for field, value in values.items()
+            )
+
+            for field, value in values.items():
+                setattr(project.financial, field, value)
+
+            project.financial.updated_by = user_id
+
+        project.updated_by = user_id
+
+        await self._log_project_update(
+            project_id=project_id,
+            user_id=user_id,
+            old_snapshot=old_snapshot,
+            extra_changes=(
+                {
+                    "financial": {
+                        "old": "not_recorded",
+                        "new": "updated",
+                    }
+                }
+                if financial_changed
+                else None
+            ),
+        )
+
+        await self._commit()
+
         if not include_financial:
             return None
-        return serialize_money(await self._get_or_404(project_id))["financial"]
 
-    async def put_products(self, project_id: UUID, product_ids: list[UUID], user_id: UUID | None) -> dict:
+        return serialize_money(
+            await self._get_or_404(project_id)
+        )["financial"]
+
+    async def put_products(
+        self,
+        project_id: UUID,
+        product_ids: list[UUID],
+        user_id: UUID | None,
+    ) -> dict:
+        if user_id is None:
+            raise HTTPException(401, "User tidak ditemukan.")
+
         project = await self._get_or_404(project_id)
-        wanted = set(product_ids)
-        existing = {link.product_id: link for link in project.products}
+        old_snapshot = self._get_activity_snapshot(project)
 
-        await check_references(self.db, product_ids=wanted, keep_products=existing)
+        wanted = set(product_ids)
+        existing = {
+            link.product_id: link
+            for link in project.products
+        }
+
+        await check_references(
+            self.db,
+            product_ids=wanted,
+            keep_products=existing,
+        )
 
         for product_id, link in existing.items():
             if product_id not in wanted:
                 project.products.remove(link)
+
         for product_id in wanted - set(existing):
-            self.repository.add(ProjectProduct(project_id=project.id, product_id=product_id))
+            self.repository.add(
+                ProjectProduct(
+                    project_id=project.id,
+                    product_id=product_id,
+                )
+            )
+
         project.updated_by = user_id
 
+        await self._log_project_update(
+            project_id=project_id,
+            user_id=user_id,
+            old_snapshot=old_snapshot,
+        )
+
         await self._commit()
-        return {"products": serialize_tech_stack(await self._get_or_404(project_id))["products"]}
 
-    async def put_tech_stacks(self, project_id: UUID, tech_stack_ids: list[UUID], user_id: UUID | None) -> dict:
+        return {
+            "products": serialize_tech_stack(
+                await self._get_or_404(project_id)
+            )["products"]
+        }
+
+    async def put_tech_stacks(
+        self,
+        project_id: UUID,
+        tech_stack_ids: list[UUID],
+        user_id: UUID | None,
+    ) -> dict:
+        if user_id is None:
+            raise HTTPException(401, "User tidak ditemukan.")
+
         project = await self._get_or_404(project_id)
-        wanted = set(tech_stack_ids)
-        existing = {link.tech_stack_id: link for link in project.tech_stacks}
+        old_snapshot = self._get_activity_snapshot(project)
 
-        await check_references(self.db, tech_stack_ids=wanted, keep_tech_stacks=existing)
+        wanted = set(tech_stack_ids)
+        existing = {
+            link.tech_stack_id: link
+            for link in project.tech_stacks
+        }
+
+        await check_references(
+            self.db,
+            tech_stack_ids=wanted,
+            keep_tech_stacks=existing,
+        )
 
         for tech_stack_id, link in existing.items():
             if tech_stack_id not in wanted:
                 project.tech_stacks.remove(link)
+
         for tech_stack_id in wanted - set(existing):
-            self.repository.add(ProjectTechStack(project_id=project.id, tech_stack_id=tech_stack_id))
+            self.repository.add(
+                ProjectTechStack(
+                    project_id=project.id,
+                    tech_stack_id=tech_stack_id,
+                )
+            )
+
         project.updated_by = user_id
 
-        await self._commit()
-        stack = serialize_tech_stack(await self._get_or_404(project_id))
-        return {key: stack[key] for key in ("frontend", "backend", "data_storage")}
+        await self._log_project_update(
+            project_id=project_id,
+            user_id=user_id,
+            old_snapshot=old_snapshot,
+        )
 
-    async def put_partners(self, project_id: UUID, partners: list[PartnerInput], user_id: UUID | None) -> list[dict]:
+        await self._commit()
+
+        stack = serialize_tech_stack(
+            await self._get_or_404(project_id)
+        )
+
+        return {
+            key: stack[key]
+            for key in ("frontend", "backend", "data_storage")
+        }
+
+    async def put_partners(
+        self,
+        project_id: UUID,
+        partners: list[PartnerInput],
+        user_id: UUID | None,
+    ) -> list[dict]:
+        if user_id is None:
+            raise HTTPException(401, "User tidak ditemukan.")
+
         project = await self._get_or_404(project_id)
-        wanted = {(item.partner_id, item.partner_role): item for item in partners}
-        existing = {(link.partner_id, link.partner_role): link for link in project.partners}
+        old_snapshot = self._get_activity_snapshot(project)
+
+        wanted = {
+            (item.partner_id, item.partner_role): item
+            for item in partners
+        }
+        existing = {
+            (link.partner_id, link.partner_role): link
+            for link in project.partners
+        }
 
         await check_references(
             self.db,
@@ -505,32 +744,221 @@ class ProjectUseCase:
                 project.partners.remove(link)
             else:
                 link.partner_contribution = wanted[key].partner_contribution
+
         for key, item in wanted.items():
             if key not in existing:
-                self.repository.add(ProjectPartner(project_id=project.id, **item.model_dump()))
+                self.repository.add(
+                    ProjectPartner(
+                        project_id=project.id,
+                        **item.model_dump(),
+                    )
+                )
+
         project.updated_by = user_id
 
+        await self._log_project_update(
+            project_id=project_id,
+            user_id=user_id,
+            old_snapshot=old_snapshot,
+        )
+
         await self._commit()
-        return serialize_partners(await self._get_or_404(project_id))
+
+        return serialize_partners(
+            await self._get_or_404(project_id)
+        )
 
     async def put_success_metrics(
-        self, project_id: UUID, metrics: list[SuccessMetricInput], user_id: UUID | None
+        self,
+        project_id: UUID,
+        metrics: list[SuccessMetricInput],
+        user_id: UUID | None,
     ) -> list[dict]:
-        project = await self._get_or_404(project_id)
+        if user_id is None:
+            raise HTTPException(401, "User tidak ditemukan.")
 
-        # Daftar diganti seluruhnya: id baris metric tidak dianggap stabil bagi klien.
+        project = await self._get_or_404(project_id)
+        old_snapshot = self._get_activity_snapshot(project)
+
+        # Daftar diganti seluruhnya.
         for item in list(project.success_metrics):
             project.success_metrics.remove(item)
+
         await self.repository.flush()
+
         for item in metrics:
-            self.repository.add(ProjectSuccessMetric(project_id=project.id, **item.model_dump()))
+            self.repository.add(
+                ProjectSuccessMetric(
+                    project_id=project.id,
+                    **item.model_dump(),
+                )
+            )
+
         project.updated_by = user_id
 
+        await self._log_project_update(
+            project_id=project_id,
+            user_id=user_id,
+            old_snapshot=old_snapshot,
+        )
+
         await self._commit()
-        return serialize_success_metrics(await self._get_or_404(project_id))
+
+        return serialize_success_metrics(
+            await self._get_or_404(project_id)
+        )
 
     async def get_kpi(self) -> dict:
         return await self.repository.get_kpi()
+
+    @staticmethod
+    def _get_activity_snapshot(project: Project) -> dict:
+        customer = project.customer
+
+        return {
+            # Project identity and information
+            "project_code": project.project_code,
+            "opportunity": project.opportunity,
+            "project_name": project.project_name,
+            "year": project.year,
+            "contract_name": project.contract_name,
+            "contract_number": project.contract_number,
+            "business_unit_id": str(project.business_unit_id),
+            "project_status_id": str(project.project_status_id),
+            "project_manager": project.project_manager,
+            "account_manager": project.account_manager,
+            "start_date": project.start_date.isoformat() if project.start_date else None,
+            "end_date": project.end_date.isoformat() if project.end_date else None,
+            "project_objective": project.project_objective,
+            "project_description": project.project_description,
+            "project_background": project.project_background,
+            "project_challenges": project.project_challenges,
+            "project_solution": project.project_solution,
+            "is_featured": project.is_featured,
+
+            # Customer
+            "customer": (
+                {
+                    "customer_name": customer.customer_name,
+                    "customer_location": customer.customer_location,
+                    "company_size_id": (
+                        str(customer.company_size_id)
+                        if customer.company_size_id else None
+                    ),
+                    "customer_type_id": (
+                        str(customer.customer_type_id)
+                        if customer.customer_type_id else None
+                    ),
+                    "industry_id": (
+                        str(customer.industry_id)
+                        if customer.industry_id else None
+                    ),
+                    "legal_structure_id": (
+                        str(customer.legal_structure_id)
+                        if customer.legal_structure_id else None
+                    ),
+                }
+                if customer else None
+            ),
+
+            # Products
+            "products": sorted(
+                [
+                    {
+                        "product_id": str(item.product_id),
+                        "product_name": item.product.product_name,
+                    }
+                    for item in project.products
+                ],
+                key=lambda item: item["product_name"].lower(),
+            ),
+
+            # Tech stacks
+            "tech_stacks": sorted(
+                [
+                    {
+                        "tech_stack_id": str(item.tech_stack_id),
+                        "category": item.tech_stack.tech_stack_category,
+                        "name": item.tech_stack.tech_stack_name,
+                    }
+                    for item in project.tech_stacks
+                ],
+                key=lambda item: (item["category"], item["name"].lower()),
+            ),
+
+            # Partners
+            "partners": sorted(
+                [
+                    {
+                        "partner_id": str(item.partner_id),
+                        "partner_name": item.partner.partner_name,
+                        "partner_role": item.partner_role,
+                        "partner_contribution": item.partner_contribution,
+                    }
+                    for item in project.partners
+                ],
+                key=lambda item: (
+                    item["partner_name"].lower(),
+                    item["partner_role"],
+                ),
+            ),
+
+            # Success metrics
+            "success_metrics": [
+                {
+                    "success_metric_value": item.success_metric_value,
+                    "success_metric_label": item.success_metric_label,
+                    "sort_order": item.sort_order,
+                }
+                for item in project.success_metrics
+            ],
+        }
+
+    @staticmethod
+    def _get_activity_changes(
+        old_snapshot: dict,
+        new_snapshot: dict,
+    ) -> dict:
+        return {
+            field: {
+                "old": old_snapshot.get(field),
+                "new": new_snapshot.get(field),
+            }
+            for field in old_snapshot
+            if old_snapshot.get(field) != new_snapshot.get(field)
+        }
+
+    async def _log_project_update(
+        self,
+        *,
+        project_id: UUID,
+        user_id: UUID,
+        old_snapshot: dict,
+        extra_changes: dict | None = None,
+    ) -> None:
+        await self.repository.flush()
+
+        project = await self._get_or_404(project_id)
+        new_snapshot = self._get_activity_snapshot(project)
+
+        changes = self._get_activity_changes(
+            old_snapshot,
+            new_snapshot,
+        )
+
+        if extra_changes:
+            changes.update(extra_changes)
+
+        if not changes:
+            return
+
+        await self.repository.add_activity_log(
+            action="UPDATED",
+            actor_id=user_id,
+            entity_id=project.id,
+            entity_name=project.project_name,
+            details={"changes": changes},
+        )
 
 # Kolom projects yang NOT NULL: boleh diubah, tapi tidak boleh dikosongkan lewat PATCH.
 NOT_NULL_FIELDS = {

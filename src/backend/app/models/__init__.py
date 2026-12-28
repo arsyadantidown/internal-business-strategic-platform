@@ -32,9 +32,11 @@ from app.models.partnership_contact_model import PartnershipContact
 from app.models.partnership_contract_period_model import PartnershipContractPeriod
 from app.models.partnership_document_model import PartnershipDocument
 from app.models.partnership_initiative_model import PartnershipInitiative
+from app.models.activity_log_model import ActivityLog
 
 __all__ = [
     "Base",
+    "ActivityLog"
     "Permission",
     "Role",
     "RolePermission",
