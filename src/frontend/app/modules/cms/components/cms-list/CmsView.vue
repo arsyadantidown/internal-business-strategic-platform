@@ -3,6 +3,8 @@ import { computed, ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { usePortfolioStore } from '~/modules/portofolio/stores/portofolio.store'
+import { useCmsActivityStore } from '../../stores/cms-activity.store'
+import type { CmsActivityEntityType } from '../../types/cms-activity.types'
 
 import type {
   CmsContent,
@@ -70,6 +72,16 @@ const isDeleteOpen = ref(false)
 const selectedContent = ref<CmsContent | null>(null)
 const editingContent = ref<CmsContent | null>(null)
 const isImportModalOpen = ref(false)
+
+const cmsActivityStore = useCmsActivityStore()
+
+const activityEntityType = computed<CmsActivityEntityType>(() =>
+  activeKind.value === 'partnership' ? 'PARTNERSHIP' : 'PROJECT'
+)
+
+const refreshRecentActivities = () => {
+  cmsActivityStore.fetchRecentActivities(activityEntityType.value, 4)
+}
 
 const partnershipStore = useCmsPartnershipStore()
 const cmsPortfolioStore = useCmsPortfolioStore()
@@ -182,8 +194,8 @@ onMounted(() => {
   } else {
     cmsPortfolioStore.fetchKpi()
   }
+  refreshRecentActivities()
 })
-
 const openCreate = () => {
   editingContent.value = null
   router.push({
@@ -246,6 +258,7 @@ const handleSubmitPartnershipEdit = async ({
       search: filters.value.search ? filters.value.search.trim() : undefined
     })
     await partnershipStore.fetchKpi()
+    refreshRecentActivities()
   } catch (error: any) {
     toast.add({
       title: 'Update failed',
@@ -288,6 +301,7 @@ const handleSavePortfolio = () => {
       undefined
   })
   cmsPortfolioStore.fetchKpi()
+  refreshRecentActivities()
   isPortfolioFormOpen.value = false
   editingContent.value = null
 }
@@ -340,6 +354,7 @@ const handleDeleteConfirm = async () => {
         color: 'success'
       })
       cmsPortfolioStore.fetchKpi()
+      refreshRecentActivities()
     } catch (error: any) {
       toast.add({
         title: 'Delete failed',
@@ -351,6 +366,7 @@ const handleDeleteConfirm = async () => {
     const deleted = await deleteContent(target.kind, target.id)
     if (deleted) {
       partnershipStore.fetchKpi()
+      refreshRecentActivities()
       toast.add({
         title: 'Content deleted',
         description: `"${deleted.title}" has been removed from the library.`,
@@ -396,6 +412,7 @@ const handleTogglePartnershipActive = async (content: CmsContent) => {
   try {
     await partnershipStore.togglePartnershipActive(content.id, nextActive)
     partnershipStore.fetchKpi()
+    refreshRecentActivities()
     toast.add({
       title: nextActive ? 'Partnership activated' : 'Partnership deactivated',
       description: `"${content.title}" berhasil di-${nextActive ? 'aktifkan' : 'nonaktifkan'}.`,
@@ -420,7 +437,11 @@ const handleTogglePartnershipActive = async (content: CmsContent) => {
     />
     <CmsStats :stats="kpiStats" :is-loading="isLoadingKpi" />
 
-    <CmsRecentActivity :activities="activities" />
+    <CmsRecentActivity
+      :activities="cmsActivityStore.recentActivities"
+      :entity-type="activityEntityType"
+      :is-loading="cmsActivityStore.isLoading"
+    />
 
     <CmsContentPanel
       :kind="activeKind"
@@ -462,6 +483,7 @@ const handleTogglePartnershipActive = async (content: CmsContent) => {
         () => {
           portfolioStore.fetchProjects()
           cmsPortfolioStore.fetchKpi()
+          refreshRecentActivities()
         }
       "
     />
