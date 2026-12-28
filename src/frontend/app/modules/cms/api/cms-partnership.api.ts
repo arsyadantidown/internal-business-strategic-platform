@@ -16,10 +16,16 @@ import type {
   PartnershipUpdatePayload,
   PartnershipUpdateResponse,
   PartnershipExportParams,
-  PartnershipDocumentUploadResponse
+  PartnershipDocumentUploadResponse,
+  PartnershipKpiData,
+  PartnershipKpiResponse
 } from '../types/cms-partnership.types'
 
 export const cmsPartnershipApi = {
+  async getKpi(): Promise<PartnershipKpiData> {
+    const response = await apiClient.get<PartnershipKpiResponse>(ENDPOINTS.PARTNERSHIPS.KPI)
+    return response.data.data
+  },
   async exportPartnerships(params?: PartnershipExportParams): Promise<Blob> {
     const response = await apiClient.get<Blob>(ENDPOINTS.PARTNERSHIPS.EXPORT, {
       params,

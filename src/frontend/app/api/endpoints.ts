@@ -37,6 +37,7 @@ export const ENDPOINTS = {
   },
   PROJECTS: {
     BASE: '/api/v1/projects',
+    KPI: '/api/v1/projects/kpi',
     IMPORT_TEMPLATE: '/api/v1/projects/import/template',
     IMPORT_PREVIEW: '/api/v1/projects/import/preview',
     IMPORT_CONFIRM: '/api/v1/projects/import/confirm',
@@ -74,6 +75,7 @@ export const ENDPOINTS = {
   },
   PARTNERSHIPS: {
     BASE: '/api/v1/partnerships',
+    KPI: '/api/v1/partnerships/kpi',
     EXPORT: '/api/v1/partnerships/export',
     CATEGORIES: '/api/v1/partnerships/categories',
     DETAIL: (id: string) => `/api/v1/partnerships/${id}`,

@@ -3,6 +3,7 @@ import type { CmsStat, CmsTone } from '../../types/cms.types'
 
 defineProps<{
   stats: CmsStat[]
+  isLoading?: boolean
 }>()
 
 const toneClasses: Record<CmsTone, string> = {
@@ -15,7 +16,10 @@ const toneClasses: Record<CmsTone, string> = {
 </script>
 
 <template>
-  <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+  <div
+    class="grid grid-cols-1 gap-3 sm:grid-cols-2"
+    :class="stats.length === 4 ? 'xl:grid-cols-4' : 'xl:grid-cols-5'"
+  >
     <article
       v-for="stat in stats"
       :key="stat.key"
@@ -25,18 +29,16 @@ const toneClasses: Record<CmsTone, string> = {
         class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg"
         :class="toneClasses[stat.tone]"
       >
-        <UIcon
-          :name="stat.icon"
-          class="h-4.5 w-4.5"
-        />
+        <UIcon :name="stat.icon" class="h-4.5 w-4.5" />
       </div>
 
       <div class="min-w-0 flex-1">
-        <p class="text-[11px] font-semibold text-slate-500">
+        <p class="truncate text-[11px] font-semibold text-slate-500">
           {{ stat.label }}
         </p>
         <p class="mt-0.5 text-xl font-bold leading-6 text-slate-900">
-          {{ stat.value }}
+          <span v-if="isLoading" class="inline-block h-6 w-10 animate-pulse rounded bg-slate-100" />
+          <template v-else>{{ stat.value }}</template>
         </p>
         <p class="truncate text-[10px] font-medium text-slate-400">
           {{ stat.hint }}

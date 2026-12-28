@@ -3,10 +3,16 @@ import { ENDPOINTS } from '~/api/endpoints'
 import type {
   ProjectCreatePayload,
   ProjectCreatedResponse,
-  FileCategory
+  FileCategory,
+  PortfolioKpiData,
+  PortfolioKpiResponse
 } from '../types/project.types'
 
 export const projectApi = {
+  async getKpi(): Promise<PortfolioKpiData> {
+    const response = await apiClient.get<PortfolioKpiResponse>(ENDPOINTS.PROJECTS.KPI)
+    return response.data.data
+  },
   /**
    * 1. Create Project Baru
    * POST /api/v1/projects

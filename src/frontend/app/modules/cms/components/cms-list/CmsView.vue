@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { usePortfolioStore } from '~/modules/portofolio/stores/portofolio.store'
@@ -22,6 +22,7 @@ import CmsPartnershipFormModal from '../cms-form/CmsPartnershipFormModal.vue'
 import CmsContentDetailModal from '../cms-detail/CmsContentDetailModal.vue'
 import CmsPartnershipDetailModal from '../cms-detail/CmsPartnershipDetailModal.vue'
 import { useCmsPartnershipStore } from '../../stores/cms-partnership.store'
+import { useCmsPortfolioStore } from '../../stores/cms-portfolio.store'
 import CmsDeleteDialog from '../cms-delete/CmsDeleteDialog.vue'
 import CmsPortfolioImportModal from '../cms-form/CmsPortfolioImportModal.vue'
 import CmsPartnershipEditModal from '../cms-form/CmsPartnershipEditModal.vue'
@@ -71,6 +72,7 @@ const editingContent = ref<CmsContent | null>(null)
 const isImportModalOpen = ref(false)
 
 const partnershipStore = useCmsPartnershipStore()
+const cmsPortfolioStore = useCmsPortfolioStore()
 const isPartnershipDetailOpen = ref(false)
 
 const isPartnershipEditOpen = ref(false)
@@ -83,6 +85,104 @@ const editingPortfolio = computed(() =>
 const editingPartnership = computed(() =>
   editingContent.value?.kind === 'partnership' ? editingContent.value : null
 )
+
+const kpiStats = computed<CmsStat[]>(() => {
+  if (activeKind.value === 'partnership') {
+    const k = partnershipStore.kpi
+    return [
+      {
+        key: 'total-partnerships',
+        label: 'Total Partnerships',
+        value: k.total_partnerships,
+        hint: 'All registered partners',
+        icon: 'i-lucide-handshake',
+        tone: 'blue'
+      },
+      {
+        key: 'active-partnerships',
+        label: 'Active',
+        value: k.active_partnerships,
+        hint: 'Currently active partners',
+        icon: 'i-lucide-circle-check-big',
+        tone: 'emerald'
+      },
+      {
+        key: 'inactive-partnerships',
+        label: 'Inactive',
+        value: k.inactive_partnerships,
+        hint: 'Deactivated partners',
+        icon: 'i-lucide-circle-off',
+        tone: 'slate'
+      },
+      {
+        key: 'completed-partnerships',
+        label: 'Completed',
+        value: k.completed_partnerships,
+        hint: 'All required data filled',
+        icon: 'i-lucide-shield-check',
+        tone: 'blue'
+      },
+      {
+        key: 'incomplete-partnerships',
+        label: 'Incomplete',
+        value: k.incomplete_partnerships,
+        hint: 'Needs data completion',
+        icon: 'i-lucide-alert-triangle',
+        tone: 'rose'
+      }
+    ]
+  }
+
+  const p = cmsPortfolioStore.kpi
+  return [
+    {
+      key: 'total-portfolio',
+      label: 'Total Portfolio',
+      value: p.total_portfolio,
+      hint: 'All recorded projects',
+      icon: 'i-lucide-briefcase',
+      tone: 'blue'
+    },
+    {
+      key: 'ongoing-portfolio',
+      label: 'On Going',
+      value: p.ongoing_portfolio,
+      hint: 'Projects in progress',
+      icon: 'i-lucide-clock',
+      tone: 'amber'
+    },
+    {
+      key: 'featured-portfolio',
+      label: 'Featured',
+      value: p.featured_portfolio,
+      hint: 'Highlighted projects',
+      icon: 'i-lucide-star',
+      tone: 'blue'
+    },
+    {
+      key: 'closed-portfolio',
+      label: 'Closed',
+      value: p.closed_portfolio,
+      hint: 'Completed projects',
+      icon: 'i-lucide-check-circle-2',
+      tone: 'emerald'
+    }
+  ]
+})
+
+const isLoadingKpi = computed(() =>
+  activeKind.value === 'partnership'
+    ? partnershipStore.isLoadingKpi
+    : cmsPortfolioStore.isLoadingKpi
+)
+
+onMounted(() => {
+  if (activeKind.value === 'partnership') {
+    partnershipStore.fetchKpi()
+  } else {
+    cmsPortfolioStore.fetchKpi()
+  }
+})
 
 const openCreate = () => {
   editingContent.value = null
@@ -145,6 +245,7 @@ const handleSubmitPartnershipEdit = async ({
       page_size: pageSize.value,
       search: filters.value.search ? filters.value.search.trim() : undefined
     })
+    await partnershipStore.fetchKpi()
   } catch (error: any) {
     toast.add({
       title: 'Update failed',
@@ -186,6 +287,7 @@ const handleSavePortfolio = () => {
       filters.value.frontendStackId ||
       undefined
   })
+  cmsPortfolioStore.fetchKpi()
   isPortfolioFormOpen.value = false
   editingContent.value = null
 }
@@ -231,11 +333,13 @@ const handleDeleteConfirm = async () => {
       await portfolioStore.deleteProject(target.id)
       // Hapus juga dari audit trail CMS & state lokal
       deleteContent(target.kind, target.id)
+
       toast.add({
         title: 'Project deleted',
         description: `"${target.title}" has been permanently removed from the database.`,
         color: 'success'
       })
+      cmsPortfolioStore.fetchKpi()
     } catch (error: any) {
       toast.add({
         title: 'Delete failed',
@@ -243,11 +347,10 @@ const handleDeleteConfirm = async () => {
         color: 'error'
       })
     }
-  }
-  // 2. Jika partnership (masih lokal)
-  else {
+  } else {
     const deleted = await deleteContent(target.kind, target.id)
     if (deleted) {
+      partnershipStore.fetchKpi()
       toast.add({
         title: 'Content deleted',
         description: `"${deleted.title}" has been removed from the library.`,
@@ -292,6 +395,7 @@ const handleTogglePartnershipActive = async (content: CmsContent) => {
 
   try {
     await partnershipStore.togglePartnershipActive(content.id, nextActive)
+    partnershipStore.fetchKpi()
     toast.add({
       title: nextActive ? 'Partnership activated' : 'Partnership deactivated',
       description: `"${content.title}" berhasil di-${nextActive ? 'aktifkan' : 'nonaktifkan'}.`,
@@ -314,7 +418,7 @@ const handleTogglePartnershipActive = async (content: CmsContent) => {
       @add-content="openCreate"
       @import-content="isImportModalOpen = true"
     />
-    <CmsStats :stats="stats" />
+    <CmsStats :stats="kpiStats" :is-loading="isLoadingKpi" />
 
     <CmsRecentActivity :activities="activities" />
 
@@ -354,7 +458,12 @@ const handleTogglePartnershipActive = async (content: CmsContent) => {
     <CmsPortfolioImportModal
       :is-open="isImportModalOpen"
       @close="isImportModalOpen = false"
-      @success="portfolioStore.fetchProjects()"
+      @success="
+        () => {
+          portfolioStore.fetchProjects()
+          cmsPortfolioStore.fetchKpi()
+        }
+      "
     />
 
     <CmsContentDetailModal
