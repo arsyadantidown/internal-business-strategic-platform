@@ -206,27 +206,14 @@ const onPrimaryPhoneInput = (event: Event) => {
         </p>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2 lg:shrink-0 lg:justify-end">
+      <!-- button di komen karena button publish sudah pindah ke bawah form -->
+      <!-- <div class="flex flex-wrap items-center gap-2 lg:shrink-0 lg:justify-end">
         <button
           type="button"
           class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-600 shadow-xs transition-all hover:bg-slate-50 active:scale-95 cursor-pointer"
           @click="emit('back')"
         >
           Cancel
-        </button>
-
-        <button
-          type="button"
-          :disabled="isSubmitting"
-          class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-xs transition-all hover:bg-slate-50 active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
-          @click="handleSubmit('draft')"
-        >
-          <UIcon
-            :name="isSubmitting ? 'i-lucide-loader-2' : 'i-lucide-file-pen-line'"
-            class="h-3.5 w-3.5"
-            :class="isSubmitting ? 'animate-spin' : ''"
-          />
-          {{ isSubmitting ? 'Saving...' : 'Save as Draft' }}
         </button>
 
         <button
@@ -242,7 +229,7 @@ const onPrimaryPhoneInput = (event: Event) => {
           />
           {{ isSubmitting ? 'Publishing...' : 'Publish Now' }}
         </button>
-      </div>
+      </div> -->
     </header>
 
     <div class="xl:hidden">
@@ -1106,6 +1093,32 @@ const onPrimaryPhoneInput = (event: Event) => {
               />
             </CmsFormField>
           </CmsFormSection>
+        </div>
+        <!-- Action Bar Bawah -->
+        <div
+          class="flex flex-wrap items-center justify-end gap-2 rounded-xl border border-slate-200/80 bg-white px-5 py-4 shadow-xs"
+        >
+          <button
+            type="button"
+            class="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-600 shadow-xs transition-all hover:bg-slate-50 active:scale-95"
+            @click="emit('back')"
+          >
+            Cancel
+          </button>
+
+          <button
+            type="button"
+            :disabled="isSubmitting"
+            class="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-4 text-xs font-semibold text-white shadow-sm transition-all hover:bg-blue-700 active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
+            @click="handleSubmit('publish')"
+          >
+            <UIcon
+              :name="isSubmitting ? 'i-lucide-loader-2' : 'i-lucide-send'"
+              class="h-3.5 w-3.5"
+              :class="isSubmitting ? 'animate-spin' : ''"
+            />
+            {{ isSubmitting ? 'Publishing...' : 'Publish Now' }}
+          </button>
         </div>
       </div>
     </div>
