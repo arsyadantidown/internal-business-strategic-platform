@@ -97,6 +97,21 @@ async def list_projects(
         data=data,
     )
 
+@router.get("/kpi")
+async def get_project_kpi(
+    current_user: User = Depends(
+        require_permission("portfolio.view")
+    ),
+    use_case: ProjectUseCase = Depends(
+        get_project_use_case
+    ),
+):
+    data = await use_case.get_kpi()
+
+    return success_response(
+        message="Data portfolio KPI berhasil diambil.",
+        data=data,
+    )
 
 @router.post("", status_code=201)
 async def create_project(

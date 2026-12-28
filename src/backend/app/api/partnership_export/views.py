@@ -45,10 +45,12 @@ async def export_partnerships(
     ),
 ):
     content, filename = await use_case.export(
+        actor_id=current_user.id,
         search=search,
         include_inactive=include_inactive,
         completion_status=completion_status,
     )
+
     return Response(
         content=content,
         media_type=XLSX_MEDIA_TYPE,

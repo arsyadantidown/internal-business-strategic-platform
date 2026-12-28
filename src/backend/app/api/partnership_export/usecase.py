@@ -1,3 +1,4 @@
+from uuid import UUID
 from datetime import datetime, timedelta, timezone
 
 from app.api.partnership_export.repository import PartnershipExportRepository
@@ -7,7 +8,6 @@ from app.lib.partnership_export import build_partnership_export
 
 WIB = timezone(timedelta(hours=7))
 
-
 class PartnershipExportUseCase:
     def __init__(
         self,
@@ -15,12 +15,12 @@ class PartnershipExportUseCase:
         partnership_use_case: PartnershipUseCase,
     ):
         self.repository = repository
-        # Dipakai hanya untuk menghitung completion status dengan aturan
-        # yang sama persis dengan list/detail partnership (tidak diubah).
         self.partnership_use_case = partnership_use_case
 
     async def export(
         self,
+        *,
+        actor_id: UUID,
         search: str | None = None,
         include_inactive: bool = False,
         completion_status: str | None = None,
@@ -45,6 +45,31 @@ class PartnershipExportUseCase:
         now = datetime.now(WIB)
         content = build_partnership_export(rows, tz=WIB)
         filename = f"partnerships_{now:%Y%m%d_%H%M}.xlsx"
+
+        # Catat satu aktivitas untuk satu proses export.
+        try:
+            await self.partnership_use_case.repository.add_activity_log(
+                action="EXPORTED",
+                actor_id=actor_id,
+                entity_id=None,
+                entity_name="Partnerships",
+                details={
+                    "filename": filename,
+                    "total_records": len(rows),
+                    "filters": {
+                        "search": search,
+                        "include_inactive": include_inactive,
+                        "completion_status": completion_status,
+                    },
+                },
+            )
+
+            await self.repository.db.commit()
+
+        except Exception:
+            await self.repository.db.rollback()
+            raise
+
         return content, filename
 
 

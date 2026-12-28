@@ -1,7 +1,8 @@
 from datetime import datetime, timezone
 from uuid import UUID
+from typing import Any
 
-from sqlalchemy import asc, desc, func, or_, select
+from sqlalchemy import asc, desc, func, or_, select, case
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, selectinload
 
@@ -12,6 +13,10 @@ from app.models.project_model import Project
 from app.models.project_partner_model import ProjectPartner
 from app.models.project_product_model import ProjectProduct
 from app.models.project_tech_stack_model import ProjectTechStack
+from app.models.project_status_model import ProjectStatus
+from app.models.activity_log_model import ActivityLog
+from app.models.user_model import User
+from app.models.role_model import Role
 
 
 def project_load_options():
@@ -265,3 +270,86 @@ class ProjectRepository:
     @staticmethod
     def now() -> datetime:
         return datetime.now(timezone.utc)
+
+    async def get_kpi(self) -> dict:
+        query = (
+            select(
+                func.count(Project.id).label("total_portfolio"),
+                func.count(
+                    case(
+                        (
+                            ProjectStatus.project_status_code == "ONGOING",
+                            Project.id,
+                        )
+                    )
+                ).label("ongoing_portfolio"),
+                func.count(
+                    case(
+                        (Project.is_featured.is_(True), Project.id)
+                    )
+                ).label("featured_portfolio"),
+                func.count(
+                    case(
+                        (
+                            ProjectStatus.project_status_code == "CLOSED",
+                            Project.id,
+                        )
+                    )
+                ).label("closed_portfolio"),
+            )
+            .select_from(Project)
+            .outerjoin(
+                ProjectStatus,
+                Project.project_status_id == ProjectStatus.id,
+            )
+            .where(Project.deleted_at.is_(None))
+        )
+
+        result = await self.db.execute(query)
+        row = result.one()
+
+        return {
+            "total_portfolio": row.total_portfolio,
+            "ongoing_portfolio": row.ongoing_portfolio,
+            "featured_portfolio": row.featured_portfolio,
+            "closed_portfolio": row.closed_portfolio,
+        }
+
+    async def add_activity_log(
+        self,
+        *,
+        action: str,
+        actor_id: UUID,
+        entity_id: UUID | None,
+        entity_name: str,
+        details: dict[str, Any] | None = None,
+    ):
+        result = await self.db.execute(
+            select(User, Role)
+            .outerjoin(Role, User.role_id == Role.id)
+            .where(User.id == actor_id)
+        )
+
+        row = result.one_or_none()
+
+        if row is None:
+            raise ValueError("Actor untuk ActivityLog tidak ditemukan")
+
+        user, role = row
+
+        activity = ActivityLog(
+            action=action,
+            actor_id=user.id,
+            actor_name=user.full_name,
+            actor_role_id=user.role_id,
+            actor_role_name=role.name if role else None,
+            entity_type="PROJECT",
+            entity_id=entity_id,
+            entity_name=entity_name,
+            details=details,
+        )
+
+        self.db.add(activity)
+        await self.db.flush()
+
+        return activity

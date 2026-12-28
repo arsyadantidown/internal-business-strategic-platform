@@ -458,6 +458,10 @@ class PartnershipUseCase:
         current_user_id: UUID,
     ):
         partnership = await self._get_or_404(partnership_id)
+        old_snapshot = {
+            **self._get_activity_snapshot(partnership),
+            **self._get_activity_nested_snapshot(partnership),
+        }
 
         new_documents = data.documents or []
 
@@ -707,8 +711,32 @@ class PartnershipUseCase:
                     )
                     for document in new_documents
                 )
-
+                
             partnership.updated_by = current_user_id
+
+            new_snapshot = {
+                **self._get_activity_snapshot(partnership),
+                **self._get_activity_nested_snapshot(partnership),
+            }
+
+            changes = {
+                field: {
+                    "old": old_value,
+                    "new": new_snapshot[field],
+                }
+                for field, old_value in old_snapshot.items()
+                if old_value != new_snapshot[field]
+            }
+
+            await self.repository.add_activity_log(
+                action="UPDATED",
+                actor_id=current_user_id,
+                entity_id=partnership.id,
+                entity_name=partnership.company_brand,
+                details={
+                    "changes": changes,
+                },
+            )
 
             await self.repository.save()
 
@@ -721,7 +749,6 @@ class PartnershipUseCase:
 
         return partnership
 
-
     async def delete(
         self,
         partnership_id: UUID,
@@ -729,10 +756,31 @@ class PartnershipUseCase:
     ):
         partnership = await self._get_or_404(partnership_id)
 
-        partnership.deleted_at = datetime.now(timezone.utc)
-        partnership.updated_by = current_user_id
+        try:
+            partnership.deleted_at = datetime.now(timezone.utc)
+            partnership.updated_by = current_user_id
 
-        await self.repository.save()
+            await self.repository.add_activity_log(
+                action="DELETED",
+                actor_id=current_user_id,
+                entity_id=partnership.id,
+                entity_name=partnership.company_brand,
+                details={
+                    "snapshot": {
+                        **self._get_activity_snapshot(partnership),
+                        **self._get_activity_nested_snapshot(partnership),
+                    },
+                },
+            )
+
+            await self.repository.save()
+
+        except IntegrityError:
+            await self.repository.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Partnership gagal dihapus karena konflik database",
+            )
 
         return partnership
 
@@ -831,6 +879,23 @@ class PartnershipUseCase:
             ]
 
             await self.repository.create(partnership)
+
+            await self.repository.add_activity_log(
+                action="CREATED",
+                actor_id=current_user_id,
+                entity_id=partnership.id,
+                entity_name=partnership.company_brand,
+                details={
+                    "snapshot": {
+                        **self._get_activity_snapshot(
+                            partnership,
+                            partner_is_active=partner.is_active,
+                        ),
+                        **self._get_activity_nested_snapshot(partnership),
+                    },
+                },
+            )
+
             await self.repository.save()
 
         except IntegrityError:
@@ -844,3 +909,136 @@ class PartnershipUseCase:
             )
 
         return partnership
+
+    async def get_kpi(self):
+        partnerships = await self.repository.get_all(
+            include_inactive=True,
+        )
+
+        total_partnerships = len(partnerships)
+
+        active_partnerships = 0
+        inactive_partnerships = 0
+        completed_partnerships = 0
+        incomplete_partnerships = 0
+
+        for partnership in partnerships:
+            if partnership.partner.is_active:
+                active_partnerships += 1
+            else:
+                inactive_partnerships += 1
+
+            completion = self._get_completion_status(partnership)
+
+            if completion["status"] == "COMPLETE":
+                completed_partnerships += 1
+            else:
+                incomplete_partnerships += 1
+
+        return {
+            "total_partnerships": total_partnerships,
+            "active_partnerships": active_partnerships,
+            "inactive_partnerships": inactive_partnerships,
+            "completed_partnerships": completed_partnerships,
+            "incomplete_partnerships": incomplete_partnerships,
+        }
+
+    def _get_activity_snapshot(
+        self,
+        partnership,
+        partner_is_active=None,
+    ):
+        if partner_is_active is None:
+            partner_is_active = (
+                partnership.partner.is_active
+                if partnership.partner
+                else None
+            )
+
+        return {
+            "company_brand": partnership.company_brand,
+            "company_legal_name": partnership.company_legal_name,
+            "partner_type_id": (
+                str(partnership.partner_type_id)
+                if partnership.partner_type_id
+                else None
+            ),
+            "city": partnership.city,
+            "country": partnership.country,
+            "website": partnership.website,
+            "register_status": partnership.register_status,
+            "business_description": partnership.business_description,
+            "core_solution_category": partnership.core_solution_category,
+            "partner_label": partnership.partner_label,
+            "product": partnership.product,
+            "is_active": partner_is_active,
+        }
+
+    def _get_activity_nested_snapshot(self, partnership):
+        return {
+            "primary_contact": next(
+                (
+                    {
+                        "name": contact.name,
+                        "honorific": contact.honorific,
+                        "position": contact.position,
+                    }
+                    for contact in partnership.contacts
+                    if contact.contact_type == "PRIMARY"
+                ),
+                None,
+            ),
+            "secondary_contact": next(
+                (
+                    {
+                        "name": contact.name,
+                        "honorific": contact.honorific,
+                        "position": contact.position,
+                    }
+                    for contact in partnership.contacts
+                    if contact.contact_type == "SECONDARY"
+                ),
+                None,
+            ),
+            "contract_periods": [
+                {
+                    "start_date": (
+                        period.start_date.isoformat()
+                        if period.start_date
+                        else None
+                    ),
+                    "end_date": (
+                        period.end_date.isoformat()
+                        if period.end_date
+                        else None
+                    ),
+                    "contract_type": period.contract_type,
+                    "exclusivity_status": period.exclusivity_status,
+                }
+                for period in partnership.contract_periods
+            ],
+            "initiatives": [
+                {
+                    "project_id": str(item.project_id),
+                    "product_id": (
+                        str(item.product_id)
+                        if item.product_id
+                        else None
+                    ),
+                    "end_user_id": str(item.end_user_id),
+                    "contract_lead": item.contract_lead,
+                }
+                for item in partnership.initiatives
+            ],
+            "resources": {
+                "folder_link": partnership.folder_link,
+                "notes": partnership.resources_notes,
+            },
+            "documents": [
+                {
+                    "document_type": document.document_type,
+                    "notes": document.notes,
+                }
+                for document in partnership.documents
+            ],
+        }
