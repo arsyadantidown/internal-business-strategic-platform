@@ -529,6 +529,8 @@ class ProjectUseCase:
         await self._commit()
         return serialize_success_metrics(await self._get_or_404(project_id))
 
+    async def get_kpi(self) -> dict:
+        return await self.repository.get_kpi()
 
 # Kolom projects yang NOT NULL: boleh diubah, tapi tidak boleh dikosongkan lewat PATCH.
 NOT_NULL_FIELDS = {
@@ -542,3 +544,4 @@ NOT_NULL_FIELDS = {
     "end_date",
     "is_featured",
 }
+

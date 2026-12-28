@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from uuid import UUID
 
-from sqlalchemy import asc, desc, func, or_, select
+from sqlalchemy import asc, desc, func, or_, select, case
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, selectinload
 
@@ -12,6 +12,7 @@ from app.models.project_model import Project
 from app.models.project_partner_model import ProjectPartner
 from app.models.project_product_model import ProjectProduct
 from app.models.project_tech_stack_model import ProjectTechStack
+from app.models.project_status_model import ProjectStatus
 
 
 def project_load_options():
@@ -265,3 +266,47 @@ class ProjectRepository:
     @staticmethod
     def now() -> datetime:
         return datetime.now(timezone.utc)
+
+    async def get_kpi(self) -> dict:
+        query = (
+            select(
+                func.count(Project.id).label("total_portfolio"),
+                func.count(
+                    case(
+                        (
+                            ProjectStatus.project_status_code == "ONGOING",
+                            Project.id,
+                        )
+                    )
+                ).label("ongoing_portfolio"),
+                func.count(
+                    case(
+                        (Project.is_featured.is_(True), Project.id)
+                    )
+                ).label("featured_portfolio"),
+                func.count(
+                    case(
+                        (
+                            ProjectStatus.project_status_code == "CLOSED",
+                            Project.id,
+                        )
+                    )
+                ).label("closed_portfolio"),
+            )
+            .select_from(Project)
+            .outerjoin(
+                ProjectStatus,
+                Project.project_status_id == ProjectStatus.id,
+            )
+            .where(Project.deleted_at.is_(None))
+        )
+
+        result = await self.db.execute(query)
+        row = result.one()
+
+        return {
+            "total_portfolio": row.total_portfolio,
+            "ongoing_portfolio": row.ongoing_portfolio,
+            "featured_portfolio": row.featured_portfolio,
+            "closed_portfolio": row.closed_portfolio,
+        }
