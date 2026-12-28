@@ -278,7 +278,7 @@ class ProjectRepository:
                 func.count(
                     case(
                         (
-                            ProjectStatus.project_status_code == "ONGOING",
+                            ProjectStatus.project_status_code == "ON_GOING",
                             Project.id,
                         )
                     )
