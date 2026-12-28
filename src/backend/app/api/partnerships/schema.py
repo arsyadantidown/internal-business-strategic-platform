@@ -277,3 +277,10 @@ class PartnershipDetailResponse(ResponseModel):
     contacts: PartnershipContactsResponse
     initiatives: list[PartnershipInitiativeResponse]
     resources: PartnershipResourcesResponse
+
+class PartnershipKPIResponse(ResponseModel):
+    total_partnerships: int
+    active_partnerships: int
+    inactive_partnerships: int
+    completed_partnerships: int
+    incomplete_partnerships: int

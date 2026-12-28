@@ -844,3 +844,36 @@ class PartnershipUseCase:
             )
 
         return partnership
+
+    async def get_kpi(self):
+        partnerships = await self.repository.get_all(
+            include_inactive=True,
+        )
+
+        total_partnerships = len(partnerships)
+
+        active_partnerships = 0
+        inactive_partnerships = 0
+        completed_partnerships = 0
+        incomplete_partnerships = 0
+
+        for partnership in partnerships:
+            if partnership.partner.is_active:
+                active_partnerships += 1
+            else:
+                inactive_partnerships += 1
+
+            completion = self._get_completion_status(partnership)
+
+            if completion["status"] == "COMPLETE":
+                completed_partnerships += 1
+            else:
+                incomplete_partnerships += 1
+
+        return {
+            "total_partnerships": total_partnerships,
+            "active_partnerships": active_partnerships,
+            "inactive_partnerships": inactive_partnerships,
+            "completed_partnerships": completed_partnerships,
+            "incomplete_partnerships": incomplete_partnerships,
+        }

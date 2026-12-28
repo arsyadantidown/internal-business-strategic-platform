@@ -18,6 +18,7 @@ from app.api.partnerships.schema import (
     PartnershipCreateRequest,
     PartnershipDetailResponse,
     PartnershipUpdateRequest,
+    PartnershipKPIResponse,
 )
 
 router = APIRouter(prefix="/partnerships", tags=["Partnerships"])
@@ -67,6 +68,22 @@ async def get_partnership_categories(
             }
             for category, partner_types in categories
         ],
+    )
+
+@router.get("/kpi", response_model=None)
+async def get_partnership_kpi(
+    current_user: User = Depends(
+        require_permission("partnership.view")
+    ),
+    use_case: PartnershipUseCase = Depends(
+        get_partnership_use_case
+    ),
+):
+    data = await use_case.get_kpi()
+
+    return success_response(
+        message="Data partnership KPI berhasil diambil.",
+        data=PartnershipKPIResponse(**data).model_dump(),
     )
 
 @router.post("")
