@@ -316,7 +316,7 @@ const handleTogglePartnershipActive = async (content: CmsContent) => {
     />
     <CmsStats :stats="stats" />
 
-    <!-- <CmsRecentActivity :activities="activities" /> -->
+    <CmsRecentActivity :activities="activities" />
 
     <CmsContentPanel
       :kind="activeKind"
