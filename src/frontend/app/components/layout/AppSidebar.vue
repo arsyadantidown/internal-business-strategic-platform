@@ -98,8 +98,10 @@ const navigationSections: NavigationSection[] = [
             to: '/admin/content/master-data',
             permission: 'portfolio.manage'
           },
-          { label: 'Tech Stack', to: '/admin/content/tech-stack', permission: 'portfolio.manage' },
-          { label: 'Partner', to: '/admin/content/partner', permission: 'partnership.manage' }
+          { label: 'Tech Stack', to: '/admin/content/tech-stack', permission: 'portfolio.manage' }
+
+          // partner saat ini di komen karena sudah diganti partnership
+          // { label: 'Partner', to: '/admin/content/partner', permission: 'partnership.manage' }
         ]
       },
       {
