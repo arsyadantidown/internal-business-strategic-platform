@@ -80,7 +80,7 @@ const getRoleBadgeClass = (role?: string) => {
           class="border-y border-[#E2E8F0]/70 bg-[#F8FAFC]/80 text-xs font-semibold text-slate-700"
         >
           <tr>
-            <th class="py-3.5 pl-14 pr-4 font-semibold">Name</th>
+            <th class="py-3.5 pl-6 pr-4 font-semibold">Name</th>
             <th class="px-4 py-3.5 font-semibold">Email</th>
             <th class="px-4 py-3.5 font-semibold">Division</th>
             <th class="px-4 py-3.5 font-semibold">Requested Role</th>
@@ -91,7 +91,7 @@ const getRoleBadgeClass = (role?: string) => {
               </div>
             </th>
             <th class="px-4 py-3.5 font-semibold">Status</th>
-            <th class="py-3.5 pl-4 pr-12 font-semibold text-center">Actions</th>
+            <th class="py-3.5 pl-4 pr-6 font-semibold text-center">Actions</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100 text-xs">
@@ -113,7 +113,7 @@ const getRoleBadgeClass = (role?: string) => {
               :key="item.id"
               class="hover:bg-slate-50/50 transition-colors"
             >
-              <td class="py-3.5 pr-4 whitespace-nowrap font-semibold text-slate-900">
+              <td class="py-3.5 pl-6 pr-4 whitespace-nowrap font-semibold text-slate-900">
                 {{ item.requester_name }}
               </td>
               <td class="px-4 py-3.5 whitespace-nowrap text-[#4b6b94]">
@@ -140,7 +140,7 @@ const getRoleBadgeClass = (role?: string) => {
                   {{ item.status }}
                 </span>
               </td>
-              <td class="py-3.5 pl-4 text-center whitespace-nowrap">
+              <td class="py-3.5 pl-4 pr-6 text-center whitespace-nowrap">
                 <button
                   type="button"
                   class="inline-flex h-8 items-center justify-center rounded-lg border border-blue-400 bg-white px-5 text-xs font-medium text-blue-600 shadow-2xs transition-all hover:bg-blue-50 cursor-pointer"
