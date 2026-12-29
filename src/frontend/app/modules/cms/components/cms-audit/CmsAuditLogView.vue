@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import type { CmsActivityKind, CmsActivityType } from '../../types/cms.types'
-import { useCmsAuditTrail } from '../../composables/useCmsAuditTrail'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useCmsActivityStore } from '../../stores/cms-activity.store'
+import type { CmsActivityAction, CmsActivityEntityType } from '../../types/cms-activity.types'
 import { downloadCmsCsv } from '../../utils/cmsExport'
 import { formatCmsDateTime } from '../../utils/cmsFormat'
 import CmsPagination from '../cms-list/CmsPagination.vue'
@@ -11,98 +11,96 @@ import CmsAuditToolbar from './CmsAuditToolbar.vue'
 import CmsAuditTable from './CmsAuditTable.vue'
 
 const toast = useToast()
-const { activities, addActivity } = useCmsAuditTrail()
+const activityStore = useCmsActivityStore()
 
 const search = ref('')
 const dateFrom = ref('')
 const dateTo = ref('')
-const kindFilter = ref<'all' | CmsActivityKind>('all')
-const typeFilter = ref<'all' | CmsActivityType>('all')
+const entityTypeFilter = ref<'' | CmsActivityEntityType>('')
+const actionFilter = ref<'' | CmsActivityAction>('')
 const currentPage = ref(1)
 const pageSize = ref(10)
 
-const filteredActivities = computed(() => {
+const loadActivities = () => {
+  activityStore.fetchActivities({
+    page: currentPage.value,
+    page_size: pageSize.value,
+    entity_type: entityTypeFilter.value || null,
+    action: actionFilter.value || null
+  })
+}
+
+// Dropdown filter API -> reset ke page 1 dan hit API 1x
+watch([entityTypeFilter, actionFilter], () => {
+  currentPage.value = 1
+  loadActivities()
+})
+
+const handlePageChange = (page: number) => {
+  currentPage.value = page
+  loadActivities()
+}
+
+const handlePageSizeChange = (size: number) => {
+  pageSize.value = size
+  currentPage.value = 1
+  loadActivities()
+}
+
+// Filter tambahan client-side (search & date) untuk halaman yang sedang tampil
+const displayedItems = computed(() => {
   const query = search.value.trim().toLowerCase()
-
-  return activities.value.filter((activity) => {
-    if (kindFilter.value !== 'all' && activity.kind !== kindFilter.value) return false
-    if (typeFilter.value !== 'all' && activity.type !== typeFilter.value) return false
-
-    if (dateFrom.value) {
-      const itemDate = activity.timestamp.slice(0, 10)
-      if (itemDate < dateFrom.value) return false
-    }
-
-    if (dateTo.value) {
-      const itemDate = activity.timestamp.slice(0, 10)
-      if (itemDate > dateTo.value) return false
-    }
-
+  return activityStore.items.filter((item) => {
+    if (dateFrom.value && item.date.slice(0, 10) < dateFrom.value) return false
+    if (dateTo.value && item.date.slice(0, 10) > dateTo.value) return false
     if (!query) return true
-
     return [
-      activity.id,
-      activity.contentTitle,
-      activity.detail ?? '',
-      activity.actor,
-      activity.type,
-      activity.kind
-    ].some(value => value.toLowerCase().includes(query))
+      item.id,
+      item.entity?.name ?? '',
+      item.actor?.name ?? '',
+      item.action,
+      item.entity_type
+    ].some((v) => v.toLowerCase().includes(query))
   })
 })
 
-const paginatedActivities = computed(() => {
-  const start = (currentPage.value - 1) * pageSize.value
-  return filteredActivities.value.slice(start, start + pageSize.value)
-})
-
-const contentActivityCount = computed(() =>
-  activities.value.filter(a => a.kind === 'portfolio' || a.kind === 'partnership').length
+const contentActivityCount = computed(
+  () =>
+    activityStore.items.filter(
+      (a) => a.entity_type === 'PROJECT' || a.entity_type === 'PARTNERSHIP'
+    ).length
 )
 
-const workflowActivityCount = computed(() =>
-  activities.value.filter(a => a.kind === 'workflow').length
+const exportsCount = computed(
+  () => activityStore.items.filter((a) => a.action === 'EXPORTED').length
 )
-
-const exportsCount = computed(() =>
-  activities.value.filter(a => a.type === 'exported').length
-)
-
-watch([search, dateFrom, dateTo, kindFilter, typeFilter], () => {
-  currentPage.value = 1
-})
 
 const handleExport = () => {
-  const rows = filteredActivities.value.map(item => [
+  const rows = displayedItems.value.map((item) => [
     item.id,
-    formatCmsDateTime(item.timestamp),
-    item.actor,
-    item.kind,
-    item.type,
-    item.contentTitle,
-    item.detail ?? ''
+    formatCmsDateTime(item.date),
+    item.actor?.name ?? '',
+    item.entity_type,
+    item.action,
+    item.entity?.name ?? ''
   ])
 
   downloadCmsCsv(
     `cms-audit-log-${new Date().toISOString().slice(0, 10)}.csv`,
-    ['Entry ID', 'Timestamp', 'Actor', 'Module', 'Action', 'Subject', 'Detail'],
+    ['Entry ID', 'Timestamp', 'Actor', 'Module', 'Action', 'Subject'],
     rows
   )
 
-  addActivity({
-    type: 'exported',
-    kind: 'workflow',
-    contentId: 'audit-log',
-    contentTitle: 'CMS Audit Log',
-    detail: `Exported ${filteredActivities.value.length} audit entries to CSV`
-  })
-
   toast.add({
     title: 'Audit log exported',
-    description: `${filteredActivities.value.length} entries downloaded as CSV.`,
+    description: `${displayedItems.value.length} entries downloaded as CSV.`,
     color: 'success'
   })
 }
+
+onMounted(() => {
+  loadActivities()
+})
 </script>
 
 <template>
@@ -110,9 +108,9 @@ const handleExport = () => {
     <CmsAuditHeader @export="handleExport" />
 
     <CmsAuditStats
-      :total-entries="activities.length"
+      :total-entries="activityStore.pagination.total"
       :content-activity="contentActivityCount"
-      :workflow-activity="workflowActivityCount"
+      :workflow-activity="0"
       :exports-count="exportsCount"
     />
 
@@ -120,23 +118,20 @@ const handleExport = () => {
       v-model:search="search"
       v-model:date-from="dateFrom"
       v-model:date-to="dateTo"
-      v-model:kind-filter="kindFilter"
-      v-model:type-filter="typeFilter"
-      :total-matching="filteredActivities.length"
+      v-model:entity-type-filter="entityTypeFilter"
+      v-model:action-filter="actionFilter"
+      :total-matching="activityStore.pagination.total"
     />
 
-    <CmsAuditTable :items="paginatedActivities">
-      <template
-        v-if="filteredActivities.length > 0"
-        #footer
-      >
+    <CmsAuditTable :items="displayedItems" :is-loading="activityStore.isLoadingTable">
+      <template v-if="activityStore.pagination.total > 0" #footer>
         <CmsPagination
-          :current-page="currentPage"
-          :page-size="pageSize"
-          :total-items="filteredActivities.length"
+          :current-page="activityStore.pagination.page"
+          :page-size="activityStore.pagination.page_size"
+          :total-items="activityStore.pagination.total"
           item-label="entries"
-          @update:current-page="currentPage = $event"
-          @update:page-size="pageSize = $event; currentPage = 1"
+          @update:current-page="handlePageChange"
+          @update:page-size="handlePageSizeChange"
         />
       </template>
     </CmsAuditTable>
