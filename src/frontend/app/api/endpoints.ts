@@ -85,5 +85,8 @@ export const ENDPOINTS = {
       `/api/v1/partnerships/${partnershipId}/documents/${documentId}/file`,
     DOWNLOAD_DOCUMENT_FILE: (partnershipId: string, documentId: string) =>
       `/api/v1/partnerships/${partnershipId}/documents/${documentId}/download`
+  },
+  ACTIVITIES: {
+    BASE: '/api/v1/activities'
   }
 } as const

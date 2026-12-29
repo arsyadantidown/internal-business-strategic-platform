@@ -1,76 +1,108 @@
 <script setup lang="ts">
-import type { CmsActivityItem, CmsActivityKind, CmsActivityType } from '../../types/cms.types'
+import type { CmsActivityItem } from '../../types/cms-activity.types'
 import { formatCmsDateTime } from '../../utils/cmsFormat'
 
 interface Props {
   items: CmsActivityItem[]
+  isLoading?: boolean
 }
 
 defineProps<Props>()
 
-const activityTypeStyles: Record<CmsActivityType, { label: string; icon: string; className: string }> = {
-  'created': {
+const actionStyles: Record<string, { label: string; icon: string; className: string }> = {
+  CREATED: {
     label: 'Created',
     icon: 'i-lucide-plus',
     className: 'border-blue-200 bg-blue-50 text-blue-700'
   },
-  'updated': {
+  UPDATED: {
     label: 'Updated',
     icon: 'i-lucide-pencil',
     className: 'border-amber-200 bg-amber-50 text-amber-700'
   },
-  'scheduled': {
-    label: 'Scheduled',
-    icon: 'i-lucide-calendar-clock',
-    className: 'border-sky-200 bg-sky-50 text-sky-700'
-  },
-  'published': {
-    label: 'Published',
-    icon: 'i-lucide-send',
-    className: 'border-emerald-200 bg-emerald-50 text-emerald-700'
-  },
-  'archived': {
-    label: 'Archived',
-    icon: 'i-lucide-archive',
-    className: 'border-slate-200 bg-slate-100 text-slate-600'
-  },
-  'deleted': {
+  DELETED: {
     label: 'Deleted',
     icon: 'i-lucide-trash-2',
     className: 'border-rose-200 bg-rose-50 text-rose-700'
   },
-  'stage-changed': {
-    label: 'Stage Changed',
-    icon: 'i-lucide-columns-3',
-    className: 'border-violet-200 bg-violet-50 text-violet-700'
-  },
-  'exported': {
+  EXPORTED: {
     label: 'Exported',
     icon: 'i-lucide-download',
     className: 'border-teal-200 bg-teal-50 text-teal-700'
+  },
+  IMPORTED: {
+    label: 'Imported',
+    icon: 'i-lucide-upload',
+    className: 'border-indigo-200 bg-indigo-50 text-indigo-700'
   }
 }
 
-const activityKindStyles: Record<CmsActivityKind, { label: string; className: string }> = {
-  portfolio: {
+const entityTypeStyles: Record<string, { label: string; className: string }> = {
+  PROJECT: {
     label: 'Portfolio',
     className: 'border-blue-200 bg-blue-50 text-blue-600'
   },
-  partnership: {
+  PARTNERSHIP: {
     label: 'Partnership',
-    className: 'border-amber-200 bg-amber-50/70 text-amber-700'
-  },
-  workflow: {
-    label: 'Workflow',
-    className: 'border-indigo-200 bg-indigo-50 text-indigo-600'
+    className: 'border-violet-200 bg-violet-50 text-violet-700'
   }
 }
+
+const getActionStyle = (action: string) =>
+  actionStyles[action] ?? {
+    label: action,
+    icon: 'i-lucide-activity',
+    className: 'border-slate-200 bg-slate-50 text-slate-600'
+  }
+
+const getEntityStyle = (entityType: string) =>
+  entityTypeStyles[entityType] ?? {
+    label: entityType,
+    className: 'border-slate-200 bg-slate-50 text-slate-600'
+  }
 
 const getInitials = (name: string) => {
   const parts = name.trim().split(/\s+/).filter(Boolean)
   if (parts.length === 0) return 'AD'
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase()
+}
+
+const isUuid = (val: unknown) =>
+  typeof val === 'string' &&
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val)
+
+const formatLabel = (field: string) => field.replaceAll('_', ' ')
+
+const formatValue = (val: unknown) => {
+  if (val === null || val === undefined || val === '') return '-'
+  if (typeof val === 'boolean') return val ? 'Yes' : 'No'
+  return String(val)
+}
+
+const formatDetail = (item: CmsActivityItem): string => {
+  const changes = item.details?.changes
+  if (!changes) return '-'
+  const entries = Object.entries(changes)
+  if (entries.length === 0) return '-'
+
+  // Jika cuma 1 field berubah
+  if (entries.length === 1) {
+    const [field, change] = entries[0]
+    if (field === 'documents') return 'Document changed'
+    if (
+      !isUuid(change.old) &&
+      !isUuid(change.new) &&
+      typeof change.old !== 'object' &&
+      typeof change.new !== 'object'
+    ) {
+      return `${formatLabel(field)}: ${formatValue(change.old)} → ${formatValue(change.new)}`
+    }
+    return `Updated: ${formatLabel(field)}`
+  }
+
+  // Jika banyak field berubah -> tampilkan ringkas agar tabel tetap rapi
+  return `Updated ${entries.length} fields: ${entries.map(([f]) => formatLabel(f)).join(', ')}`
 }
 </script>
 
@@ -101,100 +133,98 @@ const getInitials = (name: string) => {
           </tr>
         </thead>
 
-        <tbody
-          v-if="items.length === 0"
-          class="divide-y divide-slate-100"
-        >
+        <tbody v-if="isLoading" class="divide-y divide-slate-100">
           <tr>
-            <td
-              colspan="6"
-              class="px-5 py-12 text-center text-xs text-slate-400"
-            >
+            <td colspan="6" class="px-5 py-12 text-center text-xs text-slate-400">
+              <UIcon
+                name="i-lucide-loader-2"
+                class="mx-auto mb-2 h-5 w-5 animate-spin text-blue-600"
+              />
+              Loading audit log entries...
+            </td>
+          </tr>
+        </tbody>
+
+        <tbody v-else-if="items.length === 0" class="divide-y divide-slate-100">
+          <tr>
+            <td colspan="6" class="px-5 py-12 text-center text-xs text-slate-400">
               No audit log entries match the current filters.
             </td>
           </tr>
         </tbody>
 
-        <tbody
-          v-else
-          class="divide-y divide-slate-100"
-        >
-          <tr
-            v-for="item in items"
-            :key="item.id"
-            class="transition-colors hover:bg-slate-50/70"
-          >
+        <tbody v-else class="divide-y divide-slate-100">
+          <tr v-for="item in items" :key="item.id" class="transition-colors hover:bg-slate-50/70">
             <!-- Timestamp + Entry ID -->
-            <td class="px-5 py-3.5 whitespace-nowrap">
+            <td class="whitespace-nowrap px-5 py-3.5">
               <div class="font-semibold text-slate-800">
-                {{ formatCmsDateTime(item.timestamp) }}
+                {{ formatCmsDateTime(item.date) }}
               </div>
-              <div class="mt-0.5 font-mono text-[10px] text-slate-400">
+              <div
+                class="mt-0.5 max-w-[180px] truncate font-mono text-[10px] text-slate-400"
+                :title="item.id"
+              >
                 {{ item.id }}
               </div>
             </td>
 
             <!-- Actor -->
-            <td class="px-4 py-3.5 whitespace-nowrap">
+            <td class="whitespace-nowrap px-4 py-3.5">
               <div class="flex items-center gap-2.5">
-                <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-[10px] font-bold text-slate-700">
-                  {{ getInitials(item.actor || 'Admin') }}
+                <span
+                  class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-[10px] font-bold text-slate-700"
+                >
+                  {{ getInitials(item.actor?.name || 'System') }}
                 </span>
                 <div>
                   <div class="font-semibold text-slate-800">
-                    {{ item.actor || 'Admin' }}
+                    {{ item.actor?.name || 'System' }}
                   </div>
                   <div class="text-[10px] text-slate-400">
-                    Super Admin
+                    {{ item.actor?.role_name || '-' }}
                   </div>
                 </div>
               </div>
             </td>
 
             <!-- Module -->
-            <td class="px-4 py-3.5 whitespace-nowrap">
+            <td class="whitespace-nowrap px-4 py-3.5">
               <span
                 class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold"
-                :class="activityKindStyles[item.kind]?.className || 'border-slate-200 bg-slate-50 text-slate-600'"
+                :class="getEntityStyle(item.entity_type).className"
               >
-                {{ activityKindStyles[item.kind]?.label || item.kind }}
+                {{ getEntityStyle(item.entity_type).label }}
               </span>
             </td>
 
             <!-- Action -->
-            <td class="px-4 py-3.5 whitespace-nowrap">
+            <td class="whitespace-nowrap px-4 py-3.5">
               <span
                 class="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold"
-                :class="activityTypeStyles[item.type]?.className || 'border-slate-200 bg-slate-50 text-slate-600'"
+                :class="getActionStyle(item.action).className"
               >
-                <UIcon
-                  :name="activityTypeStyles[item.type]?.icon || 'i-lucide-activity'"
-                  class="h-3 w-3"
-                />
-                <span>{{ activityTypeStyles[item.type]?.label || item.type }}</span>
+                <UIcon :name="getActionStyle(item.action).icon" class="h-3 w-3" />
+                <span>{{ getActionStyle(item.action).label }}</span>
               </span>
             </td>
 
             <!-- Subject -->
             <td class="px-4 py-3.5">
               <span class="font-semibold text-slate-800">
-                {{ item.contentTitle }}
+                {{ item.entity?.name || '-' }}
               </span>
             </td>
 
             <!-- Detail -->
-            <td class="px-5 py-3.5 text-slate-500 max-w-xs">
-              {{ item.detail || '-' }}
+            <td class="max-w-xs px-5 py-3.5 text-slate-500" :title="formatDetail(item)">
+              <span class="line-clamp-2">{{ formatDetail(item) }}</span>
             </td>
           </tr>
         </tbody>
       </table>
     </div>
 
-    <div
-      v-if="$slots.footer"
-      class="border-t border-slate-100 px-5 py-3"
-    >
+    <div v-if="$slots.footer" class="border-t border-slate-100 px-5 py-3">
       <slot name="footer" />
     </div>
   </div>
