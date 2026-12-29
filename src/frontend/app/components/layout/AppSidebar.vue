@@ -91,7 +91,7 @@ const navigationSections: NavigationSection[] = [
             permission: 'partnership.manage',
             to: '/admin/content/partnership'
           },
-          { label: 'Partnership Workflow', to: '/admin/content/workflow' },
+          // { label: 'Partnership Workflow', to: '/admin/content/workflow' },
           { label: 'Product', to: '/admin/content/product', permission: 'portfolio.manage' },
           {
             label: 'Master Data',
