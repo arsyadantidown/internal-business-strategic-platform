@@ -350,32 +350,30 @@ async def test_summary_on_track_rate(client, admin, refs, monkeypatch, end_offse
         assert data["on_track_rate"] == 88.9
 
 
-# Persona policy approved by Arsyad: role-only dashboard entry with no admin bypass.
-# Financial fields are masked separately, based on financial.view.
+# Executive and Engineering policy: role-only entry with no admin bypass, and financial
+# fields masked separately by financial.view. Commercial access has its own rules, covered
+# in test_commercial_dashboard.py; its persona is only checked here as denied.
 EXECUTIVE = tuple(f"{URL}/{endpoint}" for endpoint in ENDPOINTS)
 ENGINEERING = "/api/v1/engineering-dashboard"
-COMMERCIAL = "/api/v1/commercial-dashboard"
-ROUTES = (*EXECUTIVE, ENGINEERING, COMMERCIAL)
+ROUTES = (*EXECUTIVE, ENGINEERING)
 
 
 @pytest.mark.parametrize("route", ROUTES)
 async def test_persona_matrix(client, admin, engineer, commercial, no_role, route):
     for headers, allowed in ((admin, EXECUTIVE), (engineer, (ENGINEERING,)),
-                             (commercial, (COMMERCIAL,)), (no_role, ())):
+                             (commercial, ()), (no_role, ())):
         response = await client.get(route, headers=headers)
         assert response.status_code == (200 if route in allowed else 403)
     assert (await client.get(route)).status_code == 403
     assert (await client.get(route, headers={"Authorization": "Bearer invalid"})).status_code == 401
-    target = {ENGINEERING: "ENGINEER_PROJECT_LEAD", COMMERCIAL: "COMMERCIAL_PARTNERSHIP_OFFICER"}.get(
-        route, "SUPER_ADMIN"
-    )
+    target = "ENGINEER_PROJECT_LEAD" if route == ENGINEERING else "SUPER_ADMIN"
     spoof = await client.get(route, headers={**no_role, "X-Role": target}, params={"role_code": target})
     assert spoof.status_code == 403
 
 
 @pytest.mark.parametrize("code,fixture,routes", [
     ("SUPER_ADMIN", "admin", EXECUTIVE),
-    ("COMMERCIAL_PARTNERSHIP_OFFICER", "commercial", (COMMERCIAL,)),
+    ("COMMERCIAL_PARTNERSHIP_OFFICER", "commercial", ()),
     ("ENGINEER_PROJECT_LEAD", "engineer", (ENGINEERING,)),
 ])
 async def test_role_without_grants(client, db, request, code, fixture, routes, admin, commercial, engineer):
@@ -385,9 +383,6 @@ async def test_role_without_grants(client, db, request, code, fixture, routes, a
             data = (await client.get(route, headers=headers)).json()["data"]
             if code == "SUPER_ADMIN" and route.endswith("/summary"):
                 assert FINANCIAL_KEYS.issubset(data)
-            elif code == "COMMERCIAL_PARTNERSHIP_OFFICER":
-                assert data["financial_visible"] is True
-                assert "pipeline_value" in data["summary"]
             elif code == "ENGINEER_PROJECT_LEAD":
                 assert "roi_percent" not in data["summary"]
 
@@ -426,7 +421,7 @@ async def test_role_change_with_same_token(client, no_role, db):
         await db.commit()
 
     for code, allowed in [("SUPER_ADMIN", EXECUTIVE), ("ENGINEER_PROJECT_LEAD", (ENGINEERING,)),
-                          ("COMMERCIAL_PARTNERSHIP_OFFICER", (COMMERCIAL,))]:
+                          ("COMMERCIAL_PARTNERSHIP_OFFICER", ())]:
         user.role_id = await db.scalar(select(Role.id).where(Role.code == code))
         await db.commit()
         for route in ROUTES:
