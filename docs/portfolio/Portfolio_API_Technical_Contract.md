@@ -131,7 +131,7 @@ Pagination is under data, not meta. A page beyond the last returns [] with real 
 | progress_percent | number | Date-derived, rounded to 1 decimal |
 | remaining_days | integer | Clamped timeline days |
 | is_featured | boolean | Non-null |
-| cover_image_url | null | Always null in current list/partner callers |
+| cover_image_url | string or null | Nullable. The Faddel list at 58bb6c8 defaults to null. On origin/main at 44978b7 the directory returns a preview URL for an available cover image (1e01150). Use a fallback when there is no image. Partner cards use their own caller. |
 | updated_at | datetime string | Non-null |
 | value_before_tax | number | Only with financial.view; sole financial card field |
 
@@ -469,6 +469,7 @@ Sources: `src/backend/app/api/partners/views.py::get_partner_detail`, `usecase.p
 | active_projects | integer | Status code ON_GOING only, independent of dates |
 | overdue_projects | integer | Matching ON_GOING projects whose end_date is strictly before today's date in Asia/Jakarta |
 | completion_rate | number | CLOSED count / all matching live projects across all statuses x 100, rounded to one decimal. Zero for an empty result |
+| on_track_rate | number or null | (active_projects - overdue_projects) / active_projects x 100, rounded to one decimal. Null when active_projects is zero. Available with portfolio.view. |
 | roi_percent | number or null | Proposed project-cost-based ROI. Aggregate net profit / aggregate (COGS + operational cost) x 100 for matching ON_GOING and CLOSED projects, rounded to one decimal. Null when cost is zero. Requires financial.view |
 | status_counts | array | Objects {id: UUID, code: string, name: string, count: integer} |
 | total_value_before_tax | number | Financial-only key; ON_GOING/CLOSED values summed |
@@ -496,6 +497,7 @@ curl "https://api.example.test/api/v1/dashboard/summary?year=2026" -H "Authoriza
     "active_projects": 1,
     "overdue_projects": 0,
     "completion_rate": 0.0,
+    "on_track_rate": 100.0,
     "roi_percent": 233.3,
     "total_value_before_tax": 1000.0,
     "total_revenue": 1000.0,
@@ -1026,7 +1028,7 @@ These are **recommended frontend behaviors**, not additional implemented backend
 
 - Share the filter model between directory/dashboard; reset page after changing filters. Dashboard does not support pagination/sorting.
 - Treat absent financial keys as unavailable, never as zero; disable financial sorting without permission and clear cached financial data on user/permission changes.
-- Render optional/null customer, industry, narratives and cover safely. Directory/partner cards currently require an image placeholder even if detail has an image.
+- Render optional/null customer, industry, narratives and cover safely. Use a placeholder when the card has no URL. The Faddel baseline directory omits image signing. The directory on origin/main at 44978b7 supports signed covers.
 - Display backend timeline/profit values. Agree currency/precision policy rather than relying on binary floating-point for accounting calculations.
 - Partner project arrays can contain the same project in different roles: project ID alone may not be a unique UI key.
 - Charts return represented groups only. Explain why industry totals can omit unclassified projects; add zero categories client-side only if desired.
@@ -1087,6 +1089,33 @@ The automated run used the rebuilt backend image and a disposable PostgreSQL dat
 
 Business approval is pending for the proposed ROI definition. It divides aggregate net profit by aggregate COGS plus operational cost for matching ON_GOING and CLOSED projects, then multiplies by 100.
 
+### Engineering Dashboard integration
+
+| Panel | Existing endpoint and field mapping |
+|---|---|
+| Technical Project Metrics | GET /api/v1/dashboard/summary. Use active_projects for Active Projects and the CLOSED entry in status_counts for Completed Projects. A missing CLOSED bucket in a successful response means zero. |
+| Portfolio Execution Status | GET /api/v1/dashboard/summary. Render status_counts as the distribution. Show overdue_projects, completion_rate and on_track_rate separately. Overdue projects are a subset of ON_GOING. |
+| Portfolio ROI | Use roi_percent from GET /api/v1/dashboard/summary and label it Portfolio ROI. It divides aggregate net profit by aggregate COGS plus operational cost, then multiplies by 100, for matching ON_GOING and CLOSED projects. Requires financial.view and returns null when aggregate cost is zero. |
+| Industry Overview | GET /api/v1/dashboard/projects-by-industry. Use project_count per industry. Projects without a resolved industry are excluded from this grouping. |
+| Featured Portfolio | GET /api/v1/projects?is_featured=true&year=2026&page=1&page_size=4&sort=-updated_at. Use a fallback for null cover_image_url. |
+| Project detail | GET /api/v1/projects/{project_id}. Use the returned status, timeline, tech stacks and success metrics. Timeline progress is based on dates. |
+
+On-Track Rate is a proposed definition pending business confirmation. It measures the percentage of matching live ON_GOING projects that have not passed their end date. The calculation reuses active_projects and overdue_projects from the same summary query. A project ending today in Asia/Jakarta counts as on track. Project.end_date is NOT NULL, so missing end dates are not part of the current data model. The metric does not measure actual work progress, quality or milestone completion.
+
+Resource Utilization awaits allocation and capacity data. Actual Project Performance awaits structured KPI definitions and measurements. Historical KPI Delta awaits verified history coverage and period definitions.
+
+ENG-02 baseline: 69 tests passed with the featured directory regression. Seven basic manual Swagger scenarios were reported as verified before ENG-04. ENG-04 recorded 73 passing tests including the locally modified portfolio calculation test file.
+
+### Manual Swagger retest on the Faddel working tree
+
+| Scenario | total_projects | active_projects | overdue_projects | on_track_rate | completion_rate | roi_percent |
+|---|---:|---:|---:|---:|---:|---:|
+| MT-08, no year filter | 11 | 11 | 0 | 100 | 0 | 202.3 |
+| MT-09, year=2026 | 7 | 7 | 0 | 100 | 0 | 197.3 |
+| MT-10, year=2024 | 0 | 0 | 0 | null | 0 | null |
+
+All three reported response bodies matched expectations. MT-10 returned status_counts: []. HTTP status codes were not explicitly captured. Automated financial masking passed. Manual role comparison remains pending. These observations apply to the tested Faddel working tree. Integrated behavior on origin/main requires separate verification.
+
 ## 17. Open questions / NEEDS VERIFICATION
 
 | Area | Verified behavior and remaining question |
@@ -1095,7 +1124,7 @@ Business approval is pending for the proposed ROI definition. It divides aggrega
 | Currency/precision | No currency returned; JSON numbers can lose precision in JS. NEEDS VERIFICATION display currency and decimal strategy |
 | Financial scope | annual_revenue text remains visible without financial.view. NEEDS VERIFICATION whether intended |
 | Permission discovery | auth/me exposes role metadata, not permission codes. NEEDS VERIFICATION supported frontend permission source; README labels role mapping as proposed |
-| Cover images | Directory/partner cards return null. NEEDS VERIFICATION whether frontend requires URLs on those cards |
+| Cover images | Faddel baseline directory and partner cards return null. The origin/main directory at 44978b7 supports image previews and falls back to null without an image. Verify integration separately. |
 | Industry chart | Unclassified projects omitted. NEEDS VERIFICATION whether an Unspecified bucket is required |
 | Template | Static headers generated on demand; no master dropdowns. NEEDS VERIFICATION whether master guidance is expected |
 | Partner validation | Preview lacks final partner name/ID/duplicate-role validation and may silently ignore malformed segments. NEEDS VERIFICATION whether preview should report these earlier |

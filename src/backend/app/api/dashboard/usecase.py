@@ -16,6 +16,12 @@ class DashboardUseCase:
         total = data["total_projects"]
         data["completion_rate"] = round(closed / total * 100, 1) if total else 0.0
 
+        active = data["active_projects"]
+        data["on_track_rate"] = (
+            round((active - data["overdue_projects"]) / active * 100, 1)
+            if active else None
+        )
+
         cost = data.pop("total_cost")
         if include_financial:
             data["roi_percent"] = (

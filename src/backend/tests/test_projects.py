@@ -1,4 +1,5 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
+from uuid import UUID
 from decimal import Decimal
 
 import pytest
@@ -251,6 +252,63 @@ async def test_soft_delete(client, admin, refs, db):
     # kode project yang sudah dihapus boleh dipakai lagi, tapi tidak boleh ada dua yang aktif
     assert (await create(client, admin, project_payload(refs, code="sd_1"))).status_code == 201
     assert (await create(client, admin, project_payload(refs, code="SD_1"))).status_code == 409
+
+
+async def test_featured_directory_filters_and_paginates_in_stable_order(client, admin, refs, db):
+    baseline = datetime(2026, 6, 1, tzinfo=timezone.utc)
+
+    async def add_project(code, day, *, year=2026, featured=True, deleted=False):
+        response = await create(
+            client, admin, project_payload(refs, code=code, year=year, is_featured=featured)
+        )
+        assert response.status_code == 201, response.text
+        project_id = response.json()["data"]["id"]
+        if deleted:
+            response = await client.delete(f"{URL}/{project_id}", headers=admin)
+            assert response.status_code == 200, response.text
+
+        project = await db.get(Project, UUID(project_id))
+        project.updated_at = baseline + timedelta(days=day)
+        await db.commit()
+        return project_id
+
+    oldest = await add_project("FEATURED_OLDEST", 0)
+    tied_a = await add_project("FEATURED_TIED_A", 1)
+    newest = await add_project("FEATURED_NEWEST", 3)
+    tied_b = await add_project("FEATURED_TIED_B", 1)
+    next_newest = await add_project("FEATURED_NEXT", 2)
+    other_year = await add_project("FEATURED_OTHER_YEAR", 4, year=2025)
+    non_featured = await add_project("NOT_FEATURED", 5, featured=False)
+    soft_deleted = await add_project("FEATURED_DELETED", 6, deleted=True)
+
+    lower_id, higher_id = sorted((tied_a, tied_b), key=UUID)
+    expected_pages = ([newest, next_newest, lower_id, higher_id], [oldest])
+    params = {"is_featured": "true", "year": 2026, "page_size": 4, "sort": "-updated_at"}
+    returned_ids = []
+    for page, expected_ids in enumerate(expected_pages, start=1):
+        response = await client.get(URL, headers=admin, params={**params, "page": page})
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert set(body) == {"success", "message", "data", "meta"}
+        assert body["success"] is True
+        assert body["message"] == "Data project berhasil diambil."
+        assert body["meta"] is None
+
+        data = body["data"]
+        assert data["page"] == page
+        assert data["page_size"] == 4
+        assert data["total"] == 5
+        assert data["total_pages"] == 2
+        items = data["items"]
+        ids = [item["id"] for item in items]
+        assert ids == expected_ids
+        assert all(item["is_featured"] is True and item["year"] == 2026 for item in items)
+        assert all(item["cover_image_url"] is None for item in items)
+        returned_ids.extend(ids)
+
+    assert len(returned_ids) == len(set(returned_ids))
+    assert set(returned_ids).isdisjoint({other_year, non_featured, soft_deleted})
+
 
 
 # ───────────────────────── PUT per perspektif ─────────────────────────

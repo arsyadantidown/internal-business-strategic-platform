@@ -1,9 +1,10 @@
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
 import pytest_asyncio
 
+from app.api.dashboard import repository as dashboard_repository
 from app.api.projects.calculations import today_wib
 from tests.test_projects import project_payload
 
@@ -77,9 +78,10 @@ async def test_summary_with_financial_permission(client, admin, refs, dashboard_
     assert data["roi_percent"] == 216.2
     assert data["overdue_projects"] == 1
     assert data["completion_rate"] == 25.0
+    assert data["on_track_rate"] == 50.0
     assert set(data) == {
         "total_projects", "active_projects", "overdue_projects", "completion_rate",
-        "status_counts", *FINANCIAL_KEYS,
+        "status_counts", "on_track_rate", *FINANCIAL_KEYS,
     }
     for row in data["status_counts"]:
         assert row["id"] == refs["status"][row["code"]]
@@ -92,6 +94,7 @@ async def test_summary_without_financial_permission(client, admin, engineer, das
     assert FINANCIAL_KEYS.isdisjoint(hidden)
     assert hidden["total_projects"] == 4
     assert hidden["active_projects"] == 2
+    assert hidden["on_track_rate"] == 50.0
     assert hidden == {key: value for key, value in visible.items() if key not in FINANCIAL_KEYS}
 
 
@@ -207,6 +210,10 @@ async def test_filters_match_project_listing(
     )
     assert data["overdue_projects"] == int("ongoing" in project_keys)
     assert data["completion_rate"] == round(statuses.get("CLOSED", 0) / len(project_keys) * 100, 1)
+    expected_by_active = {(0, 0): None, (1, 0): 0.0, (1, 1): 100.0, (2, 1): 50.0}
+    assert data["on_track_rate"] == expected_by_active[
+        (active, int("other" in project_keys))
+    ]
     for endpoint, expected in zip(GROUP_ENDPOINTS, (units, industries)):
         rows = await dashboard_data(client, admin, endpoint, **params)
         assert len(rows) == len(expected)
@@ -256,6 +263,7 @@ async def test_empty_dashboard(client, admin):
     data = await dashboard_data(client, admin, "summary")
     assert_summary(data, total=0, active=0, statuses={}, value="0", profit="0")
     assert data["roi_percent"] is None
+    assert data["on_track_rate"] is None
     assert data["completion_rate"] == 0
     assert data["overdue_projects"] == 0
     for endpoint in GROUP_ENDPOINTS:
@@ -274,3 +282,43 @@ async def test_summary_roi_edge_cases(client, admin, refs, value, cogs, expected
     assert response.status_code == 201, response.text
     data = await dashboard_data(client, admin, "summary")
     assert data["roi_percent"] == expected
+
+
+@pytest.mark.parametrize(
+    "end_offsets, expected",
+    [
+        ((0, 1), 100.0),
+        ((-1, -1, 0, 1, 1, 1, 1, 1, 1, 1), 80.0),
+        ((-2, -1), 0.0),
+        ((-1, 0, 1), 66.7),
+    ],
+    ids=["all-on-track", "eight-of-ten", "all-overdue", "rounded"],
+)
+async def test_summary_on_track_rate(client, admin, refs, monkeypatch, end_offsets, expected):
+    today = date(2026, 6, 15)
+    monkeypatch.setattr(dashboard_repository, "today_wib", lambda: today)
+    project_ids = []
+    for index, offset in enumerate(end_offsets):
+        payload = project_payload(
+            refs,
+            code=f"ON_TRACK_{index}",
+            project_status_id=refs["status"]["ON_GOING"],
+            start_date=(today - timedelta(days=10)).isoformat(),
+            end_date=(today + timedelta(days=offset)).isoformat(),
+        )
+        response = await client.post(PROJECTS_URL, headers=admin, json=payload)
+        assert response.status_code == 201, response.text
+        project_ids.append(response.json()["data"]["id"])
+
+    data = await dashboard_data(client, admin, "summary")
+    assert data["active_projects"] == len(end_offsets)
+    assert data["overdue_projects"] == sum(offset < 0 for offset in end_offsets)
+    assert data["on_track_rate"] == expected
+
+    if expected == 80.0:
+        response = await client.delete(f"{PROJECTS_URL}/{project_ids[0]}", headers=admin)
+        assert response.status_code == 200, response.text
+        data = await dashboard_data(client, admin, "summary")
+        assert data["active_projects"] == 9
+        assert data["overdue_projects"] == 1
+        assert data["on_track_rate"] == 88.9
