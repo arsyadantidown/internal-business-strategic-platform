@@ -1135,7 +1135,7 @@ All three reported response bodies matched expectations. MT-10 returned status_c
 
 ## 18. Role-based dashboards
 
-Added 2026-12-30. Describes branch `BE-Update-Faddel` (working tree on base `fda86e2`). Where sections 1-17 differ about dashboard access, this section applies.
+Added 2026-12-30. Describes branch `BE-Update-Faddel`, reconciled with main at `c1c857f`. Where sections 1-17 differ about dashboard access, this section applies.
 
 Access and financial rules are **set per dashboard** and are not the same. Executive and Engineering are each limited to one role and mask money by financial.view. Commercial (PR #60) also admits SUPER_ADMIN and decides money visibility by role.
 
@@ -1410,7 +1410,19 @@ The funnel example is shortened; the response lists every status.
 
 ### 18.9 Verification evidence
 
-**The results below were recorded before reconciliation with PR #60** (checkpoint 53d8242, strict role-only policy on all three dashboards). They do not certify the reconciled code. Results for it are pending.
+**The results below were recorded before reconciliation with PR #60** (checkpoint 53d8242, strict role-only policy on all three dashboards). They do not certify the reconciled code, whose results follow.
+
+**Reconciled code (commit c05c1c4, isolated disposable PostgreSQL, 2026-12-30):**
+
+| Run | Collected | Passed | Failed | Collection errors |
+|---|---|---|---|---|
+| Targeted (dashboard, engineering, commercial, projects, calculations) | 93 | 93 | 0 | 0 |
+| Full, main at c1c857f | 200 | 153 | 47 | 1 |
+| Full, reconciled branch | 212 | 165 | 47 | 1 |
+
+The full suite still does not pass. The reconciled branch adds no new failing test: the same 47 tests and the same collection error fail on main. Of these, 43 and the collection error come from import tests that still use the earlier Excel partner and delimiter format, and 4 from partner create/update/delete routes no longer being registered. Manual verification has not been repeated since reconciliation.
+
+**Earlier results, before reconciliation:**
 
 **Automated (reported by Codex, not re-run for this document):**
 
