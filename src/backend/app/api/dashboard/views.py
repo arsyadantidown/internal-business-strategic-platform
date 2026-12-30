@@ -3,9 +3,9 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.auth.permissions import require_permission
 from app.api.dashboard.repository import DashboardRepository
 from app.api.dashboard.usecase import DashboardUseCase
+from app.api.dashboard.access import require_dashboard_role
 from app.api.projects.permissions import FINANCIAL_VIEW, has_permission
 from app.connections.session import get_db
 from app.core.responses import success_response
@@ -55,7 +55,7 @@ def get_dashboard_filters(
 
 @router.get("/summary")
 async def summary(
-    current_user: User = Depends(require_permission("portfolio.view")),
+    current_user: User = Depends(require_dashboard_role("SUPER_ADMIN")),
     db: AsyncSession = Depends(get_db),
     use_case: DashboardUseCase = Depends(get_dashboard_use_case),
     filters: dict = Depends(get_dashboard_filters),
@@ -73,7 +73,7 @@ async def summary(
 
 @router.get("/projects-by-business-unit")
 async def projects_by_business_unit(
-    current_user: User = Depends(require_permission("portfolio.view")),
+    current_user: User = Depends(require_dashboard_role("SUPER_ADMIN")),
     db: AsyncSession = Depends(get_db),
     use_case: DashboardUseCase = Depends(get_dashboard_use_case),
     filters: dict = Depends(get_dashboard_filters),
@@ -91,7 +91,7 @@ async def projects_by_business_unit(
 
 @router.get("/projects-by-industry")
 async def projects_by_industry(
-    current_user: User = Depends(require_permission("portfolio.view")),
+    current_user: User = Depends(require_dashboard_role("SUPER_ADMIN")),
     db: AsyncSession = Depends(get_db),
     use_case: DashboardUseCase = Depends(get_dashboard_use_case),
     filters: dict = Depends(get_dashboard_filters),

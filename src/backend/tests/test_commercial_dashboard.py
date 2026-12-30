@@ -1,5 +1,6 @@
 import pytest
 
+from tests.test_dashboard import without_grants
 from tests.test_projects import project_payload
 
 URL = "/api/v1/commercial-dashboard"
@@ -21,7 +22,7 @@ async def seed(client, admin, refs):
 
 
 @pytest.mark.asyncio
-async def test_requires_auth_and_permission(client, no_role):
+async def test_requires_auth_and_role(client, no_role):
     assert (await client.get(URL)).status_code in (401, 403)
     assert (await client.get(URL, headers=no_role)).status_code == 403
 
@@ -35,9 +36,9 @@ async def test_empty(client, commercial):
 
 
 @pytest.mark.asyncio
-async def test_numbers_with_financial(client, admin, refs):
+async def test_numbers_with_financial(client, admin, commercial, refs):
     await seed(client, admin, refs)
-    d = (await client.get(URL, headers=admin)).json()["data"]
+    d = (await client.get(URL, headers=commercial)).json()["data"]
     s = d["summary"]
     assert (s["total_deals"], s["pipeline"], s["won"], s["lost"]) == (4, 1, 2, 1)
     assert s["win_rate_percent"] == 66.7 and s["conversion_rate_percent"] == 50.0
@@ -56,23 +57,31 @@ async def test_numbers_with_financial(client, admin, refs):
 
 
 @pytest.mark.asyncio
-async def test_money_hidden_without_financial_permission(client, admin, engineer, refs):
+async def test_money_hidden_without_financial_permission(client, admin, commercial, db, refs):
     await seed(client, admin, refs)
-    response = await client.get(URL, headers=engineer)
+    visible = (await client.get(URL, headers=commercial)).json()["data"]
+    async with without_grants(db, "COMMERCIAL_PARTNERSHIP_OFFICER", "financial.view"):
+        response = await client.get(URL, headers=commercial)
     assert response.status_code == 200
     d = response.json()["data"]
     assert d["financial_visible"] is False and d["summary"]["won"] == 2
+    for section, rows in visible.items():
+        if isinstance(rows, list):
+            assert d[section] == [
+                {k: v for k, v in row.items() if k != "value" and not k.endswith("_value")}
+                for row in rows
+            ]
     for key in ("value", "_value", "avg_won"):
         assert key not in response.text.replace("conversion", "")
 
 
 @pytest.mark.asyncio
-async def test_filters_and_deleted(client, admin, refs):
+async def test_filters_and_deleted(client, admin, commercial, refs):
     await seed(client, admin, refs)
-    d = (await client.get(URL, params={"year": 2025}, headers=admin)).json()["data"]
+    d = (await client.get(URL, params={"year": 2025}, headers=commercial)).json()["data"]
     assert d["summary"]["total_deals"] == 1 and d["summary"]["won"] == 1
-    d = (await client.get(URL, params={"business_unit": "CSD"}, headers=admin)).json()["data"]
+    d = (await client.get(URL, params={"business_unit": "CSD"}, headers=commercial)).json()["data"]
     assert d["summary"]["total_deals"] == 1
-    pid = (await client.get(URL, headers=admin)).json()["data"]["open_proposals"][0]["id"]
+    pid = (await client.get(URL, headers=commercial)).json()["data"]["open_proposals"][0]["id"]
     assert (await client.delete(f"/api/v1/projects/{pid}", headers=admin)).status_code in (200, 204)
-    assert (await client.get(URL, headers=admin)).json()["data"]["summary"]["pipeline"] == 0
+    assert (await client.get(URL, headers=commercial)).json()["data"]["summary"]["pipeline"] == 0
