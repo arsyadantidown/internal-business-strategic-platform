@@ -90,7 +90,8 @@ Source: `src/backend/app/api/projects/repository.py::build_project_conditions`; 
 | Endpoints | Required permissions | Financial behavior |
 |---|---|---|
 | Projects list/detail, partner detail | portfolio.view | financial.view additionally controls protected keys |
-| Dashboard reads | None: entry is by role (section 18) | financial.view controls protected keys |
+| Executive and Engineering dashboards | None: entry is by role (section 18) | financial.view controls protected keys |
+| Commercial dashboard | None: entry is by role (section 18) | Money is visible to every role allowed in |
 | Template | portfolio.manage | No financial.view required |
 | Preview and confirm | portfolio.manage AND financial.view | Reject without either; no masked import response |
 
@@ -1136,7 +1137,7 @@ All three reported response bodies matched expectations. MT-10 returned status_c
 
 Added 2026-12-30. Describes branch `BE-Update-Faddel` (working tree on base `fda86e2`). Where sections 1-17 differ about dashboard access, this section applies.
 
-**Integration warning:** `origin/main` moved to `c1c857f` (PR #60) after this work was verified. It gives the Commercial Dashboard a different rule: SUPER_ADMIN is also allowed, and money visibility follows the role instead of financial.view. That conflicts with the policy below and is **not yet reconciled**. Do not assume this section describes `main`.
+Access and financial rules are **set per dashboard** and are not the same. Executive and Engineering are each limited to one role and mask money by financial.view. Commercial (PR #60) also admits SUPER_ADMIN and decides money visibility by role.
 
 ### 18.1 Endpoints and role matrix
 
@@ -1148,17 +1149,19 @@ All are GET, under `/api/v1`, with no path parameters or body. "403" means denie
 | /dashboard/projects-by-business-unit | Allowed | 403 | 403 | 403 |
 | /dashboard/projects-by-industry | Allowed | 403 | 403 | 403 |
 | /engineering-dashboard | 403 | Allowed | 403 | 403 |
-| /commercial-dashboard | 403 | 403 | Allowed | 403 |
+| /commercial-dashboard | Allowed | 403 | Allowed | 403 |
 
 ### 18.2 Authentication and authorization
 
 - Send `Authorization: Bearer <ACCESS_TOKEN>`. Observed on the local API: 403 with no header, 401 with an invalid token (checked on one route per dashboard).
-- Entry depends only on the user's role code, and the role must be active. It is read from the database on every request, so a role change applies to existing tokens. Client-sent role headers or query parameters are ignored.
-- Entry does **not** require portfolio.view or any other permission, and there is no administrator bypass.
-- financial.view controls financial fields only. It never grants or denies entry.
+- Entry depends on the user's role code, read from the database on every request. No dashboard requires portfolio.view or any other permission to enter.
+- Executive and Engineering: exactly one role each, the role must be active, and there is no administrator bypass.
+- Commercial: SUPER_ADMIN or COMMERCIAL_PARTNERSHIP_OFFICER. This check does not test whether the role is active.
+- Executive and Engineering: financial.view controls financial fields only.
+- Commercial: both allowed roles see money. financial.view is not consulted.
 - Dashboard access is separate from Portfolio directory access. `/projects` and `/projects/{project_id}` still require portfolio.view, so a user can see a dashboard card or proposal and receive 403 when opening it.
 
-Role denial (HTTP 403):
+Role denial on Executive and Engineering (HTTP 403):
 
 ```json
 {
@@ -1167,6 +1170,10 @@ Role denial (HTTP 403):
   "error": {"code": "FORBIDDEN", "details": null}
 }
 ```
+
+Commercial denial has the same shape with the message "Anda tidak memiliki izin untuk melihat dashboard ini."
+
+**Code-review observation, owner review required:** from reading the source of PR #60, the Commercial role check does not filter on the role's is_active flag, so a user whose SUPER_ADMIN or COMMERCIAL_PARTNERSHIP_OFFICER role has been deactivated would still be admitted and shown money. This has not been reproduced at runtime.
 
 ### 18.3 Query parameters and filtering
 
@@ -1246,11 +1253,12 @@ With financial.view, `financial_visible` is true and `summary` gains `roi_percen
 
 Status groups: **pipeline** = ON_PROPOSAL, **won** = ON_GOING or CLOSED, **lost** = CANCELED. `win_rate_percent` is won / (won + lost); `conversion_rate_percent` is won / all deals. Both are null when the divisor is zero.
 
-**Money on this endpoint is a decimal string** such as `"1000.00"`, unlike the Executive endpoints, which return numbers. Fields marked (money) are omitted without financial.view.
+**Money on this endpoint is a decimal string** such as `"1000.00"`, unlike the Executive endpoints, which return numbers. Every caller who can open this dashboard receives the fields marked (money), and `financial_visible` is true.
 
 | data field | Shape | Order and limit |
 |---|---|---|
-| as_of, filters, financial_visible | As in 18.5 | |
+| as_of, filters | As in 18.5 | |
+| financial_visible | boolean, always true | |
 | summary | total_deals, pipeline, won, lost, win_rate_percent, conversion_rate_percent; (money) pipeline_value, won_value, lost_value, avg_won_value (null when won is 0) | |
 | funnel | `{code, name, count}`, (money) value | Every status, including zero counts; status sort order |
 | by_business_unit | `{business_unit, ...B}` | By code |
@@ -1265,7 +1273,7 @@ Status groups: **pipeline** = ON_PROPOSAL, **won** = ON_GOING or CLOSED, **lost*
 
 `B` = total, pipeline, won, lost, win_rate_percent, and (money) pipeline_value, won_value.
 
-Example (one won project, caller without financial.view):
+Example (one won project):
 
 ```json
 {
@@ -1273,19 +1281,111 @@ Example (one won project, caller without financial.view):
   "message": "Commercial dashboard berhasil diambil.",
   "data": {
     "as_of": "2026-12-30",
-    "filters": {"year": null, "business_unit": null},
-    "financial_visible": false,
-    "summary": {"total_deals": 1, "pipeline": 0, "won": 1, "lost": 0, "win_rate_percent": 100.0, "conversion_rate_percent": 100.0},
+    "filters": {
+      "year": null,
+      "business_unit": null
+    },
+    "financial_visible": true,
+    "summary": {
+      "total_deals": 1,
+      "pipeline": 0,
+      "won": 1,
+      "lost": 0,
+      "win_rate_percent": 100.0,
+      "conversion_rate_percent": 100.0,
+      "pipeline_value": "0.00",
+      "won_value": "1000.00",
+      "lost_value": "0.00",
+      "avg_won_value": "1000.00"
+    },
     "funnel": [
-      {"code": "ON_GOING", "name": "On Going", "count": 1}
+      {
+        "code": "ON_GOING",
+        "name": "On Going",
+        "count": 1,
+        "value": "1000.00"
+      }
     ],
-    "by_business_unit": [{"business_unit": "LAB", "total": 1, "pipeline": 0, "won": 1, "lost": 0, "win_rate_percent": 100.0}],
-    "by_year": [{"year": 2026, "total": 1, "pipeline": 0, "won": 1, "lost": 0, "win_rate_percent": 100.0}],
-    "by_account_manager": [{"account_manager": "(Belum ditentukan)", "total": 1, "pipeline": 0, "won": 1, "lost": 0, "win_rate_percent": 100.0}],
-    "by_industry": [{"industry": "Research", "total": 1, "pipeline": 0, "won": 1, "lost": 0, "win_rate_percent": 100.0}],
-    "by_customer_type": [{"customer_type": "(Tidak diisi)", "total": 1, "pipeline": 0, "won": 1, "lost": 0, "win_rate_percent": 100.0}],
-    "by_company_size": [{"company_size": "(Tidak diisi)", "total": 1, "pipeline": 0, "won": 1, "lost": 0, "win_rate_percent": 100.0}],
-    "top_customers": [{"customer_name": "PT Contoh Laboratorium", "deals": 1, "won": 1}],
+    "by_business_unit": [
+      {
+        "business_unit": "LAB",
+        "total": 1,
+        "pipeline": 0,
+        "won": 1,
+        "lost": 0,
+        "win_rate_percent": 100.0,
+        "pipeline_value": "0.00",
+        "won_value": "1000.00"
+      }
+    ],
+    "by_year": [
+      {
+        "year": 2026,
+        "total": 1,
+        "pipeline": 0,
+        "won": 1,
+        "lost": 0,
+        "win_rate_percent": 100.0,
+        "pipeline_value": "0.00",
+        "won_value": "1000.00"
+      }
+    ],
+    "by_account_manager": [
+      {
+        "account_manager": "(Belum ditentukan)",
+        "total": 1,
+        "pipeline": 0,
+        "won": 1,
+        "lost": 0,
+        "win_rate_percent": 100.0,
+        "pipeline_value": "0.00",
+        "won_value": "1000.00"
+      }
+    ],
+    "by_industry": [
+      {
+        "industry": "Research",
+        "total": 1,
+        "pipeline": 0,
+        "won": 1,
+        "lost": 0,
+        "win_rate_percent": 100.0,
+        "pipeline_value": "0.00",
+        "won_value": "1000.00"
+      }
+    ],
+    "by_customer_type": [
+      {
+        "customer_type": "(Tidak diisi)",
+        "total": 1,
+        "pipeline": 0,
+        "won": 1,
+        "lost": 0,
+        "win_rate_percent": 100.0,
+        "pipeline_value": "0.00",
+        "won_value": "1000.00"
+      }
+    ],
+    "by_company_size": [
+      {
+        "company_size": "(Tidak diisi)",
+        "total": 1,
+        "pipeline": 0,
+        "won": 1,
+        "lost": 0,
+        "win_rate_percent": 100.0,
+        "pipeline_value": "0.00",
+        "won_value": "1000.00"
+      }
+    ],
+    "top_customers": [
+      {
+        "customer_name": "PT Contoh Laboratorium",
+        "deals": 1,
+        "won": 1,
+        "won_value": "1000.00"
+      }
+    ],
     "top_partners": [],
     "open_proposals": []
   },
@@ -1310,6 +1410,8 @@ The funnel example is shortened; the response lists every status.
 
 ### 18.9 Verification evidence
 
+**The results below were recorded before reconciliation with PR #60** (checkpoint 53d8242, strict role-only policy on all three dashboards). They do not certify the reconciled code. Results for it are pending.
+
 **Automated (reported by Codex, not re-run for this document):**
 
 | Run | Collected | Passed | Failed | Collection errors |
@@ -1318,7 +1420,7 @@ The funnel example is shortened; the response lists every status.
 | Full, baseline main at fda86e2 | 199 | 152 | 47 | 1 |
 | Full, dashboard candidate | 212 | 165 | 47 | 1 |
 
-**The full suite does not pass.** The 47 failing test IDs are identical in both runs: 4 in test_master_data_in_use.py and 43 in test_project_import_api.py; the collection error is test_portfolio_import.py. Acceptance of these baseline failures by the owner is pending. Both runs used the committed version of test_portfolio_calculations.py. Neither includes PR #60.
+**The full suite does not pass.** The 47 failing test IDs are identical in both runs: 4 in test_master_data_in_use.py and 43 in test_project_import_api.py; the collection error is test_portfolio_import.py. Acceptance of these baseline failures by the owner is pending. Both runs used the committed version of test_portfolio_calculations.py. Neither includes PR #60, whose Commercial rules replace the ones tested.
 
 **Manual (local Swagger, response bodies):** the role matrix for the three roles above passed 15/15. HTTP status codes were not recorded manually.
 
@@ -1329,8 +1431,8 @@ Observed values as of 2026-12-30 (local data, neither persona had financial.view
 
 ### 18.10 Frontend integration requirements
 
-1. Choose the dashboard from `role_code` in `GET /auth/me`, and call only that role's endpoints. Handle 403 as access denied, not as a logout.
-2. Use `financial_visible` (Engineering, Commercial) or the presence of the keys (Executive) to decide whether to show money. Do not infer it from the role.
+1. Choose the dashboard from `role_code` in `GET /auth/me`. SUPER_ADMIN may open Executive and Commercial; each other role has one dashboard. Handle 403 as access denied, not as a logout.
+2. Use `financial_visible` (Engineering, Commercial) or the presence of the keys (Executive) to decide whether to show money. Do not infer it from the role or from permissions.
 3. Treat absent keys as hidden and null as unavailable. Never substitute zero.
 4. Enable links into the Portfolio directory or project detail only if `permissions` from `/auth/me` includes portfolio.view.
 5. Label on_track_rate as schedule health and roi_percent as Portfolio ROI.
