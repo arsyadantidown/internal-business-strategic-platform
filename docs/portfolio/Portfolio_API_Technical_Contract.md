@@ -4,6 +4,8 @@
 
 Audited 2026-11-05 (Asia/Jakarta), at `0c21e3e feat(portfolio): complete project import workflow`. All nine routes below are **VERIFIED FROM SOURCE**, not certified against a running deployment. Working-tree source takes precedence over older documents. No backend code, tests, dependencies, migrations, or database records were changed for this audit.
 
+Updated 2026-12-30: dashboard access is now role-based and two dashboard endpoints are documented in section 18.
+
 Examples contain fictional data only. Master names/UUIDs are illustrative and must be replaced with actual valid references for integration. Examples assume a one-project dataset, financial.view permission, WIB date 2026-11-05, and source-default VAT 0.11. The import examples describe a separate pre-import scenario, not a repeated import of an existing project. `<ACCESS_TOKEN>` is a placeholder.
 
 | Task | Method and path | View function | Frontend purpose |
@@ -14,6 +16,8 @@ Examples contain fictional data only. Master names/UUIDs are illustrative and mu
 | 5.4 | GET /api/v1/dashboard/summary | dashboard.views.summary | KPI/status charts |
 | 5.4 | GET /api/v1/dashboard/projects-by-business-unit | dashboard.views.projects_by_business_unit | Business unit chart |
 | 5.4 | GET /api/v1/dashboard/projects-by-industry | dashboard.views.projects_by_industry | Industry chart |
+| ENG-12 | GET /api/v1/engineering-dashboard | engineering_dashboard.views.get_engineering_dashboard | Engineering dashboard (section 18) |
+| ENG-12 | GET /api/v1/commercial-dashboard | commercial_dashboard.views.get_commercial_dashboard | Commercial dashboard (section 18) |
 | 5.5 | GET /api/v1/projects/import/template | project_import.views.download_project_import_template | Excel download |
 | 5.5 | POST /api/v1/projects/import/preview | project_import.views.preview_project_import | Validate/display workbook |
 | 5.5 | POST /api/v1/projects/import/confirm | project_import.views.confirm_project_import | Revalidate and import |
@@ -54,7 +58,7 @@ Names are snake_case. UUIDs are strings, dates are YYYY-MM-DD, datetimes are ISO
 | NamedRef | `{id: UUID string, name: string}` |
 | TechGroups | `{frontend: NamedRef[], backend: NamedRef[], data_storage: NamedRef[]}`; keys always present, empty arrays allowed |
 
-### Shared filters: projects list and ALL three dashboard endpoints
+### Shared filters: projects list and the three Executive Dashboard endpoints
 
 All 12 parameters are optional, default None. Omit unused keys rather than sending literal null strings. They combine with AND. No query-string length caps are specified.
 
@@ -85,13 +89,14 @@ Source: `src/backend/app/api/projects/repository.py::build_project_conditions`; 
 
 | Endpoints | Required permissions | Financial behavior |
 |---|---|---|
-| Projects list/detail, partner detail, all dashboard reads | portfolio.view | financial.view additionally controls protected keys |
+| Projects list/detail, partner detail | portfolio.view | financial.view additionally controls protected keys |
+| Dashboard reads | None: entry is by role (section 18) | financial.view controls protected keys |
 | Template | portfolio.manage | No financial.view required |
 | Preview and confirm | portfolio.manage AND financial.view | Reject without either; no masked import response |
 
 Without financial.view the protected keys are **omitted**, not null/zero. There is no client-controlled include_financial query parameter. Customer annual_revenue is free text and remains visible in project detail even without financial.view.
 
-`GET /api/v1/auth/me` (`auth/views.py::get_me`) returns identity and role_id/role_name/role_code, not a permission-code list. Frontend permission discovery is **NEEDS VERIFICATION**; do not assume roles are permissions.
+`GET /api/v1/auth/me` (`auth/views.py::get_me`) returns identity, role_id/role_name/role_code and a `permissions` code list (each `<module>.manage` also adds `<module>.view`). Do not assume roles are permissions.
 
 ## 4. Portfolio directory
 
@@ -461,7 +466,7 @@ Sources: `src/backend/app/api/partners/views.py::get_partner_detail`, `usecase.p
 
 ## 7. Dashboard summary
 
-**GET /api/v1/dashboard/summary** supplies KPI cards and status charts. Bearer/common headers: section 2; permission: portfolio.view. No path parameters/body. Queries: all 12 shared filters; no pagination/sorting.
+**GET /api/v1/dashboard/summary** supplies KPI cards and status charts. Bearer/common headers: section 2; access: SUPER_ADMIN role only (section 18). No path parameters/body. Queries: all 12 shared filters; no pagination/sorting.
 
 | Data field | Type | Rule |
 |---|---|---|
@@ -469,14 +474,14 @@ Sources: `src/backend/app/api/partners/views.py::get_partner_detail`, `usecase.p
 | active_projects | integer | Status code ON_GOING only, independent of dates |
 | overdue_projects | integer | Matching ON_GOING projects whose end_date is strictly before today's date in Asia/Jakarta |
 | completion_rate | number | CLOSED count / all matching live projects across all statuses x 100, rounded to one decimal. Zero for an empty result |
-| on_track_rate | number or null | (active_projects - overdue_projects) / active_projects x 100, rounded to one decimal. Null when active_projects is zero. Available with portfolio.view. |
+| on_track_rate | number or null | (active_projects - overdue_projects) / active_projects x 100, rounded to one decimal. Null when active_projects is zero. Not a financial field. |
 | roi_percent | number or null | Proposed project-cost-based ROI. Aggregate net profit / aggregate (COGS + operational cost) x 100 for matching ON_GOING and CLOSED projects, rounded to one decimal. Null when cost is zero. Requires financial.view |
 | status_counts | array | Objects {id: UUID, code: string, name: string, count: integer} |
 | total_value_before_tax | number | Financial-only key; ON_GOING/CLOSED values summed |
 | total_revenue | number | Financial-only key; same as total_value_before_tax |
 | total_net_profit | number | Financial-only key; ON_GOING/CLOSED sum(value_before_tax - cogs - operational_cost) |
 
-Status counts include only represented statuses, sorted status sort_order then name. No matches: counts 0, status_counts [], and permitted financial totals 0. ON_PROPOSAL and every other noneligible status contribute counts but no money. Missing financial record/costs are treated as zero by SQL coalesce. Without financial.view, ROI and all three financial totals are omitted. The endpoint requires portfolio.view, which also grants access to overdue_projects and completion_rate.
+Status counts include only represented statuses, sorted status sort_order then name. No matches: counts 0, status_counts [], and permitted financial totals 0. ON_PROPOSAL and every other noneligible status contribute counts but no money. Missing financial record/costs are treated as zero by SQL coalesce. Without financial.view, ROI and all three financial totals are omitted. overdue_projects and completion_rate are not financial fields.
 
 The ROI formula is an assumption pending business approval. It uses portfolio totals and preserves negative values. Missing costs contribute zero. All three metrics use the same filters and exclude soft-deleted projects. Closed projects and projects ending today are excluded from overdue counts.
 
@@ -515,12 +520,12 @@ curl "https://api.example.test/api/v1/dashboard/summary?year=2026" -H "Authoriza
 }
 ```
 
-Error example: user lacks portfolio.view, HTTP 403. Other applicable statuses: 401, 422 malformed shared filter, 500.
+Error example: caller is not SUPER_ADMIN, HTTP 403. Other applicable statuses: 401, 422 malformed shared filter, 500.
 
 ```json
 {
   "success": false,
-  "message": "Anda tidak memiliki izin untuk melakukan tindakan ini.",
+  "message": "Anda tidak memiliki akses ke dashboard ini.",
   "error": {
     "code": "FORBIDDEN",
     "details": null
@@ -532,7 +537,7 @@ Sources: `src/backend/app/api/dashboard/views.py::summary/get_dashboard_filters`
 
 ## 8. Dashboard by business unit
 
-**GET /api/v1/dashboard/projects-by-business-unit** supplies a business unit chart. Bearer/common headers: section 2; permission: portfolio.view. No path parameters/body. Queries: all 12 shared filters; no pagination/sorting.
+**GET /api/v1/dashboard/projects-by-business-unit** supplies a business unit chart. Bearer/common headers: section 2; access: SUPER_ADMIN role only (section 18). No path parameters/body. Queries: all 12 shared filters; no pagination/sorting.
 
 | data[] field | Type | Rule |
 |---|---|---|
@@ -566,12 +571,12 @@ curl "https://api.example.test/api/v1/dashboard/projects-by-business-unit?year=2
 }
 ```
 
-Error example: user lacks portfolio.view, HTTP 403. Other applicable statuses: 401, 422 malformed shared filter, 500.
+Error example: caller is not SUPER_ADMIN, HTTP 403. Other applicable statuses: 401, 422 malformed shared filter, 500.
 
 ```json
 {
   "success": false,
-  "message": "Anda tidak memiliki izin untuk melakukan tindakan ini.",
+  "message": "Anda tidak memiliki akses ke dashboard ini.",
   "error": {
     "code": "FORBIDDEN",
     "details": null
@@ -583,7 +588,7 @@ Sources: `src/backend/app/api/dashboard/views.py::projects_by_business_unit/get_
 
 ## 9. Dashboard by industry
 
-**GET /api/v1/dashboard/projects-by-industry** supplies a industry chart. Bearer/common headers: section 2; permission: portfolio.view. No path parameters/body. Queries: all 12 shared filters; no pagination/sorting.
+**GET /api/v1/dashboard/projects-by-industry** supplies a industry chart. Bearer/common headers: section 2; access: SUPER_ADMIN role only (section 18). No path parameters/body. Queries: all 12 shared filters; no pagination/sorting.
 
 | data[] field | Type | Rule |
 |---|---|---|
@@ -619,12 +624,12 @@ curl "https://api.example.test/api/v1/dashboard/projects-by-industry?year=2026" 
 }
 ```
 
-Error example: user lacks portfolio.view, HTTP 403. Other applicable statuses: 401, 422 malformed shared filter, 500.
+Error example: caller is not SUPER_ADMIN, HTTP 403. Other applicable statuses: 401, 422 malformed shared filter, 500.
 
 ```json
 {
   "success": false,
-  "message": "Anda tidak memiliki izin untuk melakukan tindakan ini.",
+  "message": "Anda tidak memiliki akses ke dashboard ini.",
   "error": {
     "code": "FORBIDDEN",
     "details": null
@@ -1091,14 +1096,7 @@ Business approval is pending for the proposed ROI definition. It divides aggrega
 
 ### Engineering Dashboard integration
 
-| Panel | Existing endpoint and field mapping |
-|---|---|
-| Technical Project Metrics | GET /api/v1/dashboard/summary. Use active_projects for Active Projects and the CLOSED entry in status_counts for Completed Projects. A missing CLOSED bucket in a successful response means zero. |
-| Portfolio Execution Status | GET /api/v1/dashboard/summary. Render status_counts as the distribution. Show overdue_projects, completion_rate and on_track_rate separately. Overdue projects are a subset of ON_GOING. |
-| Portfolio ROI | Use roi_percent from GET /api/v1/dashboard/summary and label it Portfolio ROI. It divides aggregate net profit by aggregate COGS plus operational cost, then multiplies by 100, for matching ON_GOING and CLOSED projects. Requires financial.view and returns null when aggregate cost is zero. |
-| Industry Overview | GET /api/v1/dashboard/projects-by-industry. Use project_count per industry. Projects without a resolved industry are excluded from this grouping. |
-| Featured Portfolio | GET /api/v1/projects?is_featured=true&year=2026&page=1&page_size=4&sort=-updated_at. Use a fallback for null cover_image_url. |
-| Project detail | GET /api/v1/projects/{project_id}. Use the returned status, timeline, tech stacks and success metrics. Timeline progress is based on dates. |
+The Engineering Dashboard uses its dedicated endpoint, GET /api/v1/engineering-dashboard (section 18.5). The earlier mapping onto the Executive endpoints no longer applies: they are restricted to SUPER_ADMIN.
 
 On-Track Rate is a proposed definition pending business confirmation. It measures the percentage of matching live ON_GOING projects that have not passed their end date. The calculation reuses active_projects and overdue_projects from the same summary query. A project ending today in Asia/Jakarta counts as on track. Project.end_date is NOT NULL, so missing end dates are not part of the current data model. The metric does not measure actual work progress, quality or milestone completion.
 
@@ -1114,7 +1112,7 @@ ENG-02 baseline: 69 tests passed with the featured directory regression. Seven b
 | MT-09, year=2026 | 7 | 7 | 0 | 100 | 0 | 197.3 |
 | MT-10, year=2024 | 0 | 0 | 0 | null | 0 | null |
 
-All three reported response bodies matched expectations. MT-10 returned status_counts: []. HTTP status codes were not explicitly captured. Automated financial masking passed. Manual role comparison remains pending. These observations apply to the tested Faddel working tree. Integrated behavior on origin/main requires separate verification.
+All three reported response bodies matched expectations. MT-10 returned status_counts: []. HTTP status codes were not explicitly captured. Automated financial masking passed. Manual role comparison was pending at that time; see section 18.9. These observations apply to the tested Faddel working tree. Integrated behavior on origin/main requires separate verification.
 
 ## 17. Open questions / NEEDS VERIFICATION
 
@@ -1123,7 +1121,7 @@ All three reported response bodies matched expectations. MT-10 returned status_c
 | Deployment | NEEDS VERIFICATION: actual host/prefix, deployed commit, CORS origin, GCS access/TTL and proxy upload limits; config values not inspected |
 | Currency/precision | No currency returned; JSON numbers can lose precision in JS. NEEDS VERIFICATION display currency and decimal strategy |
 | Financial scope | annual_revenue text remains visible without financial.view. NEEDS VERIFICATION whether intended |
-| Permission discovery | auth/me exposes role metadata, not permission codes. NEEDS VERIFICATION supported frontend permission source; README labels role mapping as proposed |
+| Permission discovery | auth/me now returns a permissions list; README labels role mapping as proposed |
 | Cover images | Faddel baseline directory and partner cards return null. The origin/main directory at 44978b7 supports image previews and falls back to null without an image. Verify integration separately. |
 | Industry chart | Unclassified projects omitted. NEEDS VERIFICATION whether an Unspecified bucket is required |
 | Template | Static headers generated on demand; no master dropdowns. NEEDS VERIFICATION whether master guidance is expected |
@@ -1133,3 +1131,209 @@ All three reported response bodies matched expectations. MT-10 returned status_c
 | Calculation modules | Two helpers differ; scoped endpoints use projects/calculations.py. NEEDS VERIFICATION maintenance/consolidation plan |
 | Framework errors | NEEDS VERIFICATION deployed missing-header/debug/error rendering behavior |
 | Runtime certification | NEEDS VERIFICATION live smoke tests in an approved environment; this audit only verified source and inspected test assertions |
+
+## 18. Role-based dashboards
+
+Added 2026-12-30. Describes branch `BE-Update-Faddel` (working tree on base `fda86e2`). Where sections 1-17 differ about dashboard access, this section applies.
+
+**Integration warning:** `origin/main` moved to `c1c857f` (PR #60) after this work was verified. It gives the Commercial Dashboard a different rule: SUPER_ADMIN is also allowed, and money visibility follows the role instead of financial.view. That conflicts with the policy below and is **not yet reconciled**. Do not assume this section describes `main`.
+
+### 18.1 Endpoints and role matrix
+
+All are GET, under `/api/v1`, with no path parameters or body. "403" means denied.
+
+| Endpoint | SUPER_ADMIN | ENGINEER_PROJECT_LEAD | COMMERCIAL_PARTNERSHIP_OFFICER | Other or no role |
+|---|---|---|---|---|
+| /dashboard/summary | Allowed | 403 | 403 | 403 |
+| /dashboard/projects-by-business-unit | Allowed | 403 | 403 | 403 |
+| /dashboard/projects-by-industry | Allowed | 403 | 403 | 403 |
+| /engineering-dashboard | 403 | Allowed | 403 | 403 |
+| /commercial-dashboard | 403 | 403 | Allowed | 403 |
+
+### 18.2 Authentication and authorization
+
+- Send `Authorization: Bearer <ACCESS_TOKEN>`. Observed on the local API: 403 with no header, 401 with an invalid token (checked on one route per dashboard).
+- Entry depends only on the user's role code, and the role must be active. It is read from the database on every request, so a role change applies to existing tokens. Client-sent role headers or query parameters are ignored.
+- Entry does **not** require portfolio.view or any other permission, and there is no administrator bypass.
+- financial.view controls financial fields only. It never grants or denies entry.
+- Dashboard access is separate from Portfolio directory access. `/projects` and `/projects/{project_id}` still require portfolio.view, so a user can see a dashboard card or proposal and receive 403 when opening it.
+
+Role denial (HTTP 403):
+
+```json
+{
+  "success": false,
+  "message": "Anda tidak memiliki akses ke dashboard ini.",
+  "error": {"code": "FORBIDDEN", "details": null}
+}
+```
+
+### 18.3 Query parameters and filtering
+
+| Endpoints | Parameters |
+|---|---|
+| Three /dashboard/* | The 12 shared filters in section 2 |
+| /engineering-dashboard | year (integer, 2000..2100), business_unit (code such as ITMS, max 50) |
+| /commercial-dashboard | year (integer, 2000..2100), business_unit (code such as ITMS, max 50) |
+
+Filters combine with AND, soft-deleted projects are always excluded, and results are not limited to the caller's own projects. Engineering and Commercial take a business unit **code**; Executive takes `business_unit_id`. An unknown code returns an empty result, not an error. Out-of-range or malformed values return 422.
+
+### 18.4 Executive Dashboard
+
+Fields and grouping rules are in sections 7-9. Only the access rule changed. There is no `as_of` field in these three responses.
+
+### 18.5 Engineering Dashboard
+
+| data field | Type | Rule |
+|---|---|---|
+| as_of | date | WIB date used for the overdue calculation |
+| filters | object | `{year, business_unit}`, echoing the request, null when omitted |
+| financial_visible | boolean | Whether the caller has financial.view |
+| summary.total_projects | integer | All matching live projects |
+| summary.active_projects | integer | Status ON_GOING |
+| summary.completed_projects | integer | Status CLOSED |
+| summary.overdue_projects | integer | ON_GOING with end_date before as_of |
+| summary.on_track_rate | number or null | Schedule health; null when there are no active projects |
+| summary.completion_rate | number | CLOSED / total x 100; 0 when empty |
+| summary.average_project_performance | null | Not supported |
+| summary.roi_percent | number or null | **Key present only with financial.view** |
+| status_counts | array | `{id, code, name, count}`, represented statuses only |
+| by_industry | array | `{id, code, name, project_count}`; never includes money; projects without an industry are omitted |
+| featured_portfolio | array | Up to 4 of `{id, project_code, project_name, cover_image_url}` |
+| internal_resource_utilization | null | Not supported |
+| historical_comparisons | null | Not supported |
+
+`featured_portfolio` holds live projects with is_featured=true matching the filters, ordered by updated_at descending, then project ID ascending.
+
+Example (one project, caller without financial.view):
+
+```json
+{
+  "success": true,
+  "message": "Engineering dashboard berhasil diambil.",
+  "data": {
+    "as_of": "2026-12-30",
+    "filters": {"year": null, "business_unit": null},
+    "financial_visible": false,
+    "summary": {
+      "total_projects": 1,
+      "active_projects": 1,
+      "completed_projects": 0,
+      "overdue_projects": 0,
+      "on_track_rate": 100.0,
+      "completion_rate": 0.0,
+      "average_project_performance": null
+    },
+    "status_counts": [
+      {"id": "00000000-0000-4000-8000-000000000002", "code": "ON_GOING", "name": "On Going", "count": 1}
+    ],
+    "by_industry": [
+      {"id": "00000000-0000-4000-8000-000000000003", "code": "RESEARCH", "name": "Research", "project_count": 1}
+    ],
+    "featured_portfolio": [
+      {"id": "00000000-0000-4000-8000-000000000001", "project_code": "DEMO_LAB_2026", "project_name": "Sample Laboratory Portal", "cover_image_url": null}
+    ],
+    "internal_resource_utilization": null,
+    "historical_comparisons": null
+  },
+  "meta": null
+}
+```
+
+With financial.view, `financial_visible` is true and `summary` gains `roi_percent`.
+
+### 18.6 Commercial Dashboard
+
+Status groups: **pipeline** = ON_PROPOSAL, **won** = ON_GOING or CLOSED, **lost** = CANCELED. `win_rate_percent` is won / (won + lost); `conversion_rate_percent` is won / all deals. Both are null when the divisor is zero.
+
+**Money on this endpoint is a decimal string** such as `"1000.00"`, unlike the Executive endpoints, which return numbers. Fields marked (money) are omitted without financial.view.
+
+| data field | Shape | Order and limit |
+|---|---|---|
+| as_of, filters, financial_visible | As in 18.5 | |
+| summary | total_deals, pipeline, won, lost, win_rate_percent, conversion_rate_percent; (money) pipeline_value, won_value, lost_value, avg_won_value (null when won is 0) | |
+| funnel | `{code, name, count}`, (money) value | Every status, including zero counts; status sort order |
+| by_business_unit | `{business_unit, ...B}` | By code |
+| by_year | `{year, ...B}` | By year |
+| by_account_manager | `{account_manager, ...B}` | Top 10 by total; blank is "(Belum ditentukan)" |
+| by_industry | `{industry, ...B}` | Top 10 by total; missing is "(Tidak diisi)" |
+| by_customer_type | `{customer_type, ...B}` | By total; missing is "(Tidak diisi)" |
+| by_company_size | `{company_size, ...B}` | By total; missing is "(Tidak diisi)" |
+| top_customers | `{customer_name, deals, won}`, (money) won_value | Top 10 by deals |
+| top_partners | `{partner, role, deals, won}`, no money | Top 10 by deals |
+| open_proposals | `{id, project_code, project_name, business_unit, account_manager, start_date, end_date, customer_name}`, (money) value | 5 pipeline projects by start_date, then project_code |
+
+`B` = total, pipeline, won, lost, win_rate_percent, and (money) pipeline_value, won_value.
+
+Example (one won project, caller without financial.view):
+
+```json
+{
+  "success": true,
+  "message": "Commercial dashboard berhasil diambil.",
+  "data": {
+    "as_of": "2026-12-30",
+    "filters": {"year": null, "business_unit": null},
+    "financial_visible": false,
+    "summary": {"total_deals": 1, "pipeline": 0, "won": 1, "lost": 0, "win_rate_percent": 100.0, "conversion_rate_percent": 100.0},
+    "funnel": [
+      {"code": "ON_GOING", "name": "On Going", "count": 1}
+    ],
+    "by_business_unit": [{"business_unit": "LAB", "total": 1, "pipeline": 0, "won": 1, "lost": 0, "win_rate_percent": 100.0}],
+    "by_year": [{"year": 2026, "total": 1, "pipeline": 0, "won": 1, "lost": 0, "win_rate_percent": 100.0}],
+    "by_account_manager": [{"account_manager": "(Belum ditentukan)", "total": 1, "pipeline": 0, "won": 1, "lost": 0, "win_rate_percent": 100.0}],
+    "by_industry": [{"industry": "Research", "total": 1, "pipeline": 0, "won": 1, "lost": 0, "win_rate_percent": 100.0}],
+    "by_customer_type": [{"customer_type": "(Tidak diisi)", "total": 1, "pipeline": 0, "won": 1, "lost": 0, "win_rate_percent": 100.0}],
+    "by_company_size": [{"company_size": "(Tidak diisi)", "total": 1, "pipeline": 0, "won": 1, "lost": 0, "win_rate_percent": 100.0}],
+    "top_customers": [{"customer_name": "PT Contoh Laboratorium", "deals": 1, "won": 1}],
+    "top_partners": [],
+    "open_proposals": []
+  },
+  "meta": null
+}
+```
+
+The funnel example is shortened; the response lists every status.
+
+### 18.7 Metric definitions
+
+- **Schedule health is not project performance.** `on_track_rate` = (active - overdue) / active x 100. It only checks whether an ON_GOING project has passed its end_date (a project ending on as_of is on track). It does not measure progress against plan, milestones or quality. Label it as schedule health. Actual performance is `average_project_performance`, which is null.
+- **Portfolio ROI is aggregate, not an average.** `roi_percent` = total net profit / total (COGS + operational cost) x 100 over matching ON_GOING and CLOSED projects; null when total cost is zero. Two projects with profit/cost of 100/100 (100%) and 100/900 (11.1%) give 200/1000 = **20.0%**, not the arithmetic average 55.6%.
+- **Empty data:** counts are 0, completion_rate is 0, undefined rates are null, and lists are [] (the Commercial funnel still lists every status with count 0). Money totals are zero when visible.
+- **null** means unavailable; **0** is a measured value; an **absent** financial key means hidden. Do not render null or absent as zero.
+- **WIB:** dates are computed at UTC+7. Engineering uses one `as_of` for the whole request's overdue calculation, so `as_of` and `overdue_projects` agree across midnight.
+
+### 18.8 Cover images and storage limitations
+
+- `cover_image_url` is the first image file of the project (by sort_order, then creation time) as a signed preview URL, or null when the project has no image. Signed URLs expire (source default 300 seconds): refetch the dashboard instead of storing them.
+- **Limitation:** if a featured project has an image and URL signing fails, the **whole** `/engineering-dashboard` request returns 502. The local environment has no GCS bucket configured; the one featured project there has no image, so signing was not exercised in the manual check.
+
+### 18.9 Verification evidence
+
+**Automated (reported by Codex, not re-run for this document):**
+
+| Run | Collected | Passed | Failed | Collection errors |
+|---|---|---|---|---|
+| Targeted regression | 93 | 93 | 0 | 0 (0 skipped) |
+| Full, baseline main at fda86e2 | 199 | 152 | 47 | 1 |
+| Full, dashboard candidate | 212 | 165 | 47 | 1 |
+
+**The full suite does not pass.** The 47 failing test IDs are identical in both runs: 4 in test_master_data_in_use.py and 43 in test_project_import_api.py; the collection error is test_portfolio_import.py. Acceptance of these baseline failures by the owner is pending. Both runs used the committed version of test_portfolio_calculations.py. Neither includes PR #60.
+
+**Manual (local Swagger, response bodies):** the role matrix for the three roles above passed 15/15. HTTP status codes were not recorded manually.
+
+Observed values as of 2026-12-30 (local data, neither persona had financial.view):
+
+- Engineering: 11 total, 11 active, 0 completed, 0 overdue, on_track_rate 100, completion_rate 0, financial_visible false, no roi_percent, one featured project with a null cover, unsupported metrics null.
+- Commercial: 11 total deals, 11 won, 0 pipeline, 0 lost, win and conversion rates 100, financial_visible false, no money fields, open_proposals [].
+
+### 18.10 Frontend integration requirements
+
+1. Choose the dashboard from `role_code` in `GET /auth/me`, and call only that role's endpoints. Handle 403 as access denied, not as a logout.
+2. Use `financial_visible` (Engineering, Commercial) or the presence of the keys (Executive) to decide whether to show money. Do not infer it from the role.
+3. Treat absent keys as hidden and null as unavailable. Never substitute zero.
+4. Enable links into the Portfolio directory or project detail only if `permissions` from `/auth/me` includes portfolio.view.
+5. Label on_track_rate as schedule health and roi_percent as Portfolio ROI.
+6. Parse Commercial money from strings.
+7. Use a placeholder for a null cover, refetch after URL expiry, and show a retry state on 502.
+8. Clear cached financial data when the user or permissions change.
