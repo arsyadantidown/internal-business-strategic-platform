@@ -1,10 +1,21 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+
 interface Props {
   background: string
   challenges: string[]
 }
 
-defineProps<Props>()
+const props = defineProps<Props>()
+
+const isBackgroundEmpty = computed(() => {
+  const val = (props.background || '').trim()
+  return !val || val === '-'
+})
+
+const validChallenges = computed(() =>
+  (props.challenges || []).map((c) => c.trim()).filter((c) => c && c !== '-')
+)
 </script>
 
 <template>
@@ -20,12 +31,27 @@ defineProps<Props>()
     <!-- 2-Col Grid: Background vs Challenges -->
     <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
       <!-- Background Card -->
-      <div class="rounded-xl border border-blue-100 bg-blue-50/40 p-4 space-y-2">
-        <div class="flex items-center gap-2 text-blue-700 font-bold text-xs sm:text-sm">
-          <UIcon name="i-lucide-info" class="h-4 w-4 shrink-0 text-blue-600" />
+      <div
+        class="rounded-xl border p-4 space-y-2"
+        :class="
+          isBackgroundEmpty ? 'border-rose-200 bg-rose-50/50' : 'border-blue-100 bg-blue-50/40'
+        "
+      >
+        <div
+          class="flex items-center gap-2 font-bold text-xs sm:text-sm"
+          :class="isBackgroundEmpty ? 'text-rose-700' : 'text-blue-700'"
+        >
+          <UIcon
+            :name="isBackgroundEmpty ? 'i-lucide-alert-circle' : 'i-lucide-info'"
+            class="h-4 w-4 shrink-0"
+            :class="isBackgroundEmpty ? 'text-rose-600' : 'text-blue-600'"
+          />
           <span>Background</span>
         </div>
-        <p class="text-xs sm:text-sm leading-relaxed text-slate-600">
+        <p v-if="isBackgroundEmpty" class="text-xs font-medium text-rose-600 italic">
+          Data Background belum diisi. Harap dilengkapi.
+        </p>
+        <p v-else class="text-xs sm:text-sm leading-relaxed text-slate-600">
           {{ background }}
         </p>
       </div>
@@ -36,8 +62,11 @@ defineProps<Props>()
           <UIcon name="i-lucide-alert-circle" class="h-4 w-4 shrink-0 text-rose-600" />
           <span>Challenges</span>
         </div>
-        <ul class="space-y-2 text-xs sm:text-sm text-slate-600">
-          <li v-for="(item, idx) in challenges" :key="idx" class="flex items-start gap-2">
+        <p v-if="!validChallenges.length" class="text-xs font-medium text-rose-600 italic">
+          Data Challenges belum diisi. Harap dilengkapi.
+        </p>
+        <ul v-else class="space-y-2 text-xs sm:text-sm text-slate-600">
+          <li v-for="(item, idx) in validChallenges" :key="idx" class="flex items-start gap-2">
             <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-rose-500" />
             <span>{{ item }}</span>
           </li>

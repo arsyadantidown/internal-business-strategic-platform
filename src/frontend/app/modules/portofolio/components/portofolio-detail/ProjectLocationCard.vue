@@ -1,9 +1,22 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+
 interface Props {
-  locationName: string
+  locationName?: string | null
 }
 
-defineProps<Props>()
+const props = defineProps<Props>()
+
+const isEmpty = computed(() => {
+  const val = (props.locationName || '').trim()
+  return !val || val === '-'
+})
+
+const mapEmbedUrl = computed(() => {
+  if (isEmpty.value) return ''
+  const query = encodeURIComponent(props.locationName!.trim())
+  return `https://maps.google.com/maps?q=${query}&t=&z=12&ie=UTF8&iwloc=&output=embed`
+})
 </script>
 
 <template>
@@ -14,24 +27,34 @@ defineProps<Props>()
       <h3 class="text-sm font-bold">Project Location</h3>
     </div>
 
-    <!-- Map Preview Placeholder Visual -->
+    <!-- Empty State -->
     <div
-      class="relative h-36 w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-100"
+      v-if="isEmpty"
+      class="flex h-36 flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-rose-200 bg-rose-50/60 p-4 text-center"
     >
-      <!-- Background Map Texture Graphic -->
-      <div
-        class="absolute inset-0 bg-slate-100 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:16px_16px] opacity-70"
-      />
+      <UIcon name="i-lucide-map-pin-off" class="h-6 w-6 text-rose-400" />
+      <p class="text-xs font-semibold text-rose-700">Lokasi project belum diisi</p>
+      <p class="text-[11px] text-rose-600">Harap segera dilengkapi.</p>
+    </div>
 
-      <!-- Center Map Pin Marker -->
-      <div class="absolute inset-0 flex flex-col items-center justify-center gap-1">
-        <div
-          class="flex items-center gap-1 rounded-md bg-white px-2 py-0.5 text-[11px] font-bold text-slate-800 shadow-md ring-1 ring-slate-900/5"
-        >
-          <UIcon name="i-lucide-map-pin" class="h-3 w-3 text-rose-500" />
-          <span>{{ locationName }}</span>
-        </div>
-        <div class="h-3 w-3 rounded-full bg-rose-500 ring-4 ring-rose-200 animate-pulse" />
+    <!-- Embedded Map -->
+    <div v-else class="space-y-2">
+      <div
+        class="relative h-44 w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-100"
+      >
+        <iframe
+          :src="mapEmbedUrl"
+          class="h-full w-full border-0"
+          loading="lazy"
+          referrerpolicy="no-referrer-when-downgrade"
+          allowfullscreen
+          :title="`Peta lokasi ${locationName}`"
+        />
+      </div>
+
+      <div class="flex items-center gap-1.5 text-xs font-medium text-slate-600">
+        <UIcon name="i-lucide-map-pin" class="h-3.5 w-3.5 shrink-0 text-rose-500" />
+        <span class="truncate">{{ locationName }}</span>
       </div>
     </div>
   </div>

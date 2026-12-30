@@ -6,11 +6,13 @@ interface Props {
 }
 
 const props = defineProps<Props>()
-// Menghapus semua tag HTML menggunakan regex
+
 const plainOverviewText = computed(() => {
-  if (!props.overviewText) return '-'
+  if (!props.overviewText) return ''
   return props.overviewText.replace(/<[^>]*>/g, '').trim()
 })
+
+const isEmpty = computed(() => !plainOverviewText.value || plainOverviewText.value === '-')
 </script>
 
 <template>
@@ -22,7 +24,14 @@ const plainOverviewText = computed(() => {
       <h2 class="text-base font-bold tracking-tight">Project Overview</h2>
     </div>
 
-    <p class="text-xs sm:text-sm leading-relaxed text-slate-600">
+    <div
+      v-if="isEmpty"
+      class="flex items-center gap-2 rounded-xl border border-dashed border-rose-200 bg-rose-50/60 px-3.5 py-3 text-xs font-medium text-rose-700"
+    >
+      <UIcon name="i-lucide-alert-circle" class="h-4 w-4 shrink-0 text-rose-500" />
+      <span>Data Project Overview belum diisi. Harap segera dilengkapi.</span>
+    </div>
+    <p v-else class="text-xs sm:text-sm leading-relaxed text-slate-600">
       {{ plainOverviewText }}
     </p>
   </div>

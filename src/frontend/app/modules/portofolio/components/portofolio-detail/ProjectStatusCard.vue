@@ -4,16 +4,16 @@ import type { ProjectStatus } from '../../types/types'
 
 interface Props {
   status: ProjectStatus
-  client?: string
-  period?: string
-  projectValue?: string
-  location?: string
-  businessUnit?: string
-  projectManager?: string
-  accountManager?: string
-  contractName?: string
-  contractNumber?: string
-  lastUpdated?: string
+  client?: string | null
+  period?: string | null
+  projectValue?: string | null
+  location?: string | null
+  businessUnit?: string | null
+  projectManager?: string | null
+  accountManager?: string | null
+  contractName?: string | null
+  contractNumber?: string | null
+  lastUpdated?: string | null
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -29,7 +29,12 @@ const props = withDefaults(defineProps<Props>(), {
   lastUpdated: '-'
 })
 
-// Konfigurasi warna status badge
+const isEmpty = (val?: string | null): boolean => {
+  if (val === null || val === undefined) return true
+  const trimmed = String(val).trim()
+  return trimmed === '' || trimmed === '-'
+}
+
 const statusConfig = computed(() => {
   switch (props.status) {
     case 'Closed':
@@ -83,7 +88,13 @@ const statusConfig = computed(() => {
           <UIcon name="i-lucide-user" class="h-4 w-4 shrink-0 text-slate-400" />
           <span>Client</span>
         </div>
-        <span class="font-semibold text-slate-800 text-right">{{ client }}</span>
+        <span
+          v-if="isEmpty(client)"
+          class="rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-600 text-right"
+        >
+          Belum diisi
+        </span>
+        <span v-else class="font-semibold text-slate-800 text-right">{{ client }}</span>
       </div>
 
       <!-- Business Unit -->
@@ -92,7 +103,13 @@ const statusConfig = computed(() => {
           <UIcon name="i-lucide-building-2" class="h-4 w-4 shrink-0 text-slate-400" />
           <span>Business Unit</span>
         </div>
-        <span class="font-semibold text-slate-800 text-right">{{ businessUnit }}</span>
+        <span
+          v-if="isEmpty(businessUnit)"
+          class="rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-600 text-right"
+        >
+          Belum diisi
+        </span>
+        <span v-else class="font-semibold text-slate-800 text-right">{{ businessUnit }}</span>
       </div>
 
       <!-- Project Period -->
@@ -101,7 +118,13 @@ const statusConfig = computed(() => {
           <UIcon name="i-lucide-calendar" class="h-4 w-4 shrink-0 text-slate-400" />
           <span>Project Period</span>
         </div>
-        <span class="font-semibold text-slate-800 text-right">{{ period }}</span>
+        <span
+          v-if="isEmpty(period)"
+          class="rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-600 text-right"
+        >
+          Belum diisi
+        </span>
+        <span v-else class="font-semibold text-slate-800 text-right">{{ period }}</span>
       </div>
 
       <!-- Project Value -->
@@ -110,7 +133,13 @@ const statusConfig = computed(() => {
           <UIcon name="i-lucide-circle-dollar-sign" class="h-4 w-4 shrink-0 text-slate-400" />
           <span>Project Value</span>
         </div>
-        <span class="font-semibold text-slate-800 text-right">{{ projectValue }}</span>
+        <span
+          v-if="isEmpty(projectValue)"
+          class="rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-600 text-right"
+        >
+          Belum diisi
+        </span>
+        <span v-else class="font-semibold text-slate-800 text-right">{{ projectValue }}</span>
       </div>
 
       <!-- Contract Name -->
@@ -119,7 +148,13 @@ const statusConfig = computed(() => {
           <UIcon name="i-lucide-file-text" class="h-4 w-4 shrink-0 text-slate-400" />
           <span>Contract Name</span>
         </div>
-        <span class="font-semibold text-slate-800 text-right">{{ contractName }}</span>
+        <span
+          v-if="isEmpty(contractName)"
+          class="rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-600 text-right"
+        >
+          Belum diisi
+        </span>
+        <span v-else class="font-semibold text-slate-800 text-right">{{ contractName }}</span>
       </div>
 
       <!-- Contract Number -->
@@ -128,7 +163,15 @@ const statusConfig = computed(() => {
           <UIcon name="i-lucide-hash" class="h-4 w-4 shrink-0 text-slate-400" />
           <span>Contract Number</span>
         </div>
-        <span class="font-mono font-semibold text-slate-800 text-right">{{ contractNumber }}</span>
+        <span
+          v-if="isEmpty(contractNumber)"
+          class="rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-600 text-right"
+        >
+          Belum diisi
+        </span>
+        <span v-else class="font-mono font-semibold text-slate-800 text-right">{{
+          contractNumber
+        }}</span>
       </div>
 
       <!-- Project Manager -->
@@ -137,7 +180,13 @@ const statusConfig = computed(() => {
           <UIcon name="i-lucide-user-check" class="h-4 w-4 shrink-0 text-slate-400" />
           <span>Project Manager</span>
         </div>
-        <span class="font-semibold text-slate-800 text-right">{{ projectManager }}</span>
+        <span
+          v-if="isEmpty(projectManager)"
+          class="rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-600 text-right"
+        >
+          Belum diisi
+        </span>
+        <span v-else class="font-semibold text-slate-800 text-right">{{ projectManager }}</span>
       </div>
 
       <!-- Account Manager -->
@@ -146,7 +195,13 @@ const statusConfig = computed(() => {
           <UIcon name="i-lucide-briefcase" class="h-4 w-4 shrink-0 text-slate-400" />
           <span>Account Manager</span>
         </div>
-        <span class="font-semibold text-slate-800 text-right">{{ accountManager }}</span>
+        <span
+          v-if="isEmpty(accountManager)"
+          class="rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-600 text-right"
+        >
+          Belum diisi
+        </span>
+        <span v-else class="font-semibold text-slate-800 text-right">{{ accountManager }}</span>
       </div>
 
       <!-- Location -->
@@ -155,7 +210,13 @@ const statusConfig = computed(() => {
           <UIcon name="i-lucide-map-pin" class="h-4 w-4 shrink-0 text-slate-400" />
           <span>Location</span>
         </div>
-        <span class="font-semibold text-slate-800 text-right">{{ location }}</span>
+        <span
+          v-if="isEmpty(location)"
+          class="rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-600 text-right"
+        >
+          Belum diisi
+        </span>
+        <span v-else class="font-semibold text-slate-800 text-right">{{ location }}</span>
       </div>
 
       <!-- Last Updated -->
@@ -164,7 +225,13 @@ const statusConfig = computed(() => {
           <UIcon name="i-lucide-clock" class="h-4 w-4 shrink-0 text-slate-400" />
           <span>Last Updated</span>
         </div>
-        <span class="font-semibold text-slate-800 text-right">{{ lastUpdated }}</span>
+        <span
+          v-if="isEmpty(lastUpdated)"
+          class="rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-600 text-right"
+        >
+          Belum diisi
+        </span>
+        <span v-else class="font-semibold text-slate-800 text-right">{{ lastUpdated }}</span>
       </div>
     </div>
   </div>
