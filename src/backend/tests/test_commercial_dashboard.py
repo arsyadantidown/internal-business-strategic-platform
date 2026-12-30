@@ -56,14 +56,16 @@ async def test_numbers_with_financial(client, admin, refs):
 
 
 @pytest.mark.asyncio
-async def test_money_hidden_without_financial_permission(client, admin, engineer, refs):
+async def test_commercial_role_allowed_and_sees_money(client, admin, commercial, refs):
     await seed(client, admin, refs)
-    response = await client.get(URL, headers=engineer)
+    response = await client.get(URL, headers=commercial)
     assert response.status_code == 200
-    d = response.json()["data"]
-    assert d["financial_visible"] is False and d["summary"]["won"] == 2
-    for key in ("value", "_value", "avg_won"):
-        assert key not in response.text.replace("conversion", "")
+    assert response.json()["data"]["financial_visible"] is True
+
+
+@pytest.mark.asyncio
+async def test_other_role_is_forbidden(client, engineer, refs):
+    assert (await client.get(URL, headers=engineer)).status_code == 403
 
 
 @pytest.mark.asyncio
