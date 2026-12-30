@@ -23,11 +23,17 @@ const props = withDefaults(defineProps<Props>(), {
   marginProfitPercent: null
 })
 
-// Helper format angka ke IDR (Rupiah)
-const formatCurrency = (val?: number | string | null): string => {
-  if (val === null || val === undefined || val === '') return '-'
+const isEmptyValue = (val?: number | string | null): boolean => {
+  if (val === null || val === undefined) return true
+  const str = String(val).trim()
+  if (str === '' || str === '-') return true
   const num = typeof val === 'string' ? parseFloat(val) : val
-  if (isNaN(num)) return '-'
+  return isNaN(num)
+}
+
+const formatCurrency = (val?: number | string | null): string => {
+  if (isEmptyValue(val)) return '-'
+  const num = typeof val === 'string' ? parseFloat(val) : (val as number)
   return new Intl.NumberFormat('id-ID', {
     style: 'currency',
     currency: 'IDR',
@@ -35,28 +41,19 @@ const formatCurrency = (val?: number | string | null): string => {
   }).format(num)
 }
 
-// Helper format Margin Profit %
 const formattedMarginPercent = computed(() => {
-  if (
-    props.marginProfitPercent === null ||
-    props.marginProfitPercent === undefined ||
-    props.marginProfitPercent === ''
-  ) {
-    return '-'
-  }
+  if (isEmptyValue(props.marginProfitPercent)) return '-'
   const num =
     typeof props.marginProfitPercent === 'string'
       ? parseFloat(props.marginProfitPercent)
-      : props.marginProfitPercent
-
-  if (isNaN(num)) return '-'
+      : (props.marginProfitPercent as number)
   return `${num.toFixed(1)}%`
 })
 
-// Cek apakah profit positif/negatif untuk pewarnaan
 const isProfitPositive = computed(() => {
-  if (props.netProfit === null || props.netProfit === undefined) return true
-  const num = typeof props.netProfit === 'string' ? parseFloat(props.netProfit) : props.netProfit
+  if (isEmptyValue(props.netProfit)) return true
+  const num =
+    typeof props.netProfit === 'string' ? parseFloat(props.netProfit) : (props.netProfit as number)
   return num >= 0
 })
 </script>
@@ -79,7 +76,13 @@ const isProfitPositive = computed(() => {
           <UIcon name="i-lucide-file-text" class="h-4 w-4 shrink-0 text-slate-400" />
           <span>Value Before Tax</span>
         </div>
-        <span class="font-semibold text-slate-800 text-right">
+        <span
+          v-if="isEmptyValue(valueBeforeTax)"
+          class="rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-600 text-right"
+        >
+          Belum diisi
+        </span>
+        <span v-else class="font-semibold text-slate-800 text-right">
           {{ formatCurrency(valueBeforeTax) }}
         </span>
       </div>
@@ -90,7 +93,13 @@ const isProfitPositive = computed(() => {
           <UIcon name="i-lucide-receipt" class="h-4 w-4 shrink-0 text-slate-400" />
           <span>Value After Tax</span>
         </div>
-        <span class="font-semibold text-slate-800 text-right">
+        <span
+          v-if="isEmptyValue(valueAfterTax)"
+          class="rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-600 text-right"
+        >
+          Belum diisi
+        </span>
+        <span v-else class="font-semibold text-slate-800 text-right">
           {{ formatCurrency(valueAfterTax) }}
         </span>
       </div>
@@ -101,7 +110,13 @@ const isProfitPositive = computed(() => {
           <UIcon name="i-lucide-arrow-right-left" class="h-4 w-4 shrink-0 text-slate-400" />
           <span>Carry Over Value</span>
         </div>
-        <span class="font-semibold text-slate-800 text-right">
+        <span
+          v-if="isEmptyValue(carryOverValue)"
+          class="rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-600 text-right"
+        >
+          Belum diisi
+        </span>
+        <span v-else class="font-semibold text-slate-800 text-right">
           {{ formatCurrency(carryOverValue) }}
         </span>
       </div>
@@ -112,7 +127,13 @@ const isProfitPositive = computed(() => {
           <UIcon name="i-lucide-trending-up" class="h-4 w-4 shrink-0 text-slate-400" />
           <span>Revenue</span>
         </div>
-        <span class="font-semibold text-slate-800 text-right">
+        <span
+          v-if="isEmptyValue(revenue)"
+          class="rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-600 text-right"
+        >
+          Belum diisi
+        </span>
+        <span v-else class="font-semibold text-slate-800 text-right">
           {{ formatCurrency(revenue) }}
         </span>
       </div>
@@ -123,7 +144,13 @@ const isProfitPositive = computed(() => {
           <UIcon name="i-lucide-coins" class="h-4 w-4 shrink-0 text-slate-400" />
           <span>COGS</span>
         </div>
-        <span class="font-semibold text-slate-800 text-right text-rose-600">
+        <span
+          v-if="isEmptyValue(cogs)"
+          class="rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-600 text-right"
+        >
+          Belum diisi
+        </span>
+        <span v-else class="font-semibold text-right text-rose-600">
           {{ formatCurrency(cogs) }}
         </span>
       </div>
@@ -134,7 +161,13 @@ const isProfitPositive = computed(() => {
           <UIcon name="i-lucide-wallet" class="h-4 w-4 shrink-0 text-slate-400" />
           <span>Operational Cost</span>
         </div>
-        <span class="font-semibold text-slate-800 text-right text-rose-600">
+        <span
+          v-if="isEmptyValue(operationalCost)"
+          class="rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-600 text-right"
+        >
+          Belum diisi
+        </span>
+        <span v-else class="font-semibold text-right text-rose-600">
           {{ formatCurrency(operationalCost) }}
         </span>
       </div>
@@ -148,6 +181,13 @@ const isProfitPositive = computed(() => {
             <span>Net Profit</span>
           </div>
           <span
+            v-if="isEmptyValue(netProfit)"
+            class="rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-600 text-right"
+          >
+            Belum diisi
+          </span>
+          <span
+            v-else
             class="font-bold text-right"
             :class="isProfitPositive ? 'text-emerald-600' : 'text-rose-600'"
           >
@@ -162,6 +202,13 @@ const isProfitPositive = computed(() => {
             <span>Margin Profit</span>
           </div>
           <span
+            v-if="isEmptyValue(marginProfitPercent)"
+            class="rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-600 text-right"
+          >
+            Belum diisi
+          </span>
+          <span
+            v-else
             class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-bold"
             :class="
               isProfitPositive ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'

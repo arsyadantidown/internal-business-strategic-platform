@@ -1,9 +1,9 @@
 <script setup lang="ts">
 interface Props {
-  customerName?: string
-  companySize?: string
-  customerType?: string
-  legalStructure?: string
+  customerName?: string | null
+  companySize?: string | null
+  customerType?: string | null
+  legalStructure?: string | null
 }
 
 withDefaults(defineProps<Props>(), {
@@ -12,6 +12,12 @@ withDefaults(defineProps<Props>(), {
   customerType: '-',
   legalStructure: '-'
 })
+
+const isEmpty = (val?: string | null): boolean => {
+  if (val === null || val === undefined) return true
+  const trimmed = String(val).trim()
+  return trimmed === '' || trimmed === '-'
+}
 </script>
 
 <template>
@@ -32,7 +38,13 @@ withDefaults(defineProps<Props>(), {
           <UIcon name="i-lucide-user" class="h-4 w-4 shrink-0 text-slate-400" />
           <span>Customer Name</span>
         </div>
-        <span class="font-semibold text-slate-800 text-right">{{ customerName }}</span>
+        <span
+          v-if="isEmpty(customerName)"
+          class="rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-600 text-right"
+        >
+          Belum diisi
+        </span>
+        <span v-else class="font-semibold text-slate-800 text-right">{{ customerName }}</span>
       </div>
 
       <!-- Company Size -->
@@ -41,7 +53,13 @@ withDefaults(defineProps<Props>(), {
           <UIcon name="i-lucide-users" class="h-4 w-4 shrink-0 text-slate-400" />
           <span>Company Size</span>
         </div>
-        <span class="font-semibold text-slate-800 text-right">{{ companySize }}</span>
+        <span
+          v-if="isEmpty(companySize)"
+          class="rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-600 text-right"
+        >
+          Belum diisi
+        </span>
+        <span v-else class="font-semibold text-slate-800 text-right">{{ companySize }}</span>
       </div>
 
       <!-- Customer Type -->
@@ -50,7 +68,13 @@ withDefaults(defineProps<Props>(), {
           <UIcon name="i-lucide-tag" class="h-4 w-4 shrink-0 text-slate-400" />
           <span>Customer Type</span>
         </div>
-        <span class="font-semibold text-slate-800 text-right">{{ customerType }}</span>
+        <span
+          v-if="isEmpty(customerType)"
+          class="rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-600 text-right"
+        >
+          Belum diisi
+        </span>
+        <span v-else class="font-semibold text-slate-800 text-right">{{ customerType }}</span>
       </div>
 
       <!-- Legal Structure -->
@@ -59,7 +83,13 @@ withDefaults(defineProps<Props>(), {
           <UIcon name="i-lucide-scale" class="h-4 w-4 shrink-0 text-slate-400" />
           <span>Legal Structure</span>
         </div>
-        <span class="font-semibold text-slate-800 text-right">{{ legalStructure }}</span>
+        <span
+          v-if="isEmpty(legalStructure)"
+          class="rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-600 text-right"
+        >
+          Belum diisi
+        </span>
+        <span v-else class="font-semibold text-slate-800 text-right">{{ legalStructure }}</span>
       </div>
     </div>
   </div>

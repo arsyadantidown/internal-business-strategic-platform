@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+
 interface MetricItem {
   label: string
   value: string
@@ -9,7 +11,13 @@ interface Props {
   metrics: MetricItem[]
 }
 
-defineProps<Props>()
+const props = defineProps<Props>()
+
+const validMetrics = computed(() =>
+  (props.metrics || []).filter(
+    (m) => (m.value && m.value.trim() !== '-') || (m.label && m.label.trim() !== '-')
+  )
+)
 </script>
 
 <template>
@@ -22,10 +30,19 @@ defineProps<Props>()
       <h2 class="text-base font-bold tracking-tight">Success Metrics & Impact</h2>
     </div>
 
+    <!-- Empty State -->
+    <div
+      v-if="!validMetrics.length"
+      class="flex items-center gap-2 rounded-xl border border-dashed border-rose-200 bg-rose-50/60 px-3.5 py-3 text-xs font-medium text-rose-700"
+    >
+      <UIcon name="i-lucide-alert-circle" class="h-4 w-4 shrink-0 text-rose-500" />
+      <span>Data Success Metrics belum diisi. Harap segera dilengkapi.</span>
+    </div>
+
     <!-- 4 Metric Cards Grid -->
-    <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <div v-else class="grid grid-cols-2 gap-3 sm:grid-cols-4">
       <div
-        v-for="(item, idx) in metrics"
+        v-for="(item, idx) in validMetrics"
         :key="idx"
         class="flex flex-col justify-between rounded-xl border border-slate-100 bg-slate-50/60 p-4 text-center"
       >

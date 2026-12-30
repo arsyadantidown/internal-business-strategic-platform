@@ -17,9 +17,8 @@ defineProps<Props>()
     </div>
 
     <!-- Partners List -->
-    <div class="space-y-3">
+    <div v-if="partners && partners.length > 0" class="space-y-3">
       <div v-for="partner in partners" :key="partner.name" class="flex items-start gap-3">
-        <!-- Partner Logo / Avatar Placeholder -->
         <div
           class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 shadow-2xs"
         >
@@ -42,6 +41,15 @@ defineProps<Props>()
           </div>
         </div>
       </div>
+    </div>
+
+    <!-- Empty State Netral -->
+    <div
+      v-else
+      class="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 p-4 text-center"
+    >
+      <UIcon name="i-lucide-users" class="mx-auto h-6 w-6 text-slate-300" />
+      <p class="mt-1.5 text-xs font-medium text-slate-500">Tidak ada partner yang terlibat</p>
     </div>
   </div>
 </template>
