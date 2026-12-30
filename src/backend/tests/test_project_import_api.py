@@ -791,3 +791,100 @@ async def test_partner_name_errors_preserve_other_errors_without_duplicates(clie
     )
     assert len(row["errors"]) == 2
     assert {error["code"] for error in row["errors"]} == {"REQUIRED_FIELD", "string_too_long"}
+
+
+LONG_CONTRIBUTION = "C" * 150
+
+
+@pytest.mark.parametrize(
+    "cells, expected",
+    [
+        pytest.param(
+            {"Partner": "{a}", "Partner Role": "Principal", "Partner Contribution": "Licensing"},
+            [("{a}", "principal", "Licensing")],
+            id="single",
+        ),
+        pytest.param(
+            {
+                "Partner": "{a} | {b} | {a}",
+                "Partner Role": "Principal | Vendor | Vendor",
+                "Partner Contribution": "Licensing | Implementation | Support",
+            },
+            [("{a}", "principal", "Licensing"), ("{a}", "vendor", "Support"), ("{b}", "vendor", "Implementation")],
+            id="multiple-distinct",
+        ),
+        pytest.param(
+            {
+                "Partner": "{a} | {b} | {c}",
+                "Partner Role": "Principal | Vendor | Vendor",
+                "Partner Contribution": "Licensing | | Support",
+            },
+            [("{a}", "principal", "Licensing"), ("{b}", "vendor", None), ("{c}", "vendor", "Support")],
+            id="one-blank",
+        ),
+        pytest.param(
+            {"Partner": "{a} | {b}", "Partner Role": "Principal | Vendor"},
+            [("{a}", "principal", None), ("{b}", "vendor", None)],
+            id="omitted",
+        ),
+        pytest.param(
+            {"Partner": "{a}", "Partner Role": "Vendor", "Partner Contribution": LONG_CONTRIBUTION},
+            [("{a}", "vendor", LONG_CONTRIBUTION)],
+            id="150-characters",
+        ),
+    ],
+)
+async def test_confirm_persists_partner_contribution(client, admin, db, cells, expected):
+    names = {key: f"Partner {key} {uuid4().hex}" for key in "abc"}
+    row = {header: value.format(**names) for header, value in cells.items()}
+    expected = sorted(
+        ((name.format(**names), role, contribution) for name, role, contribution in expected),
+        key=lambda item: item[:2],
+    )
+
+    response = await upload_import(client, admin, import_workbook([row]))
+    assert response.status_code == 200, response.text
+    project_id = response.json()["data"]["projects"][0]["id"]
+
+    stored = (
+        await db.execute(
+            select(Partner.partner_name, ProjectPartner.partner_role, ProjectPartner.partner_contribution)
+            .join(Partner, Partner.id == ProjectPartner.partner_id)
+            .where(ProjectPartner.project_id == UUID(project_id))
+        )
+    ).all()
+    assert sorted((tuple(item) for item in stored), key=lambda item: item[:2]) == expected
+
+    detail = await client.get(f"{PROJECTS_URL}/{project_id}", headers=admin)
+    assert detail.status_code == 200, detail.text
+    links = detail.json()["data"]["partners"]
+    assert sorted(
+        ((link["partner_name"], link["partner_role"], link["partner_contribution"]) for link in links),
+        key=lambda item: item[:2],
+    ) == expected
+
+    for link in links:
+        partner = await client.get(f"/api/v1/partners/{link['partner_id']}", headers=admin)
+        assert partner.status_code == 200, partner.text
+        shown = {
+            (item["partner_role"], item["partner_contribution"])
+            for item in partner.json()["data"]["projects"]
+        }
+        assert shown == {(role, value) for name, role, value in expected if name == link["partner_name"]}
+
+
+async def test_partner_contribution_over_150_characters_is_rejected(client, admin, db):
+    before = await import_record_counts(db)
+    content = import_workbook([
+        {"Partner": "Too Long Partner", "Partner Role": "Vendor", "Partner Contribution": "C" * 151},
+    ])
+    response = await upload_import(client, admin, content, url=PREVIEW_URL)
+    assert response.status_code == 200, response.text
+    data = response.json()["data"]
+    assert (data["valid_rows"], data["invalid_rows"]) == (0, 1)
+    assert [(e["field"], e["code"]) for e in data["rows"][0]["errors"]] == [("partner_contribution", "MAX_LENGTH")]
+
+    response = await upload_import(client, admin, content)
+    assert response.status_code == 422, response.text
+    assert response.json()["error"]["details"]["rows"] == [{"row": 3, "errors": data["rows"][0]["errors"]}]
+    assert await import_record_counts(db) == before
