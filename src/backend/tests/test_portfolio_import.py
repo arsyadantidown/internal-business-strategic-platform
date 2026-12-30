@@ -9,7 +9,6 @@ from app.lib.portfolio_import import (
     extract_customer_size_code,
     normalize_decimal,
     normalize_text,
-    parse_partner_cell,
     parse_portfolio_row,
     read_portfolio_workbook,
     split_multi_value,
@@ -37,7 +36,7 @@ def test_extract_customer_size_code():
 
 def test_split_multi_value_with_quoted_comma():
     result = split_multi_value(
-        '"Vue.js (Vue, Vue2, Vue3)", Nuxt 3 (JavaScript)'
+        "Vue.js (Vue, Vue2, Vue3) | Nuxt 3 (JavaScript)"
     )
 
     assert result == [
@@ -46,22 +45,68 @@ def test_split_multi_value_with_quoted_comma():
     ]
 
 
-def test_parse_partner_cell():
-    result = parse_partner_cell(
-        "Principal: Zabbix SIA, \n"
-        "Vendor: PT Bangunindo Teknusa"
+def parse_partners(names=None, roles=None, contributions=None):
+    return parse_portfolio_row(
+        headers=["Partner", "Partner Role", "Partner Contribution"],
+        row=[names, roles, contributions],
+        row_number=3,
     )
 
-    assert result == [
-        {
-            "partner_role": "principal",
-            "partner_name": "Zabbix SIA",
-        },
-        {
-            "partner_role": "vendor",
-            "partner_name": "PT Bangunindo Teknusa",
-        },
-    ]
+
+def partner(name, role, contribution=None):
+    return {
+        "partner_name": name,
+        "partner_role": role,
+        "partner_contribution": contribution,
+    }
+
+
+@pytest.mark.parametrize("names, roles, contributions, expected", [
+    pytest.param("Zabbix SIA", "Principal", "Licensing",
+                 [partner("Zabbix SIA", "principal", "Licensing")], id="single"),
+    pytest.param("Zabbix SIA |\nPT Bangunindo, Teknusa", " PRINCIPAL | vendor ", "Licensing | Support",
+                 [partner("Zabbix SIA", "principal", "Licensing"),
+                  partner("PT Bangunindo, Teknusa", "vendor", "Support")], id="multiple"),
+    pytest.param("A | B | C", "Principal | Vendor | Vendor", "X || Z",
+                 [partner("A", "principal", "X"), partner("B", "vendor"), partner("C", "vendor", "Z")],
+                 id="one-blank-contribution"),
+    pytest.param("A", "Vendor", None, [partner("A", "vendor")], id="no-contribution"),
+    pytest.param("A | | C", "Principal | | Vendor", None,
+                 [partner("A", "principal"), partner("C", "vendor")], id="empty-slot-ignored"),
+    pytest.param(None, None, None, [], id="no-partners"),
+])
+def test_parse_partner_columns(names, roles, contributions, expected):
+    result = parse_partners(names, roles, contributions)
+
+    assert result["partners"] == expected
+    assert result["_parse_errors"] == []
+
+
+@pytest.mark.parametrize("names, roles, contributions, field, code", [
+    ("A | B", "Vendor", None, "partner_role", "INVALID_PARTNER_COUNT"),
+    ("A", None, None, "partner_role", "INVALID_PARTNER_COUNT"),
+    ("A | B", "Principal | Vendor", "Only", "partner_contribution", "INVALID_PARTNER_COUNT"),
+    ("A | B", "Principal |", None, "partners", "EMPTY_PARTNER_VALUE"),
+    (None, "Vendor", None, "partners", "PARTNER_NAME_REQUIRED"),
+    (None, None, "Support", "partners", "PARTNER_NAME_REQUIRED"),
+])
+def test_parse_partner_columns_errors(names, roles, contributions, field, code):
+    errors = parse_partners(names, roles, contributions)["_parse_errors"]
+
+    assert [(error["field"], error["code"]) for error in errors] == [(field, code)]
+
+
+@pytest.mark.parametrize("role, contribution, field, code", [
+    ("Reseller", None, "partner_role", "INVALID_PARTNER_ROLE"),
+    ("Vendor", "C" * 151, "partner_contribution", "MAX_LENGTH"),
+])
+def test_validate_partner_values(role, contribution, field, code):
+    row = make_valid_row()
+    row["partners"] = [partner("A", role.lower(), contribution)]
+
+    errors = validate_portfolio_row(row)
+
+    assert [(error["field"], error["code"]) for error in errors] == [(field, code)]
 
 
 def test_normalize_decimal():
@@ -111,6 +156,8 @@ def test_parse_portfolio_row():
         "Backend",
         "Data & Storage",
         "Partner",
+        "Partner Role",
+        "Partner Contribution",
     ]
 
     row = [
@@ -149,14 +196,13 @@ def test_parse_portfolio_row():
         2100000000.0,
         350000000.0,
         1050000000.0,
-        "Bliv Package, Bliv Dashboard, Bliv Pipeline",
-        '"Vue.js (Vue, Vue2, Vue3)", Nuxt 3 (JavaScript)',
-        '"Python (Flask API, FastAPI)", "PHP (CI3, CI4)"',
-        "PostgreSQL (Postgres), Hadoop",
-        (
-            "Principal: Zabbix SIA, \n"
-            "Vendor: PT Bangunindo Teknusa"
-        ),
+        "Bliv Package | Bliv Dashboard | Bliv Pipeline",
+        "Vue.js (Vue, Vue2, Vue3) | Nuxt 3 (JavaScript)",
+        "Python (Flask API, FastAPI) | PHP (CI3, CI4)",
+        "PostgreSQL (Postgres) | Hadoop",
+        "Zabbix SIA | PT Bangunindo Teknusa",
+        "Principal | Vendor",
+        "Licensing | Implementation",
     ]
 
     result = parse_portfolio_row(
@@ -209,6 +255,11 @@ def test_parse_portfolio_row():
         "Nuxt 3 (JavaScript)",
     ]
 
+    assert result["data_storage"] == [
+        "PostgreSQL (Postgres)",
+        "Hadoop",
+    ]
+
     assert result["backend"] == [
         "Python (Flask API, FastAPI)",
         "PHP (CI3, CI4)",
@@ -218,10 +269,12 @@ def test_parse_portfolio_row():
         {
             "partner_role": "principal",
             "partner_name": "Zabbix SIA",
+            "partner_contribution": "Licensing",
         },
         {
             "partner_role": "vendor",
             "partner_name": "PT Bangunindo Teknusa",
+            "partner_contribution": "Implementation",
         },
     ]
 
@@ -466,15 +519,15 @@ def test_build_portfolio_import_template():
         == "Project Perspective"
     )
     assert (
-        worksheet["AC1"].value
+        worksheet["AH1"].value
         == "Financial Perspective"
     )
     assert (
-        worksheet["AG1"].value
+        worksheet["AL1"].value
         == "Tech Stack"
     )
     assert (
-        worksheet["AK1"].value
+        worksheet["AP1"].value
         == "Partner Perspective"
     )
 
@@ -485,9 +538,15 @@ def test_build_portfolio_import_template():
         worksheet["P2"].value
         == "Project Value (before tax)"
     )
-    assert worksheet["AK2"].value == "Partner"
+    assert (
+        worksheet["AS1"].value
+        == "Success Metrics"
+    )
+    assert worksheet["AP2"].value == "Partner"
+    assert worksheet["AQ2"].value == "Partner Role"
+    assert worksheet["AR2"].value == "Partner Contribution"
 
-    assert worksheet.max_column == 37
+    assert worksheet.max_column == 47
     assert worksheet.freeze_panes == "A3"
 
     workbook.close()

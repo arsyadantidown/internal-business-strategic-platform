@@ -88,15 +88,15 @@ def test_download_project_import_template_response():
         == "Project Perspective"
     )
     assert (
-        worksheet["AC1"].value
+        worksheet["AH1"].value
         == "Financial Perspective"
     )
     assert (
-        worksheet["AG1"].value
+        worksheet["AL1"].value
         == "Tech Stack"
     )
     assert (
-        worksheet["AK1"].value
+        worksheet["AP1"].value
         == "Partner Perspective"
     )
 
@@ -107,9 +107,15 @@ def test_download_project_import_template_response():
         worksheet["P2"].value
         == "Project Value (before tax)"
     )
-    assert worksheet["AK2"].value == "Partner"
+    assert (
+        worksheet["AS1"].value
+        == "Success Metrics"
+    )
+    assert worksheet["AP2"].value == "Partner"
+    assert worksheet["AQ2"].value == "Partner Role"
+    assert worksheet["AR2"].value == "Partner Contribution"
 
-    assert worksheet.max_column == 37
+    assert worksheet.max_column == 47
 
     workbook.close()
 
@@ -337,7 +343,7 @@ async def test_confirm_revalidates_code_after_preview(client, admin, refs, db):
 async def test_confirm_invalid_row_saves_nothing(client, admin, db, invalid):
     before = await import_record_counts(db)
     response = await upload_import(client, admin, import_workbook([
-        {"Project ID": "VALID_ROW", "Partner": f"Vendor: Pending {uuid4().hex}"},
+        {"Project ID": "VALID_ROW", "Partner": f"Pending {uuid4().hex}", "Partner Role": "Vendor"},
         {"Project ID": "INVALID_ROW", **invalid},
     ]))
     assert response.status_code == 422, response.text
@@ -367,8 +373,8 @@ async def test_confirm_rolls_back_projects_and_new_partners(
     monkeypatch.setattr(import_usecase, "create_project", fail_second)
     name = f"Rollback Partner {uuid4().hex}"
     content = import_workbook([
-        {"Project ID": "ROLLBACK_ONE", "Partner": f"Principal: {name}"},
-        {"Project ID": "ROLLBACK_TWO", "Partner": f"Vendor: {name}"},
+        {"Project ID": "ROLLBACK_ONE", "Partner": name, "Partner Role": "Principal"},
+        {"Project ID": "ROLLBACK_TWO", "Partner": name, "Partner Role": "Vendor"},
     ])
     if failure == "http":
         response = await upload_import(client, admin, content)
@@ -386,7 +392,7 @@ async def test_confirm_reuses_existing_partner(client, admin, refs, db):
     partner = await db.get(Partner, partner_id)
     before = (await db.execute(select(func.count(Partner.id)))).scalar_one()
     response = await upload_import(client, admin, import_workbook([
-        {"Project ID": "PARTNER_EXISTING", "Partner": f"Principal: {partner.partner_name.upper()}"},
+        {"Project ID": "PARTNER_EXISTING", "Partner": partner.partner_name.upper(), "Partner Role": "Principal"},
     ]))
     assert response.status_code == 200, response.text
     assert (await db.execute(select(func.count(Partner.id)))).scalar_one() == before
@@ -399,8 +405,8 @@ async def test_confirm_creates_shared_partner_once(client, admin, db):
     before = (await db.execute(select(func.count(Partner.id)))).scalar_one()
     name = f"Shared Partner {uuid4().hex}"
     response = await upload_import(client, admin, import_workbook([
-        {"Project ID": "SHARED_ONE", "Partner": f"Principal: {name}"},
-        {"Project ID": "SHARED_TWO", "Partner": f"Vendor:   {name.upper()}  "},
+        {"Project ID": "SHARED_ONE", "Partner": name, "Partner Role": "Principal"},
+        {"Project ID": "SHARED_TWO", "Partner": f"  {name.upper()}  ", "Partner Role": "  Vendor  "},
     ]))
     assert response.status_code == 200, response.text
     assert (await db.execute(select(func.count(Partner.id)))).scalar_one() == before + 1
@@ -442,7 +448,7 @@ async def test_confirm_rejects_empty_workbook(client, admin, db):
 async def test_preview_with_new_partner_remains_read_only(client, admin, db):
     before = await import_record_counts(db)
     data = await preview_rows(client, admin, [
-        {"Partner": f"Vendor: Preview Only {uuid4().hex}"},
+        {"Partner": f"Preview Only {uuid4().hex}", "Partner Role": "Vendor"},
     ])
     assert data["valid_rows"] == 1
     assert await import_record_counts(db) == before
@@ -564,7 +570,7 @@ async def test_customer_warning_preserves_existing_errors(client, admin, refs):
 async def assert_invalid_preview_and_confirm(client, admin, db, overrides, field):
     before = await import_record_counts(db)
     content = import_workbook([
-        {"Project ID": "VALID_VALIDATION_ROW", "Partner": f"Vendor: Pending {uuid4().hex}"},
+        {"Project ID": "VALID_VALIDATION_ROW", "Partner": f"Pending {uuid4().hex}", "Partner Role": "Vendor"},
         {"Project ID": "INVALID_VALIDATION_ROW", **overrides},
     ])
     response = await upload_import(client, admin, content, url=PREVIEW_URL)
@@ -706,7 +712,7 @@ async def test_preview_rejects_inactive_master_reference(
 async def test_preview_rejects_inactive_tech_stack(client, admin, refs, db):
     item = await db.get(TechStack, UUID(refs["tech"]["frontend"][0]))
     original_active = item.is_active
-    value = '"' + item.tech_stack_name.replace('"', '""') + '"'
+    value = item.tech_stack_name
     try:
         item.is_active = False
         await db.commit()
@@ -727,10 +733,10 @@ async def test_partner_name_too_long_invalidates_preview_and_confirm(
 ):
     before = await import_record_counts(db)
     rows = [
-        {"Project ID": f"PARTNER_LENGTH_{index}", "Partner": f"Vendor: Pending {uuid4().hex}"}
+        {"Project ID": f"PARTNER_LENGTH_{index}", "Partner": f"Pending {uuid4().hex}", "Partner Role": "Vendor"}
         for index in range(row_count)
     ]
-    rows[invalid_index]["Partner"] = "Vendor: " + "P" * 201
+    rows[invalid_index]["Partner"] = "P" * 201
     content = import_workbook(rows)
     response = await upload_import(client, admin, content, url=PREVIEW_URL)
     assert response.status_code == 200, response.text
@@ -762,7 +768,7 @@ async def test_partner_name_too_long_invalidates_preview_and_confirm(
 async def test_partner_name_valid_length_previews_and_imports(client, admin, db, length):
     name = uuid4().hex + "P" * (length - 32)
     # Limits apply to the normalized name, not surrounding whitespace or role.
-    content = import_workbook([{"Partner": f"Principal:   {name}   "}])
+    content = import_workbook([{"Partner": f"   {name}   ", "Partner Role": "  Principal  "}])
     before = await import_record_counts(db)
     response = await upload_import(client, admin, content, url=PREVIEW_URL)
     assert response.status_code == 200, response.text
@@ -786,7 +792,7 @@ async def test_partner_name_errors_preserve_other_errors_without_duplicates(clie
     name = "P" * 201
     row = await assert_invalid_preview_and_confirm(
         client, admin, db,
-        {"Project Name": None, "Partner": f"Principal: {name}, Vendor: {name}"},
+        {"Project Name": None, "Partner": f"{name} | {name}", "Partner Role": "Principal | Vendor"},
         "partner_name",
     )
     assert len(row["errors"]) == 2
@@ -887,4 +893,39 @@ async def test_partner_contribution_over_150_characters_is_rejected(client, admi
     response = await upload_import(client, admin, content)
     assert response.status_code == 422, response.text
     assert response.json()["error"]["details"]["rows"] == [{"row": 3, "errors": data["rows"][0]["errors"]}]
+    assert await import_record_counts(db) == before
+
+
+@pytest.mark.parametrize(
+    "cells, field, code",
+    [
+        pytest.param({"Partner": "Alpha | Beta", "Partner Role": "Vendor"},
+                     "partner_role", "INVALID_PARTNER_COUNT", id="fewer-roles"),
+        pytest.param({"Partner": "Alpha", "Partner Role": "Principal | Vendor"},
+                     "partner_role", "INVALID_PARTNER_COUNT", id="more-roles"),
+        pytest.param({"Partner": "Alpha"}, "partner_role", "INVALID_PARTNER_COUNT", id="role-column-missing"),
+        pytest.param({"Partner": "Alpha | Beta", "Partner Role": "Principal | Vendor", "Partner Contribution": "Only"},
+                     "partner_contribution", "INVALID_PARTNER_COUNT", id="fewer-contributions"),
+        pytest.param({"Partner": "Alpha |", "Partner Role": "Principal | Vendor"},
+                     "partners", "EMPTY_PARTNER_VALUE", id="blank-name-slot"),
+        pytest.param({"Partner Role": "Vendor"}, "partners", "PARTNER_NAME_REQUIRED", id="role-without-name"),
+        pytest.param({"Partner Contribution": "Support"},
+                     "partners", "PARTNER_NAME_REQUIRED", id="contribution-without-name"),
+        pytest.param({"Partner": "Alpha", "Partner Role": "Reseller"},
+                     "partner_role", "INVALID_PARTNER_ROLE", id="unknown-role"),
+    ],
+)
+async def test_invalid_partner_cells_are_rejected_without_saving(client, admin, db, cells, field, code):
+    row = await assert_invalid_preview_and_confirm(client, admin, db, cells, field)
+    assert [(error["field"], error["code"]) for error in row["errors"]] == [(field, code)]
+
+
+async def test_duplicate_partner_and_role_saves_nothing(client, admin, db):
+    before = await import_record_counts(db)
+    content = import_workbook([
+        {"Partner": "Duplicate Partner | Duplicate Partner", "Partner Role": "Vendor | Vendor"},
+    ])
+    response = await upload_import(client, admin, content)
+    assert response.status_code == 422, response.text
+    assert response.json()["error"]["code"] == "IMPORT_VALIDATION_ERROR"
     assert await import_record_counts(db) == before
