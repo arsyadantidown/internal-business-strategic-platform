@@ -82,6 +82,20 @@ const handleInitiativeProjectChange = (init: { project_id: string; end_user_id: 
   init.end_user_id = matched ? matched.value : ''
 }
 
+const addInitiative = () => {
+  form.initiatives.push({
+    id: `new-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    project_id: '',
+    product_ids: [],
+    end_user_id: '',
+    contract_lead: 'PARTNER'
+  })
+}
+
+const removeInitiative = (index: number) => {
+  form.initiatives.splice(index, 1)
+}
+
 onMounted(async () => {
   if (productStore.allItems.length === 0) {
     await productStore.fetchProducts()
@@ -266,6 +280,17 @@ const hydrateForm = (detail: PartnershipDetailData | null) => {
     end_user_id: item.end_user.id || '',
     contract_lead: item.contract_lead || 'PARTNER'
   }))
+
+  // Jika kosong pada tipe Reseller / Implementation, langsung tampilkan 1 form kosong
+  if (isInitiativeVisible.value && form.initiatives.length === 0) {
+    form.initiatives.push({
+      id: `new-${Date.now()}`,
+      project_id: '',
+      product_ids: [],
+      end_user_id: '',
+      contract_lead: 'PARTNER'
+    })
+  }
 
   form.primary_contact = {
     name: detail.contacts.primary?.name || '',
@@ -1240,7 +1265,16 @@ const labelClass = 'mb-1 block text-[11px] font-semibold text-slate-700'
             </span>
           </div>
 
-          <div v-if="form.initiatives.length" class="space-y-4">
+          <!-- Text Warning di Atas Form -->
+          <div
+            v-if="form.initiatives.every((item) => !item.project_id || !item.end_user_id)"
+            class="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700"
+          >
+            Data masih kosong, tipe partner ini wajib memiliki minimal 1 data initiative.
+          </div>
+
+          <!-- Form Initiatives -->
+          <div class="space-y-4">
             <div
               v-for="init in form.initiatives"
               :key="init.id"
@@ -1248,12 +1282,14 @@ const labelClass = 'mb-1 block text-[11px] font-semibold text-slate-700'
             >
               <!-- Project Name Dropdown + Pagination -->
               <div>
-                <label :class="labelClass">Project Name</label>
+                <label :class="labelClass">
+                  Project Name <span class="text-rose-500">*</span>
+                </label>
                 <div class="space-y-1.5">
                   <select
                     v-model="init.project_id"
                     :disabled="isLoadingProjects"
-                    :class="inputClass"
+                    :class="[inputClass, !init.project_id ? 'border-rose-300 bg-rose-50/60' : '']"
                     @change="handleInitiativeProjectChange(init)"
                   >
                     <option value="" disabled>
@@ -1267,6 +1303,10 @@ const labelClass = 'mb-1 block text-[11px] font-semibold text-slate-700'
                       {{ option.label }}
                     </option>
                   </select>
+
+                  <p v-if="!init.project_id" class="text-[11px] font-medium text-rose-600">
+                    Wajib memilih project terlebih dahulu.
+                  </p>
 
                   <div class="flex items-center justify-between text-[11px] text-slate-500">
                     <span>Page {{ projectPage }} of {{ projectTotalPages }}</span>
@@ -1292,16 +1332,22 @@ const labelClass = 'mb-1 block text-[11px] font-semibold text-slate-700'
                 </div>
               </div>
 
-              <!-- End User (Auto-terhubung ke Project) -->
+              <!-- End User (Disabled, Auto-terhubung ke Project) -->
               <div>
-                <label :class="labelClass">End User</label>
+                <label :class="labelClass"> End User <span class="text-rose-500">*</span> </label>
                 <select
                   v-model="init.end_user_id"
-                  :disabled="isLoadingCustomers"
-                  :class="inputClass"
+                  disabled
+                  :class="[
+                    inputClass,
+                    'cursor-not-allowed',
+                    !init.end_user_id
+                      ? 'border-rose-300 bg-rose-50/60 text-rose-500'
+                      : 'bg-slate-100 text-slate-500'
+                  ]"
                 >
                   <option value="" disabled>
-                    {{ isLoadingCustomers ? 'Loading customers...' : 'Select end user' }}
+                    {{ isLoadingCustomers ? 'Loading customers...' : 'Otomatis dari project' }}
                   </option>
                   <option
                     v-for="option in endUserOptions"
@@ -1311,38 +1357,51 @@ const labelClass = 'mb-1 block text-[11px] font-semibold text-slate-700'
                     {{ option.label }}
                   </option>
                 </select>
+                <p v-if="!init.end_user_id" class="mt-1 text-[11px] font-medium text-rose-600">
+                  End user akan terisi otomatis setelah project dipilih.
+                </p>
               </div>
 
               <!-- Produk Bangunindo Picker (Full Width) -->
               <div class="sm:col-span-2">
-                <label :class="labelClass">Produk Bangunindo</label>
+                <label :class="labelClass">
+                  Produk Bangunindo <span class="text-rose-500">*</span>
+                </label>
                 <CmsProductPicker
                   v-model="init.product_ids"
                   :options="productOptions"
                   :empty-label="isLoadingProducts ? 'Loading products...' : 'No products found.'"
                 />
-                <p class="mt-1 text-[10px] text-slate-400">
+                <p
+                  v-if="!init.product_ids.length"
+                  class="mt-1 text-[11px] font-medium text-rose-600"
+                >
+                  Wajib memilih minimal 1 produk Bangunindo.
+                </p>
+                <p v-else class="mt-1 text-[10px] text-slate-400">
                   Select the Bangunindo products involved
                 </p>
               </div>
 
               <!-- Contract Lead -->
               <div>
-                <label :class="labelClass">Contract Lead</label>
-                <select v-model="init.contract_lead" :class="inputClass">
+                <label :class="labelClass">
+                  Contract Lead <span class="text-rose-500">*</span>
+                </label>
+                <select
+                  v-model="init.contract_lead"
+                  :class="[inputClass, !init.contract_lead ? 'border-rose-300 bg-rose-50/60' : '']"
+                >
+                  <option value="" disabled>Select contract lead</option>
                   <option v-for="opt in cmsContractLeadOptions" :key="opt.value" :value="opt.value">
                     {{ opt.label }}
                   </option>
                 </select>
+                <p v-if="!init.contract_lead" class="mt-1 text-[11px] font-medium text-rose-600">
+                  Wajib memilih contract lead.
+                </p>
               </div>
             </div>
-          </div>
-
-          <div
-            v-else
-            class="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700"
-          >
-            Data masih kosong, tipe partner ini wajib memiliki minimal 1 data initiative.
           </div>
         </section>
 
