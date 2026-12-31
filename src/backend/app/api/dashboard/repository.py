@@ -1,3 +1,5 @@
+from datetime import date
+
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -30,7 +32,7 @@ class DashboardRepository:
     def __init__(self, db: AsyncSession):
         self.db = db
 
-    async def summary(self, **filters) -> dict:
+    async def summary(self, *, as_of: date | None = None, **filters) -> dict:
         conditions = build_project_conditions(**filters)
         cost = func.coalesce(ProjectFinancial.cogs, 0) + func.coalesce(
             ProjectFinancial.operational_cost, 0
@@ -38,7 +40,7 @@ class DashboardRepository:
         net_profit = Project.value_before_tax - cost
         status = ProjectStatus.project_status_code
         active = status == ACTIVE_PROJECT_STATUS_CODE
-        today = today_wib()
+        today = as_of if as_of is not None else today_wib()
         total_value = _financial_total(Project.value_before_tax)
 
         query = (

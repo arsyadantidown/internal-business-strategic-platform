@@ -1,11 +1,20 @@
+from contextlib import asynccontextmanager
 from datetime import date, timedelta
 from decimal import Decimal
+from uuid import UUID
 
 import pytest
 import pytest_asyncio
 
+from sqlalchemy import delete, select
+
 from app.api.dashboard import repository as dashboard_repository
 from app.api.projects.calculations import today_wib
+from app.core.security import decode_access_token
+from app.models.permission_model import Permission
+from app.models.role_model import Role
+from app.models.role_permission_model import RolePermission
+from app.models.user_model import User
 from tests.test_projects import project_payload
 
 
@@ -14,6 +23,21 @@ PROJECTS_URL = "/api/v1/projects"
 FINANCIAL_KEYS = {"total_value_before_tax", "total_revenue", "total_net_profit", "roi_percent"}
 GROUP_ENDPOINTS = ("projects-by-business-unit", "projects-by-industry")
 ENDPOINTS = ("summary", *GROUP_ENDPOINTS)
+
+
+@asynccontextmanager
+async def without_grants(db, code, *codes):
+    role_id = await db.scalar(select(Role.id).where(Role.code == code))
+    query = delete(RolePermission).where(RolePermission.role_id == role_id)
+    if codes:
+        query = query.where(RolePermission.permission_id.in_(select(Permission.id).where(Permission.code.in_(codes))))
+    removed = (await db.scalars(query.returning(RolePermission.permission_id))).all()
+    try:
+        await db.commit()
+        yield
+    finally:
+        db.add_all([RolePermission(role_id=role_id, permission_id=pid) for pid in removed])
+        await db.commit()
 
 
 async def dashboard_data(client, headers, endpoint, **params):
@@ -88,9 +112,10 @@ async def test_summary_with_financial_permission(client, admin, refs, dashboard_
         assert row["name"]
 
 
-async def test_summary_without_financial_permission(client, admin, engineer, dashboard_projects):
+async def test_summary_without_financial_permission(client, admin, db, dashboard_projects):
     visible = await dashboard_data(client, admin, "summary")
-    hidden = await dashboard_data(client, engineer, "summary")
+    async with without_grants(db, "SUPER_ADMIN", "financial.view"):
+        hidden = await dashboard_data(client, admin, "summary")
     assert FINANCIAL_KEYS.isdisjoint(hidden)
     assert hidden["total_projects"] == 4
     assert hidden["active_projects"] == 2
@@ -127,9 +152,10 @@ async def test_grouped_projects(
 
 
 @pytest.mark.parametrize("endpoint", GROUP_ENDPOINTS)
-async def test_grouped_financial_fields_hidden(client, admin, engineer, dashboard_projects, endpoint):
+async def test_grouped_financial_fields_hidden(client, admin, db, dashboard_projects, endpoint):
     visible = await dashboard_data(client, admin, endpoint)
-    hidden = await dashboard_data(client, engineer, endpoint)
+    async with without_grants(db, "SUPER_ADMIN", "financial.view"):
+        hidden = await dashboard_data(client, admin, endpoint)
     assert len(hidden) == 2
     assert all("total_value_before_tax" not in row for row in hidden)
     assert hidden == [
@@ -254,7 +280,7 @@ async def test_soft_deleted_project_excluded(client, admin, dashboard_projects):
 
 
 @pytest.mark.parametrize("endpoint", ENDPOINTS)
-async def test_dashboard_requires_portfolio_view(client, no_role, endpoint):
+async def test_dashboard_requires_role(client, no_role, endpoint):
     response = await client.get(f"{URL}/{endpoint}", headers=no_role)
     assert response.status_code == 403, response.text
 
@@ -322,3 +348,82 @@ async def test_summary_on_track_rate(client, admin, refs, monkeypatch, end_offse
         assert data["active_projects"] == 9
         assert data["overdue_projects"] == 1
         assert data["on_track_rate"] == 88.9
+
+
+# Executive and Engineering policy: role-only entry with no admin bypass, and financial
+# fields masked separately by financial.view. Commercial access has its own rules, covered
+# in test_commercial_dashboard.py; its persona is only checked here as denied.
+EXECUTIVE = tuple(f"{URL}/{endpoint}" for endpoint in ENDPOINTS)
+ENGINEERING = "/api/v1/engineering-dashboard"
+ROUTES = (*EXECUTIVE, ENGINEERING)
+
+
+@pytest.mark.parametrize("route", ROUTES)
+async def test_persona_matrix(client, admin, engineer, commercial, no_role, route):
+    for headers, allowed in ((admin, EXECUTIVE), (engineer, (ENGINEERING,)),
+                             (commercial, ()), (no_role, ())):
+        response = await client.get(route, headers=headers)
+        assert response.status_code == (200 if route in allowed else 403)
+    assert (await client.get(route)).status_code == 403
+    assert (await client.get(route, headers={"Authorization": "Bearer invalid"})).status_code == 401
+    target = "ENGINEER_PROJECT_LEAD" if route == ENGINEERING else "SUPER_ADMIN"
+    spoof = await client.get(route, headers={**no_role, "X-Role": target}, params={"role_code": target})
+    assert spoof.status_code == 403
+
+
+@pytest.mark.parametrize("code,fixture,routes", [
+    ("SUPER_ADMIN", "admin", EXECUTIVE),
+    ("COMMERCIAL_PARTNERSHIP_OFFICER", "commercial", ()),
+    ("ENGINEER_PROJECT_LEAD", "engineer", (ENGINEERING,)),
+])
+async def test_role_without_grants(client, db, request, code, fixture, routes, admin, commercial, engineer):
+    headers = request.getfixturevalue(fixture)
+    async with without_grants(db, code, "portfolio.view", "portfolio.manage"):
+        for route in routes:
+            data = (await client.get(route, headers=headers)).json()["data"]
+            if code == "SUPER_ADMIN" and route.endswith("/summary"):
+                assert FINANCIAL_KEYS.issubset(data)
+            elif code == "ENGINEER_PROJECT_LEAD":
+                assert "roi_percent" not in data["summary"]
+
+    async with without_grants(db, code):
+        for route in routes:
+            assert (await client.get(route, headers=headers)).status_code == 200
+        for path in ("projects", "projects/00000000-0000-0000-0000-000000000001",
+                     "partnerships/categories", "projects/import/template"):
+            assert (await client.get(f"/api/v1/{path}", headers=headers)).status_code == 403
+
+    role = await db.scalar(select(Role).where(Role.code == code))
+    try:
+        role.is_active = False
+        await db.commit()
+        for route in ROUTES:
+            assert (await client.get(route, headers=headers)).status_code == 403
+    finally:
+        role.is_active = True
+        await db.commit()
+
+
+async def test_role_change_with_same_token(client, no_role, db):
+    user = await db.get(User, UUID(decode_access_token(no_role["Authorization"].split()[1])["sub"]))
+    other = Role(code="TEST_OTHER_DASHBOARD", name="Other dashboard test")
+    db.add(other)
+    await db.flush()
+    user.role_id = other.id
+    await db.commit()
+    try:
+        for route in ROUTES:
+            assert (await client.get(route, headers=no_role)).status_code == 403
+    finally:
+        user.role_id = None
+        await db.flush()
+        await db.delete(other)
+        await db.commit()
+
+    for code, allowed in [("SUPER_ADMIN", EXECUTIVE), ("ENGINEER_PROJECT_LEAD", (ENGINEERING,)),
+                          ("COMMERCIAL_PARTNERSHIP_OFFICER", ())]:
+        user.role_id = await db.scalar(select(Role.id).where(Role.code == code))
+        await db.commit()
+        for route in ROUTES:
+            response = await client.get(route, headers=no_role)
+            assert response.status_code == (200 if route in allowed else 403)
