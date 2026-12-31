@@ -92,11 +92,13 @@ const avatarClass = (name: string) => {
           <tr
             v-for="content in contents"
             :key="content.id"
+            class="cursor-pointer transition-colors"
             :class="
               content.kind === 'partnership' && content.completionStatus === 'Incomplete'
                 ? 'bg-rose-50/80 hover:bg-rose-100/70'
                 : 'hover:bg-slate-50/70'
             "
+            @click="emit('view', content)"
           >
             <template v-if="content.kind === 'portfolio'">
               <!-- Content Title & Summary -->
@@ -244,7 +246,7 @@ const avatarClass = (name: string) => {
             </td>
 
             <!-- Actions -->
-            <td class="whitespace-nowrap py-2.5 pl-3 pr-4 text-right">
+            <td class="whitespace-nowrap py-2.5 pl-3 pr-4 text-right" @click.stop>
               <div class="inline-flex items-center gap-0.5">
                 <button
                   type="button"
