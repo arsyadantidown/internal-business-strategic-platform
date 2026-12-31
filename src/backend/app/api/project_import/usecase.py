@@ -243,6 +243,7 @@ class ProjectImportUseCase:
                         links.append({
                             "partner_id": partner.id,
                             "partner_role": item["partner_role"],
+                            "partner_contribution": item.get("partner_contribution"),
                         })
 
                     payload = _project_payload(data, partners=links)
