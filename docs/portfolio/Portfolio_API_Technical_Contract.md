@@ -4,8 +4,6 @@
 
 Audited 2026-11-05 (Asia/Jakarta), at `0c21e3e feat(portfolio): complete project import workflow`. All nine routes below are **VERIFIED FROM SOURCE**, not certified against a running deployment. Working-tree source takes precedence over older documents. No backend code, tests, dependencies, migrations, or database records were changed for this audit.
 
-Sections 10-12 were re-verified against the source on 2026-12-30 for the 47-column, pipe-separated import format.
-
 Updated 2026-12-30: dashboard access is now role-based and two dashboard endpoints are documented in section 18.
 
 Examples contain fictional data only. Master names/UUIDs are illustrative and must be replaced with actual valid references for integration. Examples assume a one-project dataset, financial.view permission, WIB date 2026-11-05, and source-default VAT 0.11. The import examples describe a separate pre-import scenario, not a repeated import of an existing project. `<ACCESS_TOKEN>` is a placeholder.
@@ -667,7 +665,7 @@ Content-Disposition: attachment; filename="portfolio_import_template.xlsx"
 [binary XLSX bytes]
 ```
 
-Sheet1 has frozen panes A3. Row 1 groups: A:H Customer Perspective, I:AG Project Perspective, AH:AK Financial Perspective, AL:AO Tech Stack, AP:AR Partner Perspective, AS:AU Success Metrics. Row 2 contains the 47 headers listed in section 11; data starts at row 3. The layout is a static constant generated on demand, not master-data populated: no dropdowns, example data, or formulas are inserted.
+Sheet1 has frozen panes A3. Row 1 groups: A:H Customer Perspective, I:AB Project Perspective, AC:AF Financial Perspective, AG:AJ Tech Stack, AK Partner Perspective. Row 2 contains the 37 headers listed in section 11; data starts at row 3. The layout is a static constant generated on demand, not master-data populated: no dropdowns, example data, or formulas are inserted.
 
 Error example: lacking portfolio.manage, HTTP 403. Other applicable statuses: 401, 500.
 
@@ -702,7 +700,7 @@ Normal ProjectCreate, CustomerInput and FinancialInput constraints are reused. M
 
 | Column | Header | Normalized preview key | Valid input / optionality |
 |---|---|---|---|
-| A | No | ignored | Calculated/display column |
+| A | No | ignored | Display/calculated column |
 | B | Customer | customer_name | Required nonempty text <=255 |
 | C | Customer Size | customer_size, customer_size_code | Optional integral number/text or Tier N text, resolves to existing TIER_N |
 | D | Revenue/Annual Sales/Annual Budget | annual_revenue | Optional text <=100 |
@@ -712,43 +710,33 @@ Normal ProjectCreate, CustomerInput and FinancialInput constraints are reused. M
 | H | Legal Structure | legal_structure | Optional existing master name |
 | I | Opportunity | opportunity | Optional text <=255 |
 | J | Project Name | project_name | Required nonempty text <=255 |
-| K | Year | year | Required integer 1900..2200; integral Excel float normalized; text rejected |
+| K | Year | year | Required integer 1900..2200; integral Excel float normalized; text year rejected by basic parser |
 | L | Contract/PO Name | contract_name | Optional text <=255 |
 | M | Contract/PO Number | contract_number | Optional text <=150 |
 | N | Business Unit | business_unit | Required master NAME, not necessarily code |
 | O | Project ID | project_code | Required nonempty text <=100; unique live/file code |
 | P | Project Value (before tax) | value_before_tax | Required money |
-| Q | Project Value (after tax) | ignored | Calculated/display column |
+| Q | Project Value (after tax) | ignored | API calculates |
 | R | Carry Over Value | carry_over_value | Optional money; blank -> null |
 | S | Project Status | project_status | Required master NAME, e.g. On Going, not ON_GOING |
-| T | Progress Completion | ignored | Calculated/display column |
-| U | % | ignored | Calculated/display column |
+| T | Progress Completion | ignored | Template literal has trailing space, normalized before matching |
+| U | % | ignored | Display/calculated column |
 | V | Project Manager | project_manager | Optional text <=150 |
 | W | Account Manager | account_manager | Optional text <=150 |
 | X | Start Date | start_date | Required Excel date cell |
 | Y | End Date | end_date | Required Excel date cell, strictly later than start |
-| Z | Total Days | ignored | Calculated/display column |
-| AA | Remaining Days | ignored | Calculated/display column |
+| Z | Total Days | ignored | API calculates |
+| AA | Remaining Days | ignored | API calculates |
 | AB | Project Objective | project_objective | Optional text, no schema max length |
-| AC | Project Description | project_description | Optional text, no schema max length |
-| AD | Project Background | project_background | Optional text, no schema max length |
-| AE | Project Challenges | project_challenges | Optional text, no schema max length |
-| AF | Project Solution | project_solution | Optional text, no schema max length |
-| AG | Is Featured | is_featured | Optional; TRUE/FALSE, 1/0, yes/no, ya/tidak; blank -> false |
-| AH | Revenue | ignored | Calculated/display column |
-| AI | COGS | cogs | Optional money; blank -> creation default 0 |
-| AJ | Operational Costs | operational_cost | Optional money; blank -> creation default 0 |
-| AK | Net Profit | ignored | Calculated/display column |
-| AL | Product Use | products | Optional; names separated by `\|` |
-| AM | Frontend | frontend | Optional; names separated by `\|` |
-| AN | Backend | backend | Optional; names separated by `\|` |
-| AO | Data & Storage | data_storage | Optional; names separated by `\|` |
-| AP | Partner | partners | Optional; partner names separated by `\|`, each <=200 |
-| AQ | Partner Role | partner_roles | Required with Partner; principal or vendor per name, separated by `\|` |
-| AR | Partner Contribution | partner_contributions | Optional text <=150 per name, separated by `\|` |
-| AS | Success Metric Value | success_metric_values | Optional; values <=50 separated by `\|` |
-| AT | Success Metric Label | success_metric_labels | Required with Value; labels <=150 separated by `\|` |
-| AU | Success Metric Sort Order | success_metric_sort_orders | Optional; integers 0..32767 separated by `\|` |
+| AC | Revenue | ignored | API calculates |
+| AD | COGS | cogs | Optional money; blank -> creation default 0 |
+| AE | Operational Costs | operational_cost | Optional money; blank -> creation default 0 |
+| AF | Net Profit | ignored | API calculates |
+| AG | Product Use | products | Optional comma-separated product names |
+| AH | Frontend | frontend | Optional comma-separated frontend names |
+| AI | Backend | backend | Optional comma-separated backend names |
+| AJ | Data & Storage | data_storage | Optional comma-separated data_storage names |
+| AK | Partner | partners | Optional Principal:/Vendor: segments |
 
 Excel datetime values become dates. A date stored as text (even ISO YYYY-MM-DD) is not parsed into a date by this parser. openpyxl uses data_only=False and does not evaluate formulas. Result columns are ignored regardless of content; formulas in numeric/year/date input columns are not accepted as their computed values.
 
@@ -756,28 +744,7 @@ Text normalization trims and collapses whitespace/newlines. Master names match S
 
 The resolved business unit/status/company size/customer type/industry/legal structure/tech stack IDs are checked for activity using the normal creation reference checker. Products have no is_active flag: existence is checked, product-status activity is not checked here or by normal project creation.
 
-### Multi-value cells
-
-Every multi-value cell (products, the three tech stack columns, partners and success metrics) uses the pipe `|` as separator. Commas and quotation marks are ordinary characters, so write `Sample Framework (Core, UI) | Sample Engine` and do not add quotes. Workbooks written for the earlier comma-separated and `Principal: name` formats are not converted: they produce lookup or partner errors.
-
-**Product and tech stack lists** drop empty items.
-
-**Partner columns** are matched by position. The first name pairs with the first role and the first contribution.
-
-| Case | Result |
-|---|---|
-| Name and role counts differ, or Partner Role is missing | INVALID_PARTNER_COUNT on partner_role |
-| Contribution cell is filled but its count differs from the names | INVALID_PARTNER_COUNT on partner_contribution |
-| Blank contribution in one position, e.g. `Licensing \|\| Support` | Stored as null for that partner |
-| Contribution cell left empty | Every contribution is null |
-| Name and role both blank in one position | Position ignored |
-| Only one of name or role blank in a position | EMPTY_PARTNER_VALUE on partners |
-| Role or contribution given without any Partner | PARTNER_NAME_REQUIRED on partners |
-| Role other than principal or vendor (case-insensitive) | INVALID_PARTNER_ROLE on partner_role |
-| Contribution longer than 150 characters | MAX_LENGTH on partner_contribution |
-| Name longer than 200 characters | string_too_long on partner_name |
-
-**Success metric columns** are also matched by position. Value and Label counts must match (INVALID_SUCCESS_METRIC_COUNT), one blank side is EMPTY_SUCCESS_METRIC, a filled Sort Order cell must have the same count, a blank order defaults to the metric's position, an invalid order is INVALID_SORT_ORDER, and more than 20 metrics is MAX_SUCCESS_METRICS. Value over 50 or label over 150 characters is MAX_LENGTH.
+Product/tech cells use CSV splitting with quoted comma-containing names: `"Sample Framework (Core, UI)", Sample Engine`. Partner parsing instead uses a separate case-insensitive Principal:/Vendor: regex, with segment starts at cell beginning or after comma/newline. Partner names are normalized and roles become principal/vendor; quoted CSV rules do not apply to this parser. Unrecognized partner text can produce [] without a warning/error; empty labeled names are skipped. Preview preserves normalized partner names, not partner IDs.
 
 Duplicate codes inside a workbook use casefold and mark every occurrence with DUPLICATE_PROJECT_CODE. Existing database codes use ProjectRepository.code_exists (trim input + SQL lower equality, live projects only) and PROJECT_CODE_EXISTS. Both ignore ordinary case, but Unicode casefold and SQL lower are not identical algorithms. Soft-deleted project codes may be reused.
 
@@ -797,9 +764,9 @@ HTTP 200 means parsing/validation completed, **not that every row is valid**. Fi
 | rows[].data | object | Flat normalized input plus resolved IDs; NOT ProjectCreate JSON |
 | rows[].errors / warnings | array | Each item: field, code, message, all strings; empty allowed |
 
-The column table defines input keys. Added fields: source_row (integer), customer_size_code (string or null), product_ids and tech_stack_ids (UUID arrays, always added); company_size_id/customer_type_id/industry_id/legal_structure_id/business_unit_id/project_status_id (UUIDs only added when resolution succeeds). Optional absent ID keys are omitted rather than necessarily null. products/frontend/backend/data_storage contain arrays of names. partners contains `{partner_name: string, partner_role: string, partner_contribution: string or null}` objects, with the role lowercased. success_metrics contains `{success_metric_value, success_metric_label, sort_order}` objects. The object also carries the raw cell strings partner_roles, partner_contributions, success_metric_values, success_metric_labels and success_metric_sort_orders, and an internal _parse_errors array; clients should ignore these and read errors from rows[].errors. Standard-template blank optional scalar cells generally yield null; missing optional headers can omit text keys. Invalid money input stays a string; invalid dates/year preserve the input type. An invalid row's data must not be typed as an already-valid project.
+The column table defines input keys. Added fields: source_row (integer), customer_size_code (string or null), product_ids and tech_stack_ids (UUID arrays, always added); company_size_id/customer_type_id/industry_id/legal_structure_id/business_unit_id/project_status_id (UUIDs only added when resolution succeeds). Optional absent ID keys are omitted rather than necessarily null. products/frontend/backend/data_storage contain arrays of names. partners contains `{partner_name: string, partner_role: principal/vendor}` objects. Standard-template blank optional scalar cells generally yield null; missing optional headers can omit text keys. Invalid money input stays a string; invalid dates/year preserve the input type. An invalid row's data must not be typed as an already-valid project.
 
-Error codes: REQUIRED_FIELD, INVALID_CUSTOMER_SIZE, INVALID_NUMBER, INVALID_YEAR, INVALID_VALUE, INVALID_DATE, INVALID_DATE_RANGE, INVALID_BOOLEAN, INVALID_PARTNER_COUNT, EMPTY_PARTNER_VALUE, PARTNER_NAME_REQUIRED, INVALID_PARTNER_ROLE, MAX_LENGTH, INVALID_SUCCESS_METRIC_COUNT, EMPTY_SUCCESS_METRIC, MAX_SUCCESS_METRICS, INVALID_SORT_ORDER, DUPLICATE_PROJECT_CODE, PROJECT_CODE_EXISTS, MASTER_DATA_NOT_FOUND, PRODUCT_NOT_FOUND, TECH_STACK_NOT_FOUND, SCHEMA_VALIDATION_ERROR, INVALID_REFERENCE. Fields can be raw names (business_unit), ID names (business_unit_id), or collections (tech_stack_ids). Existing errors remain; same-field schema errors are suppressed if a parser error already exists. Repeated unresolved names can still produce repeated lookup errors; do not assume universal deduplication or stable error ordering.
+Error codes: REQUIRED_FIELD, INVALID_CUSTOMER_SIZE, INVALID_NUMBER, INVALID_YEAR, INVALID_VALUE, INVALID_DATE, INVALID_DATE_RANGE, DUPLICATE_PROJECT_CODE, PROJECT_CODE_EXISTS, MASTER_DATA_NOT_FOUND, PRODUCT_NOT_FOUND, TECH_STACK_NOT_FOUND, SCHEMA_VALIDATION_ERROR, INVALID_REFERENCE. Fields can be raw names (business_unit), ID names (business_unit_id), or collections (tech_stack_ids). Existing errors remain; same-field schema errors are suppressed if a parser error already exists. Repeated unresolved names can still produce repeated lookup errors; do not assume universal deduplication or stable error ordering.
 
 Example success for a standard template with one fictional row and no similar customer in the database (referenced masters must already exist):
 
@@ -842,11 +809,6 @@ curl -X POST "https://api.example.test/api/v1/projects/import/preview" -H "Autho
           "start_date": "2026-11-01",
           "end_date": "2026-11-11",
           "project_objective": "Digitize fictional laboratory requests.",
-          "project_description": null,
-          "project_background": null,
-          "project_challenges": null,
-          "project_solution": null,
-          "is_featured": false,
           "cogs": 200,
           "operational_cost": 100,
           "products": [],
@@ -855,30 +817,11 @@ curl -X POST "https://api.example.test/api/v1/projects/import/preview" -H "Autho
           "data_storage": [],
           "partners": [
             {
-              "partner_name": "PT Contoh Mitra",
-              "partner_role": "principal",
-              "partner_contribution": "Licensing"
-            },
-            {
-              "partner_name": "PT Contoh Vendor",
               "partner_role": "vendor",
-              "partner_contribution": null
+              "partner_name": "PT Contoh Mitra"
             }
           ],
-          "partner_roles": "Principal | Vendor",
-          "partner_contributions": "Licensing |",
-          "success_metric_values": "99%",
-          "success_metric_labels": "Uptime",
-          "success_metric_sort_orders": null,
           "customer_size_code": null,
-          "success_metrics": [
-            {
-              "success_metric_value": "99%",
-              "success_metric_label": "Uptime",
-              "sort_order": 0
-            }
-          ],
-          "_parse_errors": [],
           "source_row": 3,
           "industry_id": "00000000-0000-4000-8000-000000000003",
           "business_unit_id": "00000000-0000-4000-8000-000000000004",
@@ -944,12 +887,10 @@ Sources: `src/backend/app/api/project_import/views.py::preview_project_import`, 
 ### Revalidation and transaction behavior
 
 1. Reruns preview, including code/schema/reference/similarity checks. Zero rows ->422. Any row errors ->IMPORT_VALIDATION_ERROR. Warnings alone are allowed.
-2. Validates partner names using PartnerCreateRequest (trimmed, nonempty, max 200). Each link keeps the role and contribution from its position in the row. Looks up existing partners case-insensitively and caches normalized lowercase names across rows. New partners receive provisional IDs in memory and are inserted once per name. Inactive existing partners fail reference validation, not automatic reactivation.
+2. Validates partner names using PartnerCreateRequest (trimmed, nonempty, max 200). Looks up existing partners case-insensitively and caches normalized lowercase names across rows. New partners receive provisional IDs in memory and are inserted once per name. Inactive existing partners fail reference validation, not automatic reactivation.
 3. Validates ProjectCreate again with real/reserved partner IDs and rechecks references. Duplicate (partner_id, partner_role) pairs fail; same partner in different roles is allowed. This is stricter than preview's unresolved-partner validation.
 4. After all payloads validate, inserts partners and calls shared projects.usecase.create_project per row; commits once at the end. create_project flushes but does not commit. It creates a separate Customer and ProjectFinancial per project; customer names do not imply a shared global customer. Product/tech IDs are deduplicated when links are inserted.
 5. All writes use the request AsyncSession transaction, which auth reads may already have started. IntegrityError and other exceptions trigger rollback, including earlier projects and new partners. No per-row commit or partial successful response exists.
-
-**Historical data limitation:** before the fix of 2026-12-30, confirm did not save partner_contribution even though preview showed it. The fix applies to later imports only. Contributions already lost are not recovered or backfilled; they would have to be entered again.
 
 Preview is not a reservation; concurrent DB changes can invalidate a later confirm. No automatic retry contract exists. If the connection fails after server commit, blind retry can encounter duplicate codes.
 
@@ -1133,7 +1074,7 @@ All paths are repository-relative. Source and test assertions were inspected; **
 | src/backend/tests/test_projects.py | API formulas, overdue, profit/margin; masking; shared create does not commit; detail fields/media; deleted detail 404; partner detail/deleted-project exclusion/masking |
 | src/backend/tests/test_dashboard.py | Summary and active/status counts, allowed money statuses, grouped totals, masking, shared filter comparisons, soft delete, permission checks, empty output |
 | src/backend/tests/test_project_import_api.py | Template, existing-code checks, error preservation, read-only preview, atomic confirm/rollback, partner reuse, permissions, similarity, year/money/string constraints, tiers, inactive references, invalid confirm saves nothing |
-| src/backend/tests/test_portfolio_import.py | Normalization, pipe-separated lists, partner columns, dates, required fields, duplicate codes, workbook errors/template |
+| src/backend/tests/test_portfolio_import.py | Normalization, quoted commas, dates, required fields, duplicate codes, workbook errors/template |
 | src/backend/tests/test_portfolio_import_master_data.py | Master ID resolution and missing lookup errors |
 | src/backend/tests/test_portfolio_calculations.py | Separate library formulas; preexisting uncommitted modification preserved |
 | src/backend/tests/conftest.py | Automatic migration/seed/table cleanup explains why tests were not run |
@@ -1185,8 +1126,7 @@ All three reported response bodies matched expectations. MT-10 returned status_c
 | Cover images | Faddel baseline directory and partner cards return null. The origin/main directory at 44978b7 supports image previews and falls back to null without an image. Verify integration separately. |
 | Industry chart | Unclassified projects omitted. NEEDS VERIFICATION whether an Unspecified bucket is required |
 | Template | Static headers generated on demand; no master dropdowns. NEEDS VERIFICATION whether master guidance is expected |
-| Partner validation | Preview does not reject a duplicate partner and role pair; confirm does. NEEDS VERIFICATION whether preview should report it earlier |
-| Preview internals | rows[].data exposes raw cell strings and _parse_errors. NEEDS VERIFICATION whether to remove them |
+| Partner validation | Preview lacks final partner name/ID/duplicate-role validation and may silently ignore malformed segments. NEEDS VERIFICATION whether preview should report these earlier |
 | Similarity | Deleted-project customer rows can be warning candidates. NEEDS VERIFICATION desired candidate policy |
 | Import scale | Route has no byte/row cap and performs many lookups. NEEDS VERIFICATION supported workbook size/timeout |
 | Calculation modules | Two helpers differ; scoped endpoints use projects/calculations.py. NEEDS VERIFICATION maintenance/consolidation plan |
