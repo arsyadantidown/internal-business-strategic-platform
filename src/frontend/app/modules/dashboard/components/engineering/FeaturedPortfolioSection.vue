@@ -1,128 +1,72 @@
 <script setup lang="ts">
-const featuredProjects = [
-  {
-    id: 1,
-    title: 'Digital Banking Transformation',
-    category: 'Banking',
-    status: 'Completed',
-    statusClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    duration: '12 months',
-    roi: '32% ROI',
-    client: 'PT ABC',
-    image:
-      'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?q=80&w=400&auto=format&fit=crop'
-  },
-  {
-    id: 2,
-    title: 'Smart Manufacturing Platform',
-    category: 'Manufacturing',
-    status: 'On Going',
-    statusClass: 'bg-amber-50 text-amber-700 border-amber-200',
-    duration: '18 months',
-    roi: '24% ROI',
-    client: 'PT XYZ',
-    image:
-      'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?q=80&w=400&auto=format&fit=crop'
-  },
-  {
-    id: 3,
-    title: 'Retail Analytics Platform',
-    category: 'Retail',
-    status: 'Active',
-    statusClass: 'bg-blue-50 text-blue-700 border-blue-200',
-    duration: '9 months',
-    roi: '28% ROI',
-    client: 'PT Retail Indo',
-    image:
-      'https://images.unsplash.com/photo-1555421689-491a97ff2040?q=80&w=400&auto=format&fit=crop'
-  },
-  {
-    id: 4,
-    title: 'Renewable Energy Dashboard',
-    category: 'Energy',
-    status: 'On Going',
-    statusClass: 'bg-amber-50 text-amber-700 border-amber-200',
-    duration: '14 months',
-    roi: '18% ROI',
-    client: 'PT Green Energy',
-    image:
-      'https://images.unsplash.com/photo-1466611653911-95081537e5b7?q=80&w=400&auto=format&fit=crop'
-  }
-]
+import { useRouter } from 'vue-router'
+import type { EngineeringFeaturedPortfolioItem } from '../../types/engineering.types'
+
+interface Props {
+  items: EngineeringFeaturedPortfolioItem[]
+}
+
+defineProps<Props>()
+
+const router = useRouter()
+
+const STOCK_COVER_FALLBACK =
+  'https://images.unsplash.com/photo-1551434678-e076c223a692?q=80&w=400&auto=format&fit=crop'
+
+const goToPortfolioDetail = (id: string) => {
+  router.push(`/portofolio/${id}`)
+}
 </script>
 
 <template>
-  <div class="space-y-2">
-    <!-- Section Header -->
-    <div class="flex items-center justify-between">
-      <h2 class="text-xs font-bold text-slate-900 tracking-tight">Featured Portfolio</h2>
-
-      <!-- Tombol View All -->
-      <NuxtLink
-        to="/portofolio"
-        class="text-xs font-semibold text-blue-600 transition-colors hover:text-blue-700 cursor-pointer"
-      >
-        View All
-      </NuxtLink>
+  <div
+    class="flex h-full flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs space-y-3"
+  >
+    <div>
+      <h3 class="text-sm font-bold text-slate-900">Featured Portfolio</h3>
+      <p class="text-[11px] text-slate-500">
+        Highlighted active and completed project records ({{ items.length }} items)
+      </p>
     </div>
 
-    <!-- 4 Projects Cards Grid (Semua Card Bisa Di-klik) -->
-    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <NuxtLink
-        v-for="item in featuredProjects"
+    <div v-if="items.length" class="space-y-2">
+      <button
+        v-for="item in items"
         :key="item.id"
-        to="/portofolio"
-        class="group flex flex-col justify-between overflow-hidden rounded-xl border border-slate-200/80 bg-white p-3 shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-blue-200 cursor-pointer"
+        type="button"
+        class="group flex w-full items-center gap-3 rounded-xl border border-slate-100 bg-slate-50/40 p-2 text-left transition-all hover:border-blue-200 hover:bg-blue-50/40 cursor-pointer"
+        @click="goToPortfolioDetail(item.id)"
       >
-        <!-- Top Info with Thumbnail -->
-        <div class="flex gap-2.5">
+        <div class="h-10 w-14 shrink-0 overflow-hidden rounded-lg bg-slate-200">
           <img
-            :src="item.image"
-            :alt="item.title"
-            class="h-14 w-14 shrink-0 rounded-lg object-cover"
+            :src="item.cover_image_url || STOCK_COVER_FALLBACK"
+            :alt="item.project_name"
+            class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
             loading="lazy"
           />
-
-          <div class="flex-1 min-w-0">
-            <h3
-              class="text-xs font-bold text-slate-900 truncate group-hover:text-blue-600 transition-colors"
-            >
-              {{ item.title }}
-            </h3>
-            <p class="text-[11px] text-slate-400">
-              {{ item.category }}
-            </p>
-            <div class="mt-1">
-              <span
-                class="inline-flex items-center rounded-full border px-2 py-0.2 text-[10px] font-semibold"
-                :class="item.statusClass"
-              >
-                ● {{ item.status }}
-              </span>
-            </div>
-          </div>
         </div>
-
-        <!-- Bottom Meta: Duration, ROI, Client -->
-        <div
-          class="mt-3 flex items-center justify-between border-t border-slate-100 pt-2 text-[10px] text-slate-500 font-medium"
-        >
-          <div class="flex items-center gap-1">
-            <UIcon name="i-lucide-calendar" class="h-3 w-3 text-slate-400" />
-            <span>{{ item.duration }}</span>
-          </div>
-
-          <div class="flex items-center gap-1">
-            <UIcon name="i-lucide-trending-up" class="h-3 w-3 text-slate-400" />
-            <span>{{ item.roi }}</span>
-          </div>
-
-          <div class="flex items-center gap-1 truncate max-w-[85px]">
-            <UIcon name="i-lucide-building" class="h-3 w-3 text-slate-400 shrink-0" />
-            <span class="truncate">{{ item.client }}</span>
-          </div>
+        <div class="min-w-0 flex-1">
+          <p
+            class="truncate text-xs font-bold text-slate-800 group-hover:text-blue-600 transition-colors"
+          >
+            {{ item.project_code }}: {{ item.project_name }}
+          </p>
+          <p class="text-[10px] text-slate-400">Klik untuk lihat detail project</p>
         </div>
-      </NuxtLink>
+        <UIcon
+          name="i-lucide-chevron-right"
+          class="h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-blue-500"
+        />
+      </button>
     </div>
+
+    <div v-else class="flex flex-1 flex-col items-center justify-center py-8 text-center">
+      <UIcon name="i-lucide-folder-open" class="h-7 w-7 text-slate-300" />
+      <p class="mt-1.5 text-xs font-medium text-slate-500">No featured projects available</p>
+    </div>
+
+    <p v-if="items.length" class="text-[11px] text-slate-400">
+      Showing all {{ items.length }} featured items
+    </p>
   </div>
 </template>

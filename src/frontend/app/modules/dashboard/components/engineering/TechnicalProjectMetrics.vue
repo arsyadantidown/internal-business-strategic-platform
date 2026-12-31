@@ -1,74 +1,141 @@
 <script setup lang="ts">
-const metrics = [
-  {
-    title: 'Total Active Projects',
-    value: '42',
-    change: '+6.3%',
-    trend: 'up',
-    icon: 'i-lucide-layers',
-    iconBg: 'bg-blue-50 text-blue-600'
-  },
-  {
-    title: 'Completed Projects',
-    value: '18',
-    change: '+12.5%',
-    trend: 'up',
-    icon: 'i-lucide-check-circle-2',
-    iconBg: 'bg-emerald-50 text-emerald-600'
-  },
-  {
-    title: 'Average Project Performance',
-    value: '78%',
-    change: '+4.2%',
-    trend: 'up',
-    icon: 'i-lucide-clock',
-    iconBg: 'bg-amber-50 text-amber-600'
-  },
-  {
-    title: 'Average ROI',
-    value: '24.8%',
-    change: '+3.1%',
-    trend: 'up',
-    icon: 'i-lucide-bar-chart-2',
-    iconBg: 'bg-purple-50 text-purple-600'
-  }
-]
+import { computed } from 'vue'
+import type { EngineeringDashboardSummary } from '../../types/engineering.types'
+
+interface Props {
+  summary: EngineeringDashboardSummary | null
+}
+
+const props = defineProps<Props>()
+
+const overduePercentOfActive = computed(() => {
+  const s = props.summary
+  if (!s || !s.active_projects) return '0.0'
+  return ((s.overdue_projects / s.active_projects) * 100).toFixed(1)
+})
+
+const onTrackProjects = computed(() => {
+  const s = props.summary
+  if (!s) return 0
+  return Math.max(0, s.active_projects - s.overdue_projects)
+})
+
+const onTrackRate = computed(() => Number(props.summary?.on_track_rate ?? 0))
+const completionRate = computed(() => Number(props.summary?.completion_rate ?? 0))
 </script>
 
 <template>
-  <div class="space-y-2">
-    <h2 class="text-xs font-bold text-slate-900 tracking-tight">Technical Project Metrics</h2>
-
-    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <div
-        v-for="item in metrics"
-        :key="item.title"
-        class="flex items-center gap-3.5 rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-2xs"
-      >
-        <!-- Icon Container -->
+  <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+    <!-- Total Projects -->
+    <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs space-y-3">
+      <div class="flex items-start gap-3">
         <div
-          class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl font-bold"
-          :class="item.iconBg"
+          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600"
         >
-          <UIcon :name="item.icon" class="h-5 w-5" />
+          <UIcon name="i-lucide-folder" class="h-4.5 w-4.5" />
         </div>
-
-        <!-- Info Value & Trend -->
-        <div class="flex-1 min-w-0">
-          <p class="text-[11px] font-semibold text-slate-500 truncate">
-            {{ item.title }}
+        <div>
+          <p class="text-[11px] font-medium text-slate-500">Total Projects</p>
+          <p class="text-2xl font-bold tracking-tight text-slate-900">
+            {{ summary?.total_projects ?? 0 }}
           </p>
-          <div class="mt-0.5 flex items-baseline gap-2">
-            <span class="text-xl font-bold text-slate-900 leading-tight">
-              {{ item.value }}
-            </span>
-            <span class="inline-flex items-center text-[11px] font-semibold text-emerald-600">
-              <UIcon name="i-lucide-arrow-up" class="h-3 w-3 mr-0.5" />
-              {{ item.change }}
-            </span>
-            <span class="text-[10px] text-slate-400 hidden xl:inline"> vs last period </span>
-          </div>
         </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span
+          class="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700"
+        >
+          {{ summary?.active_projects ?? 0 }} Active
+        </span>
+        <span
+          class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600"
+        >
+          {{ summary?.completed_projects ?? 0 }} Completed
+        </span>
+      </div>
+    </div>
+
+    <!-- Overdue Projects -->
+    <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs space-y-2.5">
+      <div class="flex items-start gap-3">
+        <div
+          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-500"
+        >
+          <UIcon name="i-lucide-clock-alert" class="h-4.5 w-4.5" />
+        </div>
+        <div>
+          <p class="text-[11px] font-medium text-slate-500">Overdue Projects</p>
+          <p class="text-2xl font-bold tracking-tight text-slate-900">
+            {{ summary?.overdue_projects ?? 0 }}
+          </p>
+        </div>
+      </div>
+      <div
+        v-if="(summary?.overdue_projects ?? 0) > 0"
+        class="inline-flex items-center gap-1 rounded-md bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-600"
+      >
+        <UIcon name="i-lucide-alert-triangle" class="h-3 w-3 shrink-0" />
+        <span>{{ summary?.overdue_projects }} Projects Overdue</span>
+      </div>
+      <p class="text-[10px] text-slate-500">
+        Needs Attention • {{ overduePercentOfActive }}% of Active
+      </p>
+    </div>
+
+    <!-- On-Track Rate -->
+    <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs space-y-3">
+      <div class="flex items-start gap-3">
+        <div
+          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600"
+        >
+          <UIcon name="i-lucide-check-circle-2" class="h-4.5 w-4.5" />
+        </div>
+        <div>
+          <p class="text-[11px] font-medium text-slate-500">On-Track Rate</p>
+          <p class="text-2xl font-bold tracking-tight text-slate-900">
+            {{ onTrackRate.toFixed(1) }}%
+          </p>
+        </div>
+      </div>
+      <div class="space-y-1.5">
+        <div class="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+          <div
+            class="h-full rounded-full bg-blue-600 transition-all duration-500"
+            :style="{ width: `${Math.min(100, Math.max(0, onTrackRate))}%` }"
+          />
+        </div>
+        <p class="text-[10px] text-slate-500">
+          {{ onTrackProjects }} Projects On Track (of {{ summary?.active_projects ?? 0 }} Active)
+        </p>
+      </div>
+    </div>
+
+    <!-- Completion Rate -->
+    <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs space-y-3">
+      <div class="flex items-start gap-3">
+        <div
+          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600"
+        >
+          <UIcon name="i-lucide-badge-check" class="h-4.5 w-4.5" />
+        </div>
+        <div>
+          <p class="text-[11px] font-medium text-slate-500">Completion Rate</p>
+          <p class="text-2xl font-bold tracking-tight text-slate-900">
+            {{ completionRate.toFixed(1) }}%
+          </p>
+        </div>
+      </div>
+      <div class="space-y-1.5">
+        <div class="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+          <div
+            class="h-full rounded-full bg-emerald-500 transition-all duration-500"
+            :style="{ width: `${Math.min(100, Math.max(0, completionRate))}%` }"
+          />
+        </div>
+        <p class="text-[10px] text-slate-500">
+          {{ summary?.completed_projects ?? 0 }} Project Completed (of
+          {{ summary?.total_projects ?? 0 }} Total)
+        </p>
       </div>
     </div>
   </div>

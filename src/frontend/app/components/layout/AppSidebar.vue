@@ -113,7 +113,8 @@ const navigationSections: NavigationSection[] = [
       {
         label: 'Audit Log',
         icon: 'i-lucide-history',
-        to: '/admin/audit-log'
+        to: '/admin/audit-log',
+        permission: 'activity.view'
       },
       {
         label: 'Permission',

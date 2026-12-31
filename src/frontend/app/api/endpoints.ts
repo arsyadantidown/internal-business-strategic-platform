@@ -71,7 +71,8 @@ export const ENDPOINTS = {
     SUMMARY: '/api/v1/dashboard/summary',
     PROJECTS_BY_BUSINESS_UNIT: '/api/v1/dashboard/projects-by-business-unit',
     PROJECTS_BY_INDUSTRY: '/api/v1/dashboard/projects-by-industry',
-    COMMERCIAL: '/api/v1/commercial-dashboard'
+    COMMERCIAL: '/api/v1/commercial-dashboard',
+    ENGINEERING: '/api/v1/engineering-dashboard'
   },
   PARTNERSHIPS: {
     BASE: '/api/v1/partnerships',
