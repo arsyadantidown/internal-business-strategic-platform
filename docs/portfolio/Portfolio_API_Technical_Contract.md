@@ -1412,6 +1412,19 @@ The funnel example is shortened; the response lists every status.
 
 **The results below were recorded before reconciliation with PR #60** (checkpoint 53d8242, strict role-only policy on all three dashboards). They do not certify the reconciled code, whose results follow.
 
+**Current code (commit 612d7e6, isolated disposable PostgreSQL, 2026-12-30):**
+
+| Run | Collected | Passed | Failed | Collection errors |
+|---|---|---|---|---|
+| Import tests (parser and API) | 117 | 117 | 0 | 0 |
+| Targeted (dashboard, engineering, commercial, projects, calculations) | 93 | 93 | 0 | 0 |
+| Full, main at c1c857f | 200 | 153 | 47 | 1 |
+| Full, branch | 255 | 251 | 4 | 0 |
+
+The full suite still has 4 failures, all in test_master_data_in_use.py: partner create/update routes are no longer registered. They fail the same way on main and belong to the Master Data module. This run includes the Partner Contribution persistence fix and the reconciled import tests. Manual verification has not been repeated since reconciliation.
+
+**Previous run, before the import tests were reconciled:**
+
 **Reconciled code (commit c05c1c4, isolated disposable PostgreSQL, 2026-12-30):**
 
 | Run | Collected | Passed | Failed | Collection errors |
@@ -1420,7 +1433,7 @@ The funnel example is shortened; the response lists every status.
 | Full, main at c1c857f | 200 | 153 | 47 | 1 |
 | Full, reconciled branch | 212 | 165 | 47 | 1 |
 
-The full suite still does not pass. The reconciled branch adds no new failing test: the same 47 tests and the same collection error fail on main. Of these, 43 and the collection error come from import tests that still use the earlier Excel partner and delimiter format, and 4 from partner create/update/delete routes no longer being registered. Manual verification has not been repeated since reconciliation.
+That run did not pass. The reconciled branch added no new failing test: the same 47 tests and the same collection error fail on main. Of these, 43 and the collection error come from import tests that still use the earlier Excel partner and delimiter format, and 4 from partner create/update/delete routes no longer being registered. Manual verification has not been repeated since reconciliation.
 
 **Earlier results, before reconciliation:**
 
