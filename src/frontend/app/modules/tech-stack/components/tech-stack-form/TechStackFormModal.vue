@@ -183,21 +183,6 @@ watch(
           </div>
         </CmsFormField>
 
-        <!-- Status Toggle (Only on edit) -->
-        <div v-if="isEditMode" class="pt-1">
-          <label class="inline-flex items-center gap-2.5 cursor-pointer">
-            <input
-              v-model="form.isActive"
-              type="checkbox"
-              class="h-4 w-4 rounded-sm border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
-            >
-            <span class="text-xs font-semibold text-slate-700">Active status</span>
-          </label>
-          <p class="mt-1 text-[11px] text-slate-400">
-            Inactive tech stacks will be hidden from project selection.
-          </p>
-        </div>
-
         <!-- Footer Buttons -->
         <div class="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-4">
           <button

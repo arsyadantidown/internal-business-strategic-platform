@@ -1,7 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { authApi } from '../api/auth.api'
-import { permissionApi } from '~/modules/permissions/api/permission.api'
 import type { RegisterPayload, LoginPayload } from '../types/auth.types'
 
 export const useAuthStore = defineStore('auth', () => {
@@ -31,26 +30,22 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   /**
-   * Mengambil detail permissions berdasarkan role_id user saat ini
+   * Mengambil detail permissions dari endpoint /me
    */
   const fetchUserPermissions = async () => {
-    const roleId = user.value?.role_id
-    if (!roleId) {
+    if (!user.value?.role_id) {
       userPermissions.value = []
       return []
     }
 
+    if (userPermissions.value.length > 0) {
+      return userPermissions.value
+    }
+
     isLoadingPermissions.value = true
     try {
-      const res = await permissionApi.getRoleDetail(roleId)
-      // Ekstrak array kode permission (string)
-      const perms = res.data?.permissions?.map((p: any) => p.code) || []
-      userPermissions.value = perms
-      return perms
-    } catch (err) {
-      console.error('Failed to fetch user permissions:', err)
-      userPermissions.value = []
-      return []
+      await fetchCurrentUser()
+      return userPermissions.value
     } finally {
       isLoadingPermissions.value = false
     }
@@ -293,7 +288,7 @@ export const useAuthStore = defineStore('auth', () => {
       const res = await authApi.getMe()
       if (res.data) {
         user.value = res.data
-        await fetchUserPermissions()
+        userPermissions.value = res.data.permissions || []
       }
       return res.data
     } catch (err) {

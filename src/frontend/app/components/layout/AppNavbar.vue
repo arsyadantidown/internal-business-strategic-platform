@@ -2,6 +2,15 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useAuthStore } from '~/modules/auth/stores/auth.store'
 
+interface BreadcrumbItem {
+  label: string
+  current?: boolean
+}
+
+defineProps<{
+  breadcrumb?: BreadcrumbItem[]
+}>()
+
 const authStore = useAuthStore()
 const isDropdownOpen = ref(false)
 const dropdownContainer = ref<HTMLElement | null>(null)
@@ -24,7 +33,7 @@ const currentUser = computed(() => {
     email: u?.email || '',
     roleTitle: u?.role_name || 'No Role Assigned',
     initials,
-    unreadCount: 0 // placeholder notifikasi
+    photoUrl: u?.photo_url || null
   }
 })
 
@@ -61,27 +70,24 @@ onUnmounted(() => {
   <header
     class="flex h-16 w-full items-center justify-between border-b border-slate-200 bg-white px-6 shadow-xs"
   >
-    <!-- Sisi Kiri (Dibiarkan bersih tanpa search bar) -->
-    <div class="flex items-center" />
+    <!-- Sisi Kiri (Breadcrumb) -->
+    <nav
+      v-if="breadcrumb?.length"
+      class="flex min-w-0 items-center gap-2 text-xs font-medium text-slate-400"
+      aria-label="Breadcrumb"
+    >
+      <template v-for="(item, index) in breadcrumb" :key="item.label">
+        <UIcon v-if="index > 0" name="i-lucide-chevron-right" class="h-3.5 w-3.5 shrink-0" />
+        <span class="truncate" :class="item.current ? 'font-semibold text-slate-700' : ''">
+          {{ item.label }}
+        </span>
+      </template>
+    </nav>
+    <div v-else class="flex items-center" />
 
     <!-- Sisi Kanan (Notifikasi & Profil User) -->
     <div class="flex items-center gap-5">
-      <!-- Tombol Lonceng Notifikasi -->
-      <button
-        type="button"
-        class="relative flex h-10 w-10 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 cursor-pointer"
-        aria-label="Notifications"
-      >
-        <UIcon name="i-lucide-bell" class="h-5 w-5" />
-
-        <!-- Badge Angka Notifikasi Merah -->
-        <span
-          v-if="currentUser.unreadCount > 0"
-          class="absolute top-1.5 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white ring-2 ring-white"
-        >
-          {{ currentUser.unreadCount }}
-        </span>
-      </button>
+      <NotificationsNotificationBell />
 
       <!-- Divider Vertikal -->
       <div class="h-6 w-px bg-slate-200" />
@@ -93,11 +99,17 @@ onUnmounted(() => {
           class="flex items-center gap-3 rounded-lg p-1.5 text-left transition-colors hover:bg-slate-50 cursor-pointer"
           @click="toggleDropdown"
         >
-          <!-- Avatar Inisial Bulat -->
+          <!-- Avatar Foto / Inisial Bulat -->
           <div
-            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white shadow-xs"
+            class="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-600 text-xs font-bold text-white shadow-xs"
           >
-            {{ currentUser.initials }}
+            <img
+              v-if="currentUser.photoUrl"
+              :src="currentUser.photoUrl"
+              :alt="currentUser.fullName"
+              class="h-full w-full object-cover"
+            />
+            <span v-else>{{ currentUser.initials }}</span>
           </div>
 
           <!-- Nama & Role -->
@@ -132,21 +144,12 @@ onUnmounted(() => {
           <!-- Pilihan Menu -->
           <div class="space-y-0.5">
             <NuxtLink
-              to="/profile"
-              class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100 cursor-pointer"
-              @click="isDropdownOpen = false"
-            >
-              <UIcon name="i-lucide-user" class="h-4 w-4 text-slate-500" />
-              <span>Profile</span>
-            </NuxtLink>
-
-            <NuxtLink
-              to="/admin/settings"
+              to="/admin/profile-setting"
               class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100 cursor-pointer"
               @click="isDropdownOpen = false"
             >
               <UIcon name="i-lucide-settings" class="h-4 w-4 text-slate-500" />
-              <span>Settings</span>
+              <span>Profile Settings</span>
             </NuxtLink>
           </div>
 

@@ -1,157 +1,142 @@
-<script setup lang="ts">
-import { computed, ref } from 'vue'
-import type { PartnerRowAction } from './partnership.types'
-import { partners as allPartners, partnershipStats } from './partnership.data'
-import { downloadPartnersCsv, usePartnershipList } from './usePartnershipList'
+﻿<script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useCmsPartnershipStore } from '~/modules/cms/stores/cms-partnership.store'
+import type {
+  PartnershipExportParams,
+  PartnershipListParams
+} from '~/modules/cms/types/cms-partnership.types'
+import type { PartnershipApiFilterState } from './PartnershipFilters.vue'
 import PartnershipPageHeader from './PartnershipPageHeader.vue'
-import PartnershipStats from './PartnershipStats.vue'
 import PartnershipFilters from './PartnershipFilters.vue'
-import PartnershipMoreFilters from './PartnershipMoreFilters.vue'
 import PartnershipTable from './PartnershipTable.vue'
 import PartnershipPagination from './PartnershipPagination.vue'
-import PartnershipCreateModal from '../partnership-form/PartnershipCreateModal.vue'
 
 const toast = useToast()
+const cmsPartnershipStore = useCmsPartnershipStore()
 
-const {
-  filters,
-  advanced,
-  currentPage,
-  pageSize,
-  selectedIds,
-  filteredPartners,
-  paginatedPartners,
-  allPageSelected,
-  somePageSelected,
-  selectedCount,
-  advancedActiveCount,
-  setPage,
-  setPageSize,
-  resetFilters,
-  applyAdvanced,
-  toggleRow,
-  toggleAllOnPage,
-  clearSelection
-} = usePartnershipList()
+const filters = ref<PartnershipApiFilterState>({
+  search: '',
+  includeInactive: false,
+  completionStatus: ''
+})
 
-const isMoreFiltersOpen = ref(false)
-const createModalRef = ref<InstanceType<typeof PartnershipCreateModal> | null>(null)
+const currentPage = ref(1)
+const pageSize = ref(10)
+const isResetting = ref(false)
+let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null
 
-const updateFilters = (value: typeof filters.value) => {
-  filters.value = value
-}
-
-const toggleMoreFilters = () => {
-  isMoreFiltersOpen.value = !isMoreFiltersOpen.value
-}
-
-const handleApplyAdvanced = (value: typeof advanced.value) => {
-  applyAdvanced(value)
-  isMoreFiltersOpen.value = false
-  toast.add({
-    title: 'Filters applied',
-    description: `${filteredPartners.value.length} partner(s) match the current filters.`,
-    color: 'primary'
-  })
-}
-
-const handleResetAll = () => {
-  resetFilters()
-}
-
-const handleAddPartner = () => {
-  createModalRef.value?.open()
-}
-
-const handleExport = (scope: 'filtered' | 'all') => {
-  const rows = scope === 'filtered' ? filteredPartners.value : allPartners
-  downloadPartnersCsv(rows, scope === 'filtered' ? 'partners-filtered' : 'partners-all')
-  toast.add({
-    title: 'Export ready',
-    description: `${rows.length} partner(s) exported to CSV.`,
-    color: 'success'
-  })
-}
-
-const handleRowAction = (payload: { action: PartnerRowAction, partner: (typeof allPartners)[number] }) => {
-  const { action, partner } = payload
-  if (action === 'view') {
-    navigateTo(`/partnership/${partner.id}`)
-    return
+const buildListParams = (): PartnershipListParams => {
+  const params: PartnershipListParams = {
+    page: currentPage.value,
+    page_size: pageSize.value,
+    include_inactive: filters.value.includeInactive
   }
-  const labels: Record<Exclude<PartnerRowAction, 'view'>, string> = {
-    edit: 'Edit Partner',
-    renew: 'Renew Contract',
-    delete: 'Delete Partner'
+  const keyword = filters.value.search.trim()
+  if (keyword) params.search = keyword
+  if (filters.value.completionStatus) {
+    params.completion_status = filters.value.completionStatus
   }
-  toast.add({
-    title: labels[action],
-    description: `"${partner.name}" — this action is not available yet.`,
-    color: action === 'delete' ? 'error' : 'primary'
+  return params
+}
+
+const loadPartners = async () => {
+  await cmsPartnershipStore.fetchPartnerships(buildListParams())
+}
+
+// Hapus searchDebounceTimer, ganti kedua watch menjadi 1 watch ini saja:
+watch(
+  () => [filters.value.search, filters.value.includeInactive, filters.value.completionStatus],
+  () => {
+    if (isResetting.value) return
+    currentPage.value = 1
+    loadPartners()
+  }
+)
+
+const setPage = (page: number) => {
+  currentPage.value = page
+  loadPartners()
+}
+
+const setPageSize = (size: number) => {
+  pageSize.value = size
+  currentPage.value = 1
+  loadPartners()
+}
+
+const resetFilters = () => {
+  if (searchDebounceTimer) {
+    clearTimeout(searchDebounceTimer)
+    searchDebounceTimer = null
+  }
+  isResetting.value = true
+  filters.value = {
+    search: '',
+    includeInactive: false,
+    completionStatus: ''
+  }
+  currentPage.value = 1
+  loadPartners()
+  // Lepas guard setelah watcher tick selesai
+  queueMicrotask(() => {
+    isResetting.value = false
   })
 }
 
-const totalResults = computed(() => filteredPartners.value.length)
+const handleExport = async () => {
+  const params: PartnershipExportParams = {
+    include_inactive: filters.value.includeInactive,
+    search: filters.value.search.trim() || null,
+    completion_status: filters.value.completionStatus || null
+  }
+  try {
+    await cmsPartnershipStore.exportPartnerships(params)
+    toast.add({
+      title: 'Export berhasil',
+      description: 'Data partnership berhasil diunduh ke file Excel.',
+      color: 'success'
+    })
+  } catch {
+    toast.add({
+      title: 'Export gagal',
+      description: 'Terjadi kesalahan saat mengunduh file Excel.',
+      color: 'error'
+    })
+  }
+}
+
+onMounted(() => {
+  loadPartners()
+})
+
+onBeforeUnmount(() => {
+  if (searchDebounceTimer) clearTimeout(searchDebounceTimer)
+})
 </script>
 
 <template>
-  <div class="space-y-1 lg:-mx-6 lg:-my-6 lg:px-3">
-    <PartnershipPageHeader
-      @add-partner="handleAddPartner"
-      @export="handleExport"
-    />
-
-    <PartnershipStats :stats="partnershipStats" />
+  <div class="space-y-4 pb-10">
+    <PartnershipPageHeader :is-exporting="cmsPartnershipStore.isExporting" @export="handleExport" />
 
     <PartnershipFilters
       :model-value="filters"
-      :advanced-active-count="advancedActiveCount"
-      @update:model-value="updateFilters"
-      @toggle-more="toggleMoreFilters"
-      @reset="handleResetAll"
+      @update:model-value="(value) => (filters = value)"
+      @reset="resetFilters"
     />
-
-    <PartnershipMoreFilters
-      v-if="isMoreFiltersOpen"
-      :model-value="advanced"
-      @apply="handleApplyAdvanced"
-      @close="isMoreFiltersOpen = false"
-    />
-
-    <div
-      v-if="selectedCount > 0"
-      class="flex items-center justify-between rounded-xl border border-blue-200 bg-blue-50 px-4 py-2"
-    >
-      <p class="text-xs font-semibold text-blue-700">
-        {{ selectedCount }} partner(s) selected
-      </p>
-      <button
-        type="button"
-        class="text-xs font-semibold text-blue-700 transition-colors hover:text-blue-900 cursor-pointer"
-        @click="clearSelection"
-      >
-        Clear selection
-      </button>
-    </div>
 
     <PartnershipTable
-      :partners="paginatedPartners"
-      :selected-ids="selectedIds"
-      :all-page-selected="allPageSelected"
-      :some-page-selected="somePageSelected"
-      @toggle-row="toggleRow"
-      @toggle-all="toggleAllOnPage"
-      @action="handleRowAction"
-    />
-
-    <PartnershipPagination
-      :current-page="currentPage"
-      :page-size="pageSize"
-      :total-items="totalResults"
-      @update:current-page="setPage"
-      @update:page-size="setPageSize"
-    />
-
-    <PartnershipCreateModal ref="createModalRef" @submit="() => {}" />
+      :partners="cmsPartnershipStore.partnerships"
+      :is-loading="cmsPartnershipStore.isLoadingPartnerships"
+    >
+      <template v-if="cmsPartnershipStore.partnershipPagination.total > 0" #footer>
+        <PartnershipPagination
+          :current-page="cmsPartnershipStore.partnershipPagination.page"
+          :page-size="cmsPartnershipStore.partnershipPagination.page_size"
+          :total-items="cmsPartnershipStore.partnershipPagination.total"
+          @update:current-page="setPage"
+          @update:page-size="setPageSize"
+        />
+      </template>
+    </PartnershipTable>
   </div>
 </template>

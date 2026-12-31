@@ -281,11 +281,11 @@ export function useCmsPortfolioAdd() {
         project_challenges: challengesList.value
           .map((s) => s.trim())
           .filter(Boolean)
-          .join('\n'),
+          .join(' | '),
         project_solution: solutionsList.value
           .map((s) => s.trim())
           .filter(Boolean)
-          .join('\n'),
+          .join(' | '),
         is_featured: Boolean(form.is_featured),
         customer: {
           customer_name: form.customer.customer_name.trim(),

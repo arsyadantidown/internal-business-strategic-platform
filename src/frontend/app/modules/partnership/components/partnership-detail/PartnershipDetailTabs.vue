@@ -1,60 +1,70 @@
 <script setup lang="ts">
-export type TabKey =
-  | 'overview'
-  | 'company-profile'
-  | 'partnership-details'
-  | 'legal-documents'
-  | 'collaboration-history'
-  | 'enablement'
-  | 'evaluation'
-  | 'related-portfolios'
-  | 'notes-activities'
+import { computed } from 'vue'
+import type { PartnershipDetailTabKey } from './PartnershipDetailView.vue'
 
 interface Props {
-  activeTab: TabKey
+  modelValue: PartnershipDetailTabKey
+  showInitiatives: boolean
 }
 
-defineProps<Props>()
+const props = defineProps<Props>()
 
 const emit = defineEmits<{
-  (e: 'update:activeTab', tab: TabKey): void
+  (e: 'update:modelValue', value: PartnershipDetailTabKey): void
 }>()
 
-const tabs: { key: TabKey; label: string; icon: string }[] = [
-  { key: 'overview', label: 'Overview', icon: 'i-lucide-layout-grid' },
-  { key: 'company-profile', label: 'Company Profile', icon: 'i-lucide-building-2' },
-  { key: 'partnership-details', label: 'Partnership Details', icon: 'i-lucide-handshake' },
-  { key: 'legal-documents', label: 'Legal Documents', icon: 'i-lucide-file-text' },
-  { key: 'collaboration-history', label: 'Collaboration History', icon: 'i-lucide-history' },
-  { key: 'enablement', label: 'Enablement & Co-Marketing', icon: 'i-lucide-megaphone' },
-  { key: 'evaluation', label: 'Evaluation & Performance', icon: 'i-lucide-trending-up' },
-  { key: 'related-portfolios', label: 'Related Portfolios', icon: 'i-lucide-briefcase' },
-  { key: 'notes-activities', label: 'Notes & Activities', icon: 'i-lucide-clipboard-list' }
-]
+const tabs = computed(() => {
+  const items: Array<{
+    key: PartnershipDetailTabKey
+    label: string
+    icon: string
+    badge?: string
+  }> = [
+    { key: 'overview', label: 'Overview', icon: 'i-lucide-layout-grid' },
+    { key: 'contract', label: 'Contract & Legal', icon: 'i-lucide-file-text' }
+  ]
+
+  if (props.showInitiatives) {
+    items.push({
+      key: 'initiatives',
+      label: 'Initiatives',
+      icon: 'i-lucide-list',
+      badge: 'Reseller & Implementation'
+    })
+  }
+
+  items.push({
+    key: 'contacts',
+    label: 'Contacts & Docs',
+    icon: 'i-lucide-contact'
+  })
+
+  return items
+})
 </script>
 
 <template>
-  <!-- Container Tab Berwarna Putih dengan Border Halus -->
-  <div class="rounded-xl border border-slate-200/80 bg-white px-2 shadow-2xs">
-    <!-- Hilangkan scrollbar bawaan browser -->
-    <div
-      class="flex items-center gap-1 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+  <div class="flex flex-wrap items-center gap-6 border-b border-slate-200">
+    <button
+      v-for="tab in tabs"
+      :key="tab.key"
+      type="button"
+      class="relative inline-flex items-center gap-1.5 pb-3 text-xs font-semibold transition-colors cursor-pointer"
+      :class="
+        modelValue === tab.key
+          ? 'text-blue-600 after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-blue-600'
+          : 'text-slate-500 hover:text-slate-800'
+      "
+      @click="emit('update:modelValue', tab.key)"
     >
-      <button
-        v-for="tab in tabs"
-        :key="tab.key"
-        type="button"
-        class="inline-flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer"
-        :class="[
-          activeTab === tab.key
-            ? 'border-blue-600 text-blue-600'
-            : 'border-transparent text-slate-500 hover:text-slate-800'
-        ]"
-        @click="emit('update:activeTab', tab.key)"
+      <UIcon :name="tab.icon" class="h-3.5 w-3.5" />
+      <span>{{ tab.label }}</span>
+      <span
+        v-if="tab.badge"
+        class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500"
       >
-        <UIcon :name="tab.icon" class="h-3.5 w-3.5" />
-        <span>{{ tab.label }}</span>
-      </button>
-    </div>
+        {{ tab.badge }}
+      </span>
+    </button>
   </div>
 </template>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watchEffect } from 'vue'
 import { useRbac } from '~/composables/useRbac'
+import ibspLogo from '~/assets/logo/IBSP_logo_no_border_transparent.png'
 
 interface SubMenuItem {
   label: string
@@ -50,26 +51,20 @@ const navigationSections: NavigationSection[] = [
         label: 'Portfolio',
         icon: 'i-lucide-briefcase',
         permission: 'portfolio.view',
-        children: [
-          { label: 'Portfolio Directory', to: '/portofolio' },
-          { label: 'My Projects', to: '/portofolio/my-projects' }
-        ]
+        children: [{ label: 'Portfolio Directory', to: '/portofolio' }]
       },
       {
         key: 'partnership',
         label: 'Partnership',
         icon: 'i-lucide-handshake',
-        children: [
-          { label: 'Partner Directory', to: '/partnership' },
-          { label: 'Verification', to: '/partnership/verification' },
-          { label: 'Evaluation', to: '/partnership/evaluation' }
-        ]
+        permission: 'partnership.view',
+        children: [{ label: 'Partner Directory', to: '/partnership' }]
       },
-      {
-        label: 'Analytics',
-        icon: 'i-lucide-line-chart',
-        to: '/analytics'
-      },
+      // {
+      //   label: 'Analytics',
+      //   icon: 'i-lucide-line-chart',
+      //   to: '/analytics'
+      // },
       {
         label: 'Notifications',
         icon: 'i-lucide-bell',
@@ -91,12 +86,22 @@ const navigationSections: NavigationSection[] = [
             to: '/admin/content/portfolio',
             permission: 'portfolio.manage'
           },
-          { label: 'Partnership Content', to: '/admin/content/partnership' },
-          { label: 'Partnership Workflow', to: '/admin/content/workflow' },
-          { label: 'Product', to: '/admin/content/product' },
-          { label: 'Master Data', to: '/admin/content/master-data' },
-          { label: 'Tech Stack', to: '/admin/content/tech-stack' },
-          { label: 'Partner', to: '/admin/content/partner' }
+          {
+            label: 'Partnership Content',
+            permission: 'partnership.manage',
+            to: '/admin/content/partnership'
+          },
+          // { label: 'Partnership Workflow', to: '/admin/content/workflow' },
+          { label: 'Product', to: '/admin/content/product', permission: 'portfolio.manage' },
+          {
+            label: 'Master Data',
+            to: '/admin/content/master-data',
+            permission: 'portfolio.manage'
+          },
+          { label: 'Tech Stack', to: '/admin/content/tech-stack', permission: 'portfolio.manage' }
+
+          // partner saat ini di komen karena sudah diganti partnership
+          // { label: 'Partner', to: '/admin/content/partner', permission: 'partnership.manage' }
         ]
       },
       {
@@ -108,7 +113,8 @@ const navigationSections: NavigationSection[] = [
       {
         label: 'Audit Log',
         icon: 'i-lucide-history',
-        to: '/admin/audit-log'
+        to: '/admin/audit-log',
+        permission: 'activity.view'
       },
       {
         label: 'Permission',
@@ -117,9 +123,9 @@ const navigationSections: NavigationSection[] = [
         permission: 'role.manage'
       },
       {
-        label: 'Settings',
+        label: 'Profile Setting',
         icon: 'i-lucide-settings',
-        to: '/admin/settings'
+        to: '/admin/profile-setting'
       }
     ]
   }
@@ -194,13 +200,10 @@ watchEffect(() => {
     class="flex h-screen w-64 shrink-0 flex-col border-r border-slate-800 bg-[#0B132B] text-slate-300 select-none"
   >
     <!-- Header / Brand Logo -->
-    <div class="flex h-16 items-center gap-3 px-6 border-b border-slate-800/80">
-      <div
-        class="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600 text-white shadow-lg shadow-blue-500/30"
-      >
-        <UIcon name="i-lucide-box" class="h-5 w-5" />
+    <div class="flex h-16 items-center border-b border-slate-800/80 px-6">
+      <div class="flex h-9 w-28 items-center justify-center overflow-hidden">
+        <img :src="ibspLogo" alt="IBSP Logo" class="h-full w-full scale-[2.6] object-cover" />
       </div>
-      <span class="text-base font-semibold text-white tracking-wide">IBSP</span>
     </div>
 
     <!-- Navigation List (Scrollable Area) -->

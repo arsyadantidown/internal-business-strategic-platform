@@ -1,7 +1,7 @@
 import { computed, ref, watch } from 'vue'
 import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
-import type { Notification, NotificationFilters } from '../types/notification.types'
+import type { Notification, NotificationFilters, NotificationTimeFilter } from '../types/notification.types'
 import { createNotificationFilters, createNotifications } from '../data/notification.data'
 import { useAppDate } from '../../../composables/useAppDate'
 
@@ -18,14 +18,37 @@ export function useNotifications() {
   const unreadCount = computed(() => items.value.filter(notification => !notification.isRead).length)
   const readCount = computed(() => items.value.filter(notification => notification.isRead).length)
 
-  const filteredNotifications = computed(() =>
-    items.value.filter((notification) => {
-      if (filters.value.tab === 'unread' && notification.isRead) return false
-      if (filters.value.tab === 'read' && !notification.isRead) return false
-      if (filters.value.type !== 'all' && notification.type !== filters.value.type) return false
-      return true
+  const timeCutoff = (time: NotificationTimeFilter) => {
+    if (time === '24h') return dayjs().subtract(24, 'hour')
+    if (time === '7d') return dayjs().subtract(7, 'day')
+    if (time === '30d') return dayjs().subtract(30, 'day')
+    return null
+  }
+
+  const filteredNotifications = computed(() => {
+    const { tab, type, time, search } = filters.value
+    const cutoff = timeCutoff(time)
+    const keyword = search.trim().toLowerCase()
+
+    return items.value.filter((notification) => {
+      if (tab === 'unread' && notification.isRead) return false
+      if (tab === 'read' && !notification.isRead) return false
+      if (type !== 'all' && notification.type !== type) return false
+      if (cutoff && dayjs(notification.createdAt).isBefore(cutoff)) return false
+      if (!keyword) return true
+
+      const searchable = [
+        notification.title,
+        notification.description,
+        notification.partnerName,
+        notification.partnerId,
+        notification.verification?.assignedTo ?? '',
+        notification.verification?.assignedRole ?? ''
+      ].join(' ').toLowerCase()
+
+      return searchable.includes(keyword)
     })
-  )
+  })
 
   const totalPages = computed(() =>
     Math.max(1, Math.ceil(filteredNotifications.value.length / pageSize.value))

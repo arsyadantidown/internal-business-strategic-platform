@@ -106,12 +106,12 @@ const handleDownload = async () => {
     <!-- Empty State jika belum ada Case Study -->
     <div
       v-else
-      class="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-6 text-center"
+      class="rounded-xl border border-dashed border-rose-200 bg-rose-50/60 p-6 text-center"
     >
-      <UIcon name="i-lucide-file-x" class="mx-auto h-7 w-7 text-slate-400" />
-      <p class="mt-2 text-xs font-semibold text-slate-700">No Case Study Available</p>
-      <p class="text-[11px] text-slate-400">
-        A case study document has not been uploaded for this project.
+      <UIcon name="i-lucide-file-x" class="mx-auto h-7 w-7 text-rose-400" />
+      <p class="mt-2 text-xs font-semibold text-rose-700">Dokumen Case Study belum diunggah</p>
+      <p class="mt-0.5 text-[11px] text-rose-600">
+        Harap segera melengkapi dokumen Case Study untuk project ini.
       </p>
     </div>
   </div>

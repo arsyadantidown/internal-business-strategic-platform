@@ -12,6 +12,20 @@ export interface CustomerInput {
   legal_structure_id?: string | null
 }
 
+export interface PortfolioKpiData {
+  total_portfolio: number
+  ongoing_portfolio: number
+  featured_portfolio: number
+  closed_portfolio: number
+}
+
+export interface PortfolioKpiResponse {
+  success: boolean
+  message: string
+  data: PortfolioKpiData
+  meta?: unknown | null
+}
+
 // 2. Nested Financial Input
 export interface FinancialInput {
   cogs: number

@@ -15,6 +15,7 @@ const techStackStore = useTechStackStore()
 const isFormOpen = ref(false)
 const editingItem = ref<TechStackItem | null>(null)
 const deleteTarget = ref<TechStackItem | null>(null)
+const togglingId = ref('')
 
 const openCreateForm = () => {
   editingItem.value = null
@@ -87,6 +88,32 @@ const handleDeleteConfirm = async () => {
   }
 }
 
+const handleToggleActive = async (item: TechStackItem) => {
+  if (togglingId.value) return
+  togglingId.value = item.id
+  const nextActive = !item.isActive
+  try {
+    await techStackStore.updateTechStack(item, {
+      name: item.name,
+      category: item.category,
+      isActive: nextActive
+    })
+    toast.add({
+      title: nextActive ? 'Tech stack activated' : 'Tech stack deactivated',
+      description: `"${item.name}" is now ${nextActive ? 'active' : 'inactive'}.`,
+      color: 'success'
+    })
+  } catch (err: any) {
+    toast.add({
+      title: 'Failed to update status',
+      description: err?.message || 'Something went wrong.',
+      color: 'error'
+    })
+  } finally {
+    togglingId.value = ''
+  }
+}
+
 onMounted(() => {
   techStackStore.fetchTechStacks()
 })
@@ -108,24 +135,26 @@ onMounted(() => {
       :is-loading="techStackStore.isLoading"
       :load-error="techStackStore.errorMessage ?? ''"
       :total="techStackStore.totalResults"
+      :toggling-id="togglingId"
       @edit="openEditForm"
       @delete="openDeleteDialog"
+      @toggle-active="handleToggleActive"
       @retry="techStackStore.fetchTechStacks"
-    />
-
-    <div
-      v-if="techStackStore.totalResults > 0"
-      class="flex justify-end"
     >
-      <CmsPagination
-        :current-page="techStackStore.currentPage"
-        :page-size="techStackStore.pageSize"
-        :total-items="techStackStore.totalResults"
-        item-label="tech stacks"
-        @update:current-page="techStackStore.setPage"
-        @update:page-size="techStackStore.setPageSize"
-      />
-    </div>
+      <template
+        v-if="techStackStore.totalResults > 0"
+        #footer
+      >
+        <CmsPagination
+          :current-page="techStackStore.currentPage"
+          :page-size="techStackStore.pageSize"
+          :total-items="techStackStore.totalResults"
+          item-label="results"
+          @update:current-page="techStackStore.setPage"
+          @update:page-size="techStackStore.setPageSize"
+        />
+      </template>
+    </TechTaskTable>
 
     <!-- Modals -->
     <TechStackFormModal

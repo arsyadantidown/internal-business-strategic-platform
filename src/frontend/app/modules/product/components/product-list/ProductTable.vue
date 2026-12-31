@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ProductItem } from '../../types/product.types'
+import type { ProductFilters, ProductItem, ProductStatusRef } from '../../types/product.types'
 import ProductStatusBadge from './ProductStatusBadge.vue'
 
 interface Props {
@@ -8,14 +8,22 @@ interface Props {
   loadError: string
   totalCount: number
   totalResults: number
+  filters: ProductFilters
+  statuses: ProductStatusRef[]
 }
 
-defineProps<Props>()
+const props = defineProps<Props>()
 
 const emit = defineEmits<{
   (e: 'add' | 'retry'): void
   (e: 'edit' | 'delete', item: ProductItem): void
+  (e: 'update:filters', filters: ProductFilters): void
 }>()
+
+const handleStatusChange = (event: Event) => {
+  const productStatusId = (event.target as HTMLSelectElement).value
+  emit('update:filters', { ...props.filters, productStatusId })
+}
 </script>
 
 <template>
@@ -29,9 +37,36 @@ const emit = defineEmits<{
           {{ totalResults }} of {{ totalCount }} products
         </p>
       </div>
-      <p class="text-[10px] font-medium text-slate-400">
-        Sorted alphabetically by product name
-      </p>
+
+      <div class="flex flex-wrap items-center gap-3">
+        <p class="text-[11px] font-medium text-slate-400">
+          Sorted alphabetically by product name
+        </p>
+
+        <div class="relative">
+          <select
+            :value="filters.productStatusId"
+            class="h-8.5 cursor-pointer appearance-none rounded-lg border border-slate-200 bg-white pr-8 pl-3 text-xs font-medium text-slate-700 shadow-2xs transition-colors hover:border-slate-300 focus:border-blue-500 focus:outline-none"
+            aria-label="Filter by product status"
+            @change="handleStatusChange"
+          >
+            <option value="">
+              Status: All statuses
+            </option>
+            <option
+              v-for="status in statuses"
+              :key="status.id"
+              :value="status.id"
+            >
+              Status: {{ status.name }}
+            </option>
+          </select>
+          <UIcon
+            name="i-lucide-chevron-down"
+            class="pointer-events-none absolute top-1/2 right-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+          />
+        </div>
+      </div>
     </div>
 
     <div class="overflow-x-auto">
@@ -229,6 +264,13 @@ const emit = defineEmits<{
           </tr>
         </tbody>
       </table>
+    </div>
+
+    <div
+      v-if="$slots.footer"
+      class="border-t border-slate-100 px-4 py-3"
+    >
+      <slot name="footer" />
     </div>
   </div>
 </template>

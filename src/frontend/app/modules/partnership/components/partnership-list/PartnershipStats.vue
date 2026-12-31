@@ -15,32 +15,32 @@ const toneClasses: Record<StatTone, string> = {
 </script>
 
 <template>
-  <div class="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-5">
+  <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
     <article
       v-for="stat in stats"
       :key="stat.key"
-      class="flex min-w-0 items-center gap-1.5 rounded-lg border border-slate-200/80 bg-white p-1.5 shadow-xs"
+      class="flex h-[82px] min-w-0 items-center gap-3 rounded-xl border border-slate-200/80 bg-white px-4 shadow-2xs"
     >
       <div
-        class="flex h-6.5 w-6.5 shrink-0 items-center justify-center rounded-md"
+        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg"
         :class="toneClasses[stat.tone]"
       >
         <UIcon
           :name="stat.icon"
-          class="h-3.5 w-3.5"
+          class="h-5 w-5"
         />
       </div>
 
-      <div class="min-w-0 leading-tight">
-        <p class="text-[11px] leading-4 font-semibold text-slate-500">
+      <div class="min-w-0 flex-1">
+        <p class="truncate text-xs leading-4 font-semibold text-slate-500">
           {{ stat.label }}
         </p>
-        <p class="text-base leading-5 font-bold text-slate-900">
+        <p class="text-[22px] leading-7 font-bold text-slate-900">
           {{ stat.value }}
         </p>
         <p
           v-if="stat.hint"
-          class="text-[10px] leading-3.5 font-medium text-slate-400"
+          class="truncate text-[11px] leading-3.5 text-slate-400"
         >
           {{ stat.hint }}
         </p>

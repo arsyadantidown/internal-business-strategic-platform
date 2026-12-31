@@ -75,8 +75,10 @@ export const authApi = {
       id: string
       email: string
       full_name: string
+      photo_url?: string | null
       role_id: string | null
       is_active: boolean
+      permissions?: string[]
     }
   }> {
     const response = await apiClient.get(ENDPOINTS.AUTH.ME)

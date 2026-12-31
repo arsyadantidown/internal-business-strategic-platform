@@ -10,31 +10,31 @@ export type CmsVisibility = 'Internal'
 
 export type CmsProjectStatus = 'On Going' | 'On Proposal' | 'Closed' | 'Canceled'
 
-export type CmsPartnershipCategory
-  = | 'Technology Partner'
-    | 'Channel Partner'
-    | 'Service Partner'
-    | 'Marketing Partner'
+export type CmsPartnershipCategory =
+  | 'Technology Partner'
+  | 'Channel Partner'
+  | 'Service Partner'
+  | 'Marketing Partner'
 
-export type CmsPartnerType
-  = | 'Strategic Partner'
-    | 'Implementation Partner'
-    | 'Consulting Partner'
-    | 'Reseller'
-    | 'Technology Provider'
-    | 'Other'
+export type CmsPartnerType =
+  | 'Strategic Partner'
+  | 'Implementation Partner'
+  | 'Consulting Partner'
+  | 'Reseller'
+  | 'Technology Provider'
+  | 'Other'
 
 export type CmsActivityKind = CmsContentKind | 'workflow'
 
-export type CmsActivityType
-  = | 'created'
-    | 'updated'
-    | 'scheduled'
-    | 'published'
-    | 'archived'
-    | 'deleted'
-    | 'stage-changed'
-    | 'exported'
+export type CmsActivityType =
+  | 'created'
+  | 'updated'
+  | 'scheduled'
+  | 'published'
+  | 'archived'
+  | 'deleted'
+  | 'stage-changed'
+  | 'exported'
 
 export type CmsTone = 'blue' | 'emerald' | 'amber' | 'slate' | 'rose'
 
@@ -108,6 +108,16 @@ export interface CmsPartnershipContent extends CmsBaseContent {
   logo: string
   relatedPortfolio: string[]
   visibility: CmsVisibility
+
+  // tambahan yang bawah ini types yang dipakai
+
+  companyBrand?: string
+  companyLegalName?: string
+  city?: string
+  country?: string
+  registerStatus?: string
+  activeStatus?: string
+  completionStatus?: string
 }
 
 export type CmsContent = CmsPortfolioContent | CmsPartnershipContent
@@ -156,6 +166,11 @@ export interface CmsFilters {
   frontendStackId: string
   backendStackId: string
   databaseId: string
+
+  // ini juga yang kepakai
+
+  activeStatus: string
+  completionStatus: string
 }
 
 export interface CmsFilterOption {

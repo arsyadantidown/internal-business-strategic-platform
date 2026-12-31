@@ -180,9 +180,13 @@ const getFileMeta = (doc: ProjectDocument) => {
     </div>
 
     <!-- Empty State Dokumen -->
-    <div v-else class="py-4 text-center">
-      <UIcon name="i-lucide-folder-open" class="mx-auto h-6 w-6 text-slate-300" />
-      <p class="mt-1 text-xs text-slate-400 font-medium">No internal documents uploaded</p>
+    <div
+      v-else
+      class="rounded-xl border border-dashed border-rose-200 bg-rose-50/60 p-4 text-center"
+    >
+      <UIcon name="i-lucide-folder-open" class="mx-auto h-6 w-6 text-rose-400" />
+      <p class="mt-1.5 text-xs font-semibold text-rose-700">Dokumen internal belum diunggah</p>
+      <p class="mt-0.5 text-[11px] text-rose-600">Harap segera dilengkapi.</p>
     </div>
   </div>
 </template>

@@ -70,7 +70,7 @@ export const cmsPartnerTypes: CmsPartnerType[] = [
   'Other'
 ]
 
-export const cmsIndustries = portfolioIndustryOptions.map(industry => industry.value)
+export const cmsIndustries = portfolioIndustryOptions.map((industry) => industry.value)
 
 export const cmsProjectTypes = [
   'Digital Transformation',
@@ -175,91 +175,103 @@ export const cmsRelatedPortfolioOptions = [
 
 export const cmsVisibilityOptions: CmsVisibility[] = ['Internal']
 
-export const cmsStatusOptions: CmsFilterOption[] = cmsStatuses.map(status => ({
+export const cmsStatusOptions: CmsFilterOption[] = cmsStatuses.map((status) => ({
   label: status,
   value: status
 }))
 
-export const cmsWorkflowStageOptions: CmsFilterOption[] = cmsWorkflowStages.map(stage => ({
+export const cmsWorkflowStageOptions: CmsFilterOption[] = cmsWorkflowStages.map((stage) => ({
   label: stage,
   value: stage
 }))
 
-export const cmsAuthorOptions: CmsFilterOption[] = cmsAuthors.map(author => ({
+export const cmsAuthorOptions: CmsFilterOption[] = cmsAuthors.map((author) => ({
   label: author,
   value: author
 }))
 
-export const cmsProjectStatusOptions: CmsFilterOption[] = portfolioProjectStatusOptions.map(status => ({
-  label: status.label,
-  value: status.value
-}))
+export const cmsProjectStatusOptions: CmsFilterOption[] = portfolioProjectStatusOptions.map(
+  (status) => ({
+    label: status.label,
+    value: status.value
+  })
+)
 
 export const cmsIndustryOptions: CmsFilterOption[] = portfolioIndustryOptions
 
-export const cmsProjectTypeOptions: CmsFilterOption[] = cmsProjectTypes.map(projectType => ({
+export const cmsProjectTypeOptions: CmsFilterOption[] = cmsProjectTypes.map((projectType) => ({
   label: projectType,
   value: projectType
 }))
 
-export const cmsServiceTypeOptions: CmsFilterOption[] = cmsServiceTypes.map(serviceType => ({
+export const cmsServiceTypeOptions: CmsFilterOption[] = cmsServiceTypes.map((serviceType) => ({
   label: serviceType,
   value: serviceType
 }))
 
-export const cmsCurrencyOptions: CmsFilterOption[] = cmsCurrencies.map(currency => ({
+export const cmsCurrencyOptions: CmsFilterOption[] = cmsCurrencies.map((currency) => ({
   label: currency,
   value: currency
 }))
 
-export const cmsFundingTypeOptions: CmsFilterOption[] = cmsFundingTypes.map(fundingType => ({
+export const cmsFundingTypeOptions: CmsFilterOption[] = cmsFundingTypes.map((fundingType) => ({
   label: fundingType,
   value: fundingType
 }))
 
-export const cmsLocationOptions: CmsFilterOption[] = cmsLocations.map(location => ({
+export const cmsLocationOptions: CmsFilterOption[] = cmsLocations.map((location) => ({
   label: location,
   value: location
 }))
 
-export const cmsPartnerCategoryOptions: CmsFilterOption[] = cmsPartnerCategories.map(category => ({
-  label: category,
-  value: category
-}))
+export const cmsPartnerCategoryOptions: CmsFilterOption[] = cmsPartnerCategories.map(
+  (category) => ({
+    label: category,
+    value: category
+  })
+)
 
-export const cmsPartnerTypeOptions: CmsFilterOption[] = cmsPartnerTypes.map(partnerType => ({
+export const cmsPartnerTypeOptions: CmsFilterOption[] = cmsPartnerTypes.map((partnerType) => ({
   label: partnerType,
   value: partnerType
 }))
 
-export const cmsExpertiseOptions: CmsFilterOption[] = cmsExpertises.map(expertise => ({
+export const cmsExpertiseOptions: CmsFilterOption[] = cmsExpertises.map((expertise) => ({
   label: expertise,
   value: expertise
 }))
 
-export const cmsTechnologyOptions: CmsFilterOption[] = cmsTechnologies.map(technology => ({
+export const cmsTechnologyOptions: CmsFilterOption[] = cmsTechnologies.map((technology) => ({
   label: technology,
   value: technology
 }))
 
-export const cmsRelatedPartnerFilterOptions: CmsFilterOption[] = cmsRelatedPartnerOptions.map(name => ({
-  label: name,
-  value: name
-}))
+export const cmsRelatedPartnerFilterOptions: CmsFilterOption[] = cmsRelatedPartnerOptions.map(
+  (name) => ({
+    label: name,
+    value: name
+  })
+)
 
-export const cmsRelatedPortfolioFilterOptions: CmsFilterOption[] = cmsRelatedPortfolioOptions.map(title => ({
-  label: title,
-  value: title
-}))
+export const cmsRelatedPortfolioFilterOptions: CmsFilterOption[] = cmsRelatedPortfolioOptions.map(
+  (title) => ({
+    label: title,
+    value: title
+  })
+)
 
-export const cmsVisibilityFilterOptions: CmsFilterOption[] = cmsVisibilityOptions.map(visibility => ({
-  label: visibility,
-  value: visibility
-}))
+export const cmsVisibilityFilterOptions: CmsFilterOption[] = cmsVisibilityOptions.map(
+  (visibility) => ({
+    label: visibility,
+    value: visibility
+  })
+)
 
 export const createCmsFilters = (): CmsFilters => ({
   search: '',
   status: '',
+  activeStatus: '',
+  completionStatus: '',
   isFeatured: true,
   industryId: '',
   projectStatusId: '',
@@ -275,53 +287,48 @@ export const createCmsFilters = (): CmsFilters => ({
   databaseId: ''
 })
 
-type PortfolioSeed = Pick<CmsPortfolioContent, 'id' | 'title' | 'summary' | 'client'>
-  & Partial<CmsPortfolioContent>
+type PortfolioSeed = Pick<CmsPortfolioContent, 'id' | 'title' | 'summary' | 'client'> &
+  Partial<CmsPortfolioContent>
 
-type PartnershipSeed = Pick<CmsPartnershipContent, 'id' | 'title' | 'summary'>
-  & Partial<CmsPartnershipContent>
+type PartnershipSeed = Pick<CmsPartnershipContent, 'id' | 'title' | 'summary'> &
+  Partial<CmsPartnershipContent>
 
-const portfolioDefaults: Omit<
-  CmsPortfolioContent,
-  'id' | 'kind' | 'title' | 'summary' | 'client'
-> = {
-  status: 'Draft',
-  author: cmsCurrentActor,
-  featured: false,
-  publishedAt: null,
-  scheduledAt: null,
-  createdAt: '2026-09-01T08:00:00.000Z',
-  updatedAt: '2026-09-01T08:00:00.000Z',
-  projectType: 'System Development',
-  serviceType: 'End-to-End Delivery',
-  industry: 'Technology',
-  clientIndustry: 'Technology',
-  clientLocation: 'Jakarta, Indonesia',
-  contactName: '',
-  contactEmail: '',
-  projectStatus: 'On Proposal',
-  startDate: '',
-  endDate: '',
-  location: 'Jakarta, Indonesia',
-  teamSize: '',
-  projectValue: '',
-  currency: 'IDR',
-  fundingType: 'Client Funded',
-  overview: '',
-  background: '',
-  challenges: [],
-  solutions: [],
-  image: '',
-  documents: [],
-  technologies: [],
-  partners: [],
-  visibility: 'Internal'
-}
+const portfolioDefaults: Omit<CmsPortfolioContent, 'id' | 'kind' | 'title' | 'summary' | 'client'> =
+  {
+    status: 'Draft',
+    author: cmsCurrentActor,
+    featured: false,
+    publishedAt: null,
+    scheduledAt: null,
+    createdAt: '2026-09-01T08:00:00.000Z',
+    updatedAt: '2026-09-01T08:00:00.000Z',
+    projectType: 'System Development',
+    serviceType: 'End-to-End Delivery',
+    industry: 'Technology',
+    clientIndustry: 'Technology',
+    clientLocation: 'Jakarta, Indonesia',
+    contactName: '',
+    contactEmail: '',
+    projectStatus: 'On Proposal',
+    startDate: '',
+    endDate: '',
+    location: 'Jakarta, Indonesia',
+    teamSize: '',
+    projectValue: '',
+    currency: 'IDR',
+    fundingType: 'Client Funded',
+    overview: '',
+    background: '',
+    challenges: [],
+    solutions: [],
+    image: '',
+    documents: [],
+    technologies: [],
+    partners: [],
+    visibility: 'Internal'
+  }
 
-const partnershipDefaults: Omit<
-  CmsPartnershipContent,
-  'id' | 'kind' | 'title' | 'summary'
-> = {
+const partnershipDefaults: Omit<CmsPartnershipContent, 'id' | 'kind' | 'title' | 'summary'> = {
   status: 'Draft',
   author: cmsCurrentActor,
   featured: false,
@@ -360,7 +367,8 @@ export const cmsSeedPortfolioContents: CmsPortfolioContent[] = [
   createPortfolio({
     id: 'PF-2026-001',
     title: 'Digital Banking Transformation',
-    summary: 'End-to-end digital banking platform that modernizes customer journeys and core service operations.',
+    summary:
+      'End-to-end digital banking platform that modernizes customer journeys and core service operations.',
     client: 'ABC Bank',
     status: 'Published',
     featured: true,
@@ -398,7 +406,8 @@ export const cmsSeedPortfolioContents: CmsPortfolioContent[] = [
       'Multi-factor authentication and fraud monitoring',
       'Scalable cloud infrastructure on AWS'
     ],
-    image: 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?q=80&w=1200&auto=format&fit=crop',
+    image:
+      'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?q=80&w=1200&auto=format&fit=crop',
     documents: [
       { name: 'Project Proposal.pdf', type: 'PDF', size: '2.4 MB' },
       { name: 'Technical Architecture.pdf', type: 'PDF', size: '3.1 MB' },
@@ -415,7 +424,8 @@ export const cmsSeedPortfolioContents: CmsPortfolioContent[] = [
   createPortfolio({
     id: 'PF-2026-002',
     title: 'Smart Manufacturing Platform',
-    summary: 'IoT-based manufacturing monitoring and predictive maintenance platform for production efficiency.',
+    summary:
+      'IoT-based manufacturing monitoring and predictive maintenance platform for production efficiency.',
     client: 'PT. Manufaktur Indonesia',
     status: 'Published',
     publishedAt: '2026-09-22T04:30:00.000Z',
@@ -452,7 +462,8 @@ export const cmsSeedPortfolioContents: CmsPortfolioContent[] = [
       'Real-time production and OEE dashboards',
       'Edge gateway for unstable network areas'
     ],
-    image: 'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?q=80&w=1200&auto=format&fit=crop',
+    image:
+      'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?q=80&w=1200&auto=format&fit=crop',
     documents: [
       { name: 'Solution Overview.pdf', type: 'PDF', size: '1.6 MB' },
       { name: 'Integration Blueprint.pdf', type: 'PDF', size: '2.2 MB' }
@@ -467,7 +478,8 @@ export const cmsSeedPortfolioContents: CmsPortfolioContent[] = [
   createPortfolio({
     id: 'PF-2026-003',
     title: 'Retail Analytics Platform',
-    summary: 'Business intelligence platform that unifies sales, inventory, and customer data for retail decision makers.',
+    summary:
+      'Business intelligence platform that unifies sales, inventory, and customer data for retail decision makers.',
     client: 'Retail Group',
     status: 'Published',
     featured: true,
@@ -505,10 +517,9 @@ export const cmsSeedPortfolioContents: CmsPortfolioContent[] = [
       'Self-service reporting for category managers',
       'Automated daily data refresh'
     ],
-    image: 'https://images.unsplash.com/photo-1555421689-491a97ff2040?q=80&w=1200&auto=format&fit=crop',
-    documents: [
-      { name: 'Analytics Roadmap.pdf', type: 'PDF', size: '1.9 MB' }
-    ],
+    image:
+      'https://images.unsplash.com/photo-1555421689-491a97ff2040?q=80&w=1200&auto=format&fit=crop',
+    documents: [{ name: 'Analytics Roadmap.pdf', type: 'PDF', size: '1.9 MB' }],
     technologies: ['Power BI', 'Data Analytics', 'Python', 'Azure'],
     partners: [
       { name: 'DataSphere Analytics', role: 'Analytics Partner', tag: 'Data Modeling' },
@@ -519,7 +530,8 @@ export const cmsSeedPortfolioContents: CmsPortfolioContent[] = [
   createPortfolio({
     id: 'PF-2026-004',
     title: 'Healthcare Management System',
-    summary: 'Patient management and resource allocation system for hospitals and healthcare providers.',
+    summary:
+      'Patient management and resource allocation system for hospitals and healthcare providers.',
     client: 'MediCare Hospital',
     status: 'Draft',
     createdAt: '2026-10-12T03:40:00.000Z',
@@ -555,20 +567,18 @@ export const cmsSeedPortfolioContents: CmsPortfolioContent[] = [
       'Real-time bed and equipment dashboard',
       'Role-based access control and audit trails'
     ],
-    image: 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?q=80&w=1200&auto=format&fit=crop',
-    documents: [
-      { name: 'Case Study Draft.docx', type: 'DOCX', size: '860 KB' }
-    ],
+    image:
+      'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?q=80&w=1200&auto=format&fit=crop',
+    documents: [{ name: 'Case Study Draft.docx', type: 'DOCX', size: '860 KB' }],
     technologies: ['Vue.js', 'Node.js', 'PostgreSQL', 'Azure'],
-    partners: [
-      { name: 'PT SecureTech', role: 'Security Partner', tag: 'Data Privacy' }
-    ],
+    partners: [{ name: 'PT SecureTech', role: 'Security Partner', tag: 'Data Privacy' }],
     visibility: 'Internal'
   }),
   createPortfolio({
     id: 'PF-2026-005',
     title: 'Logistics Tracking Platform',
-    summary: 'Real-time shipment tracking and supply chain visibility platform for nationwide distribution.',
+    summary:
+      'Real-time shipment tracking and supply chain visibility platform for nationwide distribution.',
     client: 'LogiTrans Indonesia',
     status: 'Draft',
     createdAt: '2026-10-15T05:00:00.000Z',
@@ -604,12 +614,11 @@ export const cmsSeedPortfolioContents: CmsPortfolioContent[] = [
       'Customer-facing tracking page',
       'API integration with partner systems'
     ],
-    image: 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?q=80&w=1200&auto=format&fit=crop',
+    image:
+      'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?q=80&w=1200&auto=format&fit=crop',
     documents: [],
     technologies: ['Vue.js', 'Node.js', 'Google Cloud', 'IoT'],
-    partners: [
-      { name: 'Google Cloud', role: 'Cloud Partner', tag: 'Cloud Hosting' }
-    ],
+    partners: [{ name: 'Google Cloud', role: 'Cloud Partner', tag: 'Cloud Hosting' }],
     visibility: 'Internal'
   }),
   createPortfolio({
@@ -652,7 +661,8 @@ export const cmsSeedPortfolioContents: CmsPortfolioContent[] = [
       'Scalable infrastructure for peak traffic',
       'Accessible interface with multilingual support'
     ],
-    image: 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?q=80&w=1200&auto=format&fit=crop',
+    image:
+      'https://images.unsplash.com/photo-1541872703-74c5e44368f9?q=80&w=1200&auto=format&fit=crop',
     documents: [
       { name: 'Service Catalog.pdf', type: 'PDF', size: '3.4 MB' },
       { name: 'Security Assessment.pdf', type: 'PDF', size: '1.2 MB' }
@@ -667,7 +677,8 @@ export const cmsSeedPortfolioContents: CmsPortfolioContent[] = [
   createPortfolio({
     id: 'PF-2026-007',
     title: 'Legacy System Migration',
-    summary: 'Migration of legacy internal systems to modern cloud infrastructure with minimal service disruption.',
+    summary:
+      'Migration of legacy internal systems to modern cloud infrastructure with minimal service disruption.',
     client: 'Internal Use',
     status: 'Archived',
     publishedAt: '2026-04-10T02:00:00.000Z',
@@ -704,14 +715,11 @@ export const cmsSeedPortfolioContents: CmsPortfolioContent[] = [
       'Target cloud architecture blueprint',
       'Knowledge transfer plan for internal teams'
     ],
-    image: 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?q=80&w=1200&auto=format&fit=crop',
-    documents: [
-      { name: 'Migration Assessment.pdf', type: 'PDF', size: '4.8 MB' }
-    ],
+    image:
+      'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?q=80&w=1200&auto=format&fit=crop',
+    documents: [{ name: 'Migration Assessment.pdf', type: 'PDF', size: '4.8 MB' }],
     technologies: ['AWS', 'Docker', 'Kubernetes'],
-    partners: [
-      { name: 'Accenture', role: 'Consulting Partner', tag: 'Cloud Strategy' }
-    ],
+    partners: [{ name: 'Accenture', role: 'Consulting Partner', tag: 'Cloud Strategy' }],
     visibility: 'Internal'
   })
 ]
@@ -720,7 +728,8 @@ export const cmsSeedPartnershipContents: CmsPartnershipContent[] = [
   createPartnership({
     id: 'PT-2026-001',
     title: 'Google Cloud',
-    summary: 'Strategic cloud partner supporting infrastructure modernization, data analytics, and AI initiatives.',
+    summary:
+      'Strategic cloud partner supporting infrastructure modernization, data analytics, and AI initiatives.',
     status: 'Published',
     featured: true,
     publishedAt: '2026-09-12T05:00:00.000Z',
@@ -754,7 +763,8 @@ export const cmsSeedPartnershipContents: CmsPartnershipContent[] = [
   createPartnership({
     id: 'PT-2026-002',
     title: 'Accenture',
-    summary: 'Consulting partner for business transformation, operating model design, and change management.',
+    summary:
+      'Consulting partner for business transformation, operating model design, and change management.',
     status: 'Published',
     publishedAt: '2026-09-20T04:15:00.000Z',
     createdAt: '2026-08-01T05:00:00.000Z',
@@ -787,7 +797,8 @@ export const cmsSeedPartnershipContents: CmsPartnershipContent[] = [
   createPartnership({
     id: 'PT-2026-003',
     title: 'PT Nusantara Teknologi',
-    summary: 'Implementation partner for IoT field deployment and regional system integration projects.',
+    summary:
+      'Implementation partner for IoT field deployment and regional system integration projects.',
     status: 'Draft',
     createdAt: '2026-10-10T08:40:00.000Z',
     updatedAt: '2026-10-22T06:10:00.000Z',
@@ -797,11 +808,7 @@ export const cmsSeedPartnershipContents: CmsPartnershipContent[] = [
     location: 'Jakarta, Indonesia',
     website: 'https://nusantarateknologi.co.id',
     expertise: ['IoT Solution', 'System Integration'],
-    solutions: [
-      'IoT field deployment',
-      'Regional system integration',
-      'On-site technical support'
-    ],
+    solutions: ['IoT field deployment', 'Regional system integration', 'On-site technical support'],
     overview:
       'PT Nusantara Teknologi is being onboarded as an implementation partner for IoT and system integration projects across Indonesia. The partnership is currently under final review.',
     collaborationScope:
@@ -829,11 +836,7 @@ export const cmsSeedPartnershipContents: CmsPartnershipContent[] = [
     location: 'Jakarta, Indonesia',
     website: 'https://globalcloud.co.id',
     expertise: ['Cloud Platform', 'Network Solution'],
-    solutions: [
-      'Cloud license resale',
-      'Customer onboarding',
-      'Regional sales enablement'
-    ],
+    solutions: ['Cloud license resale', 'Customer onboarding', 'Regional sales enablement'],
     overview:
       'Global Cloud Solutions supports cloud commercial growth through licensing, resale, and customer onboarding in Indonesia.',
     collaborationScope:
@@ -913,7 +916,8 @@ export const cmsSeedPartnershipContents: CmsPartnershipContent[] = [
   createPartnership({
     id: 'PT-2026-007',
     title: 'LegacyCore Systems',
-    summary: 'Former service partner for legacy application maintenance. Partnership has been terminated.',
+    summary:
+      'Former service partner for legacy application maintenance. Partnership has been terminated.',
     status: 'Archived',
     publishedAt: '2026-03-05T02:00:00.000Z',
     createdAt: '2025-11-12T07:35:00.000Z',
@@ -924,18 +928,12 @@ export const cmsSeedPartnershipContents: CmsPartnershipContent[] = [
     location: 'Europe',
     website: 'https://legacycore.example.com',
     expertise: ['Industrial Automation', 'Business Consulting'],
-    solutions: [
-      'Legacy application maintenance',
-      'Industrial process consulting'
-    ],
+    solutions: ['Legacy application maintenance', 'Industrial process consulting'],
     overview:
       'LegacyCore Systems previously supported legacy application maintenance for manufacturing clients. The partnership was terminated after the contract ended and services were transitioned internally.',
     collaborationScope:
       'The archived scope covered maintenance support, minor enhancements, and process consulting for selected manufacturing accounts.',
-    benefits: [
-      'Historical maintenance coverage',
-      'Manufacturing process expertise'
-    ],
+    benefits: ['Historical maintenance coverage', 'Manufacturing process expertise'],
     logo: '',
     relatedPortfolio: [],
     visibility: 'Internal'

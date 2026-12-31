@@ -156,7 +156,7 @@ watch(
                 maxlength="150"
                 placeholder="e.g. Bliv"
                 autocomplete="off"
-                :class="[cmsControlClass, cmsControlStateClass(!!errors.productName)]"
+                :class="[cmsControlClass, cmsControlStateClass(!!errors.productName), 'h-10 px-3.5 text-xs']"
               >
             </CmsFormField>
 
@@ -170,7 +170,7 @@ watch(
               <select
                 id="product-status"
                 v-model="form.productStatusId"
-                :class="[cmsControlClass, cmsControlStateClass(!!errors.productStatusId)]"
+                :class="[cmsControlClass, cmsControlStateClass(!!errors.productStatusId), 'h-10 px-3.5 text-xs']"
               >
                 <option
                   value=""
@@ -201,7 +201,7 @@ watch(
                 rows="4"
                 maxlength="500"
                 placeholder="Describe what this product does..."
-                class="resize-none"
+                class="resize-none p-3.5 text-xs"
                 :class="[cmsControlClass, cmsControlStateClass(!!errors.productDescription)]"
               />
             </CmsFormField>
@@ -211,7 +211,7 @@ watch(
         <footer class="flex items-center justify-end gap-2.5 border-t border-slate-100 p-5">
           <button
             type="button"
-            class="inline-flex h-8.5 items-center rounded-lg border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-600 shadow-xs transition-all hover:bg-slate-50 hover:text-slate-800 cursor-pointer"
+            class="inline-flex h-9.5 items-center rounded-lg border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-600 shadow-xs transition-all hover:bg-slate-50 hover:text-slate-800 cursor-pointer"
             @click="closeModal"
           >
             Cancel
@@ -219,7 +219,7 @@ watch(
 
           <button
             type="submit"
-            class="inline-flex h-8.5 items-center gap-1.5 rounded-lg bg-blue-600 px-4 text-xs font-semibold text-white shadow-xs transition-all hover:bg-blue-700 cursor-pointer"
+            class="inline-flex h-9.5 items-center gap-1.5 rounded-lg bg-blue-600 px-4 text-xs font-semibold text-white shadow-xs transition-all hover:bg-blue-700 cursor-pointer"
           >
             <UIcon
               name="i-lucide-circle-check-big"

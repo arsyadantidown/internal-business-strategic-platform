@@ -25,6 +25,7 @@ export interface ProjectItem {
   year?: string
   image: string
   cover_image_url?: string | null
+  createdByName?: string
   updatedAt: string
 }
 

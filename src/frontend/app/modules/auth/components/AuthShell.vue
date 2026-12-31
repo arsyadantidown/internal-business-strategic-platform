@@ -3,10 +3,7 @@
     <aside
       class="relative isolate hidden overflow-hidden bg-linear-to-br from-blue-950 via-blue-900 to-blue-700 p-10 text-white lg:flex lg:flex-col lg:justify-between xl:p-14"
     >
-      <div
-        aria-hidden="true"
-        class="pointer-events-none absolute inset-0 -z-10"
-      >
+      <div aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10">
         <div
           class="absolute -top-32 -left-28 size-[28rem] rounded-full bg-blue-500/25 blur-[110px]"
         />
@@ -18,39 +15,15 @@
           fill="none"
           class="absolute -right-40 -bottom-52 size-[34rem] text-white/8"
         >
-          <circle
-            cx="200"
-            cy="200"
-            r="196"
-            stroke="currentColor"
-          />
-          <circle
-            cx="200"
-            cy="200"
-            r="150"
-            stroke="currentColor"
-          />
-          <circle
-            cx="200"
-            cy="200"
-            r="104"
-            stroke="currentColor"
-          />
-          <circle
-            cx="200"
-            cy="200"
-            r="58"
-            stroke="currentColor"
-          />
+          <circle cx="200" cy="200" r="196" stroke="currentColor" />
+          <circle cx="200" cy="200" r="150" stroke="currentColor" />
+          <circle cx="200" cy="200" r="104" stroke="currentColor" />
+          <circle cx="200" cy="200" r="58" stroke="currentColor" />
         </svg>
       </div>
 
-      <div class="flex items-center gap-2.5">
-        <span
-          aria-hidden="true"
-          class="size-2 rounded-full bg-blue-300"
-        />
-        <span class="text-sm font-semibold tracking-tight">Your Workspace</span>
+      <div class="h-10 w-36 overflow-hidden flex items-center justify-center">
+        <img :src="ibspLogo" alt="IBSP Logo" class="w-full h-full object-cover scale-[2.6]" />
       </div>
 
       <div class="max-w-sm">
@@ -76,10 +49,7 @@
       :aria-labelledby="labelledby"
       class="relative isolate flex items-center justify-center overflow-hidden bg-linear-to-b from-blue-900 via-blue-800 to-blue-600 px-5 py-12 sm:px-8 lg:from-blue-50 lg:via-white lg:to-white lg:px-10 xl:px-14"
     >
-      <div
-        aria-hidden="true"
-        class="pointer-events-none absolute inset-0 -z-10 hidden lg:block"
-      >
+      <div aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10 hidden lg:block">
         <div
           class="absolute top-1/2 left-1/2 size-[34rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-blue-100/70 blur-[100px]"
         />
@@ -87,10 +57,7 @@
 
       <div class="w-full max-w-sm">
         <div class="mb-6 flex items-center justify-center gap-2.5 lg:hidden">
-          <span
-            aria-hidden="true"
-            class="size-2 rounded-full bg-blue-200"
-          />
+          <span aria-hidden="true" class="size-2 rounded-full bg-blue-200" />
           <span class="text-sm font-semibold tracking-tight text-white">Your Workspace</span>
         </div>
 
@@ -105,6 +72,8 @@
 </template>
 
 <script setup lang="ts">
+import ibspLogo from '~/assets/logo/IBSP_logo_no_border_transparent.png'
+
 const {
   labelledby = 'auth-title',
   eyebrow = 'Single sign-on',

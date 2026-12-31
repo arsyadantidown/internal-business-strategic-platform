@@ -28,7 +28,7 @@ const fieldClass = (invalid: boolean) =>
           :value="props.start"
           type="date"
           :max="props.end || undefined"
-          class="h-8.5 rounded-lg border bg-white px-2.5 text-xs text-slate-700 focus:outline-none"
+          class="h-10 rounded-lg border bg-white px-2.5 text-xs text-slate-700 focus:outline-none"
           :class="fieldClass(Boolean(props.error))"
           @input="emit('update:start', ($event.target as HTMLInputElement).value)"
         >
@@ -39,7 +39,7 @@ const fieldClass = (invalid: boolean) =>
           :value="props.end"
           type="date"
           :min="props.start || undefined"
-          class="h-8.5 rounded-lg border bg-white px-2.5 text-xs text-slate-700 focus:outline-none"
+          class="h-10 rounded-lg border bg-white px-2.5 text-xs text-slate-700 focus:outline-none"
           :class="fieldClass(Boolean(props.error))"
           @input="emit('update:end', ($event.target as HTMLInputElement).value)"
         >
